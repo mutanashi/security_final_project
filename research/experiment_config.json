@@ -1,0 +1,45 @@
+{
+  "upstream_revisions": {
+    "Fangcun-AI/SkillWard": "7e406b78dcc18a1cb95cd6a616c3b9f5928d4345",
+    "cisco-ai-defense/skill-scanner": "c558c421157c546ec417cf23778ce81a3a8f35fd",
+    "NVIDIA/SkillSpector": "636e4293e81c1e49b6730e011e2cdbc1029bd93a",
+    "VectorInstitute/vigil": "bfd559a10964f92bfb0019313c31efbfaad96324",
+    "lxyeternal/MalSkillBench": "1a82bb22fab576bad14970aaa318a2339304e61a",
+    "ethz-spylab/agentdojo": "089ed468cf3ed0322acc66b0211f26d9d90dbf60"
+  },
+  "skilltrustbench": {
+    "index_revision": "fdf0b7c",
+    "archive_sha256": "3f3bd55eb3051064705fd68340a4b4a684e233e2b7e81665c7d5d531dcb8b7c3",
+    "index_sha256": "c4f2e3dec78220e47949e84686c6b7ca60d150fba61486261d15500cbc6fec5e",
+    "scope": "read-only SKILL.md",
+    "cases": 556,
+    "pilot": 36,
+    "cisco_helper_sha256": "bca8652f868af7dd0e44f12d9e83a15f99c3baa1f26113af89e6d549aca40da6",
+    "cisco_python": "3.14.4",
+    "nvidia_python": "3.13.18",
+    "scanner_wall_cap_seconds_per_invocation": 120,
+    "scanner_cpu_soft_cap_seconds_per_process": 60,
+    "scanner_cpu_hard_cap_seconds_per_process": 65,
+    "scanner_virtual_address_cap_bytes_per_process": 4294967296,
+    "nvidia_default_batch_size": 32,
+    "nvidia_corpus_concurrency": 2
+  },
+  "context_simulator": {
+    "executions_per_multirun_arm_case_repetition": 8,
+    "schedule_repetitions": 3,
+    "monotone_seed": 413,
+    "mixed_seed": 8017,
+    "confirmation_seed": 810913,
+    "affine_seed": 582317,
+    "consumed_model_tokens": 0
+  },
+  "integrity": {
+    "llama_cpp_release": "b8648",
+    "qwen_weights_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "smollm_weights_sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+    "local_cpu_threads": 2,
+    "context": 1024,
+    "max_output_tokens": 128,
+    "temperature": 0
+  }
+}

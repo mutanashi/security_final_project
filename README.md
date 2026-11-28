@@ -1,5 +1,7 @@
 # security_final_project
 
+The research sprint records [source comparisons](research/RELATED_WORK.md), [experimental results](research/EXPERIMENT_RESULTS.md), [negative results](research/NEGATIVE_RESULTS.md), and the [current assessment](research/FINAL_ASSESSMENT.md). Pinned revisions and resource settings are in [experiment_config.json](research/experiment_config.json).
+
 ## SkillGuard 動態檔案與 TCP 防禦實驗
 
 在支援 Landlock ABI 4 以上且可建立本機 TCP socket 的 Linux x86_64 或 aarch64 執行：
