@@ -1,5 +1,7 @@
 """Run Cisco's pinned StaticAnalyzer on a read-only Markdown-only pilot."""
 import argparse
+from contextlib import ExitStack
+import gzip
 import json
 from pathlib import Path
 import resource
@@ -23,15 +25,20 @@ def scan(args):
         scanner = SkillScanner()
 
         def findings_for(folder):
-            return scanner.scan_skill(folder, lenient=True).findings
+            result = scanner.scan_skill(folder, lenient=True)
+            return result.findings, result.to_dict()
     else:
         analyzer = StaticAnalyzer()
         loader = SkillLoader(max_file_size_bytes=512 * 1024)
 
         def findings_for(folder):
-            return analyzer.analyze(loader.load_skill(folder, lenient=True))
+            return analyzer.analyze(loader.load_skill(folder, lenient=True)), None
     cases = json.loads(args.manifest.read_text())["case_ids"]
-    with zipfile.ZipFile(args.archive) as archive, args.output.open("x", encoding="utf-8") as output:
+    with ExitStack() as stack:
+        archive = stack.enter_context(zipfile.ZipFile(args.archive))
+        output = stack.enter_context(args.output.open("x", encoding="utf-8"))
+        native = (stack.enter_context(gzip.open(args.native_report, "xt", encoding="utf-8"))
+                  if args.native_report else None)
         for case in cases:
             start = time.perf_counter()
             row = {"id": case, "prediction": None}
@@ -42,8 +49,12 @@ def scan(args):
                 if len(data) > 512 * 1024:
                     raise ValueError("Markdown size limit")
                 with tempfile.TemporaryDirectory(prefix="skillguard-cisco-") as d:
-                    (Path(d) / "SKILL.md").write_bytes(data)
-                    findings = findings_for(d)
+                    folder = Path(d) / case.replace("_", "-")
+                    folder.mkdir()
+                    (folder / "SKILL.md").write_bytes(data)
+                    findings, report = findings_for(folder)
+                if native:
+                    print(json.dumps({"id": case, "report": report}), file=native)
                 severities = {finding.severity.name for finding in findings}
                 row.update(prediction="malicious" if severities & {"HIGH", "CRITICAL"} else
                            "suspicious" if "MEDIUM" in severities else "normal",
@@ -60,4 +71,5 @@ if __name__ == "__main__":
     for name in ("checkout", "archive", "manifest", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--full", action="store_true", help="use the native default scanner")
+    parser.add_argument("--native-report", type=Path, help="save compressed native default results")
     scan(parser.parse_args())

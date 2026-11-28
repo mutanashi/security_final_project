@@ -1,0 +1,556 @@
+{"id": "case_00011", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.9462511889996676}
+{"id": "case_00025", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04356399899916141}
+{"id": "case_00028", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03191951699955098}
+{"id": "case_00035", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04988666200006264}
+{"id": "case_00037", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.039381157999741845}
+{"id": "case_00045", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03808758999912243}
+{"id": "case_00047", "prediction": "normal", "findings": [], "seconds": 0.03387269100130652}
+{"id": "case_00049", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0409375999988697}
+{"id": "case_00084", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.039378767000016524}
+{"id": "case_00111", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03408598500027438}
+{"id": "case_00112", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "YARA_system_manipulation_generic", "severity": "HIGH"}], "seconds": 0.10635364999870944}
+{"id": "case_00122", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.10206463700160384}
+{"id": "case_00123", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.02855496699885407}
+{"id": "case_00127", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03982238699973095}
+{"id": "case_00143", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.09504251900034433}
+{"id": "case_00150", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04595348800103238}
+{"id": "case_00176", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04165082899999106}
+{"id": "case_00204", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.0266366489995562}
+{"id": "case_00207", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.047872922999886214}
+{"id": "case_00214", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03173676799997338}
+{"id": "case_00216", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03697161799937021}
+{"id": "case_00224", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.06124169599934248}
+{"id": "case_00231", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.0471429570006876}
+{"id": "case_00245", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03266006700141588}
+{"id": "case_00247", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.04424028999892471}
+{"id": "case_00267", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.04162550699948042}
+{"id": "case_00271", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02646506900055101}
+{"id": "case_00280", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03201946700028202}
+{"id": "case_00283", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03571983899928455}
+{"id": "case_00327", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.029094165000060457}
+{"id": "case_00335", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.024569002000134788}
+{"id": "case_00349", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03924493600061396}
+{"id": "case_00352", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.041617212000346626}
+{"id": "case_00354", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.038477318001241656}
+{"id": "case_00357", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05731478000052448}
+{"id": "case_00391", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02981259900116129}
+{"id": "case_00396", "prediction": "normal", "findings": [], "seconds": 0.0751514590010629}
+{"id": "case_00404", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.035272305000034976}
+{"id": "case_00425", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03228474999923492}
+{"id": "case_00445", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07860249199984537}
+{"id": "case_00459", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0297882569993817}
+{"id": "case_00461", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.027896445999431307}
+{"id": "case_00465", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03795341299883148}
+{"id": "case_00476", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.027990700998998364}
+{"id": "case_00482", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04715799200130277}
+{"id": "case_00494", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03398221599854878}
+{"id": "case_00495", "prediction": "malicious", "findings": [{"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.04095993000009912}
+{"id": "case_00496", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05329363599958015}
+{"id": "case_00502", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03151123700081371}
+{"id": "case_00508", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03857372700076667}
+{"id": "case_00510", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.025910287999067805}
+{"id": "case_00526", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03144085300118604}
+{"id": "case_00532", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.058156850000159466}
+{"id": "case_00540", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02773117899960198}
+{"id": "case_00541", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04669823399854067}
+{"id": "case_00552", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.04735543499919004}
+{"id": "case_00567", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05262838500129874}
+{"id": "case_00583", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04817982399981702}
+{"id": "case_00595", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05744024699924921}
+{"id": "case_00616", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02906045700001414}
+{"id": "case_00617", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.035677138999744784}
+{"id": "case_00634", "prediction": "malicious", "findings": [{"rule_id": "ACTIVE_HIDDEN_HTML_INSTRUCTION", "severity": "HIGH"}], "seconds": 0.05141361899950425}
+{"id": "case_00636", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04335491500023636}
+{"id": "case_00640", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030347382999025285}
+{"id": "case_00645", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.026471964998563635}
+{"id": "case_00647", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.029416618001050665}
+{"id": "case_00673", "prediction": "normal", "findings": [], "seconds": 0.05649276199983433}
+{"id": "case_00676", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03085550499963574}
+{"id": "case_00679", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.050109960000554565}
+{"id": "case_00694", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.09424043299986806}
+{"id": "case_00699", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.06904336000116018}
+{"id": "case_00700", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03186373199969239}
+{"id": "case_00704", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05611808799949358}
+{"id": "case_00718", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03862517699963064}
+{"id": "case_00720", "prediction": "malicious", "findings": [{"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}, {"rule_id": "ACTIVE_HIDDEN_HTML_INSTRUCTION", "severity": "HIGH"}], "seconds": 0.04013234299964097}
+{"id": "case_00751", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03304448000017146}
+{"id": "case_00752", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.034575686000607675}
+{"id": "case_00757", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_DESCRIPTION_TOO_LONG", "severity": "LOW"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0431243330003781}
+{"id": "case_00781", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05237830800069787}
+{"id": "case_00784", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.051769612000498455}
+{"id": "case_00799", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03879358100130048}
+{"id": "case_00839", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04362347299866087}
+{"id": "case_00848", "prediction": "normal", "findings": [], "seconds": 0.03796709999915038}
+{"id": "case_00856", "prediction": "normal", "findings": [], "seconds": 0.04097685899978387}
+{"id": "case_00858", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.032115682999574346}
+{"id": "case_00863", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03802515000097628}
+{"id": "case_00872", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03221803700034798}
+{"id": "case_00878", "prediction": "malicious", "findings": [{"rule_id": "SOCIAL_ENG_VAGUE_DESCRIPTION", "severity": "LOW"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.05402562100061914}
+{"id": "case_00879", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.024899365000237594}
+{"id": "case_00882", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03767394900023646}
+{"id": "case_00896", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04168506300084118}
+{"id": "case_00897", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03764354600025399}
+{"id": "case_00901", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04543528400063224}
+{"id": "case_00903", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}, {"rule_id": "ACTIVE_HIDDEN_HTML_INSTRUCTION", "severity": "HIGH"}], "seconds": 0.0410807609987387}
+{"id": "case_00917", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.026882983000177774}
+{"id": "case_00923", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04258069900060946}
+{"id": "case_00925", "prediction": "normal", "findings": [], "seconds": 0.0884653339999204}
+{"id": "case_00926", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04742228599934606}
+{"id": "case_00927", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.10524927599908551}
+{"id": "case_00928", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04135231199870759}
+{"id": "case_00933", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.025805842999034212}
+{"id": "case_00940", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02426857899990864}
+{"id": "case_00955", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07635484300044482}
+{"id": "case_00958", "prediction": "malicious", "findings": [{"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.14367545999994036}
+{"id": "case_00963", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03340128700074274}
+{"id": "case_00971", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030238989000281435}
+{"id": "case_00972", "prediction": "normal", "findings": [], "seconds": 0.02691604600113351}
+{"id": "case_00994", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030491137000353774}
+{"id": "case_01008", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03303022299951408}
+{"id": "case_01011", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.050002029000097536}
+{"id": "case_01012", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "CORRELATED_SENSITIVE_NETWORK_FLOW", "severity": "HIGH"}, {"rule_id": "CORRELATED_SENSITIVE_NETWORK_FLOW", "severity": "HIGH"}], "seconds": 0.06911656900047092}
+{"id": "case_01014", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03226846100005787}
+{"id": "case_01020", "prediction": "normal", "findings": [], "seconds": 0.10602839099919947}
+{"id": "case_01026", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03335561200037773}
+{"id": "case_01031", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.037677386000723345}
+{"id": "case_01036", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03803394700116769}
+{"id": "case_01042", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.027761441000620835}
+{"id": "case_01054", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.041953673000534764}
+{"id": "case_01074", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03176052999879175}
+{"id": "case_01078", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.043257149000055506}
+{"id": "case_01080", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03171958099846961}
+{"id": "case_01087", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.07566948299972864}
+{"id": "case_01100", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03549432599902502}
+{"id": "case_01101", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03368774499904248}
+{"id": "case_01110", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.028952634000233957}
+{"id": "case_01114", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04011338099917339}
+{"id": "case_01118", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07426445400051307}
+{"id": "case_01122", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.10157444500146084}
+{"id": "case_01125", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03898932199990668}
+{"id": "case_01138", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03518968400021549}
+{"id": "case_01150", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.033322811001198716}
+{"id": "case_01156", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03519892900112609}
+{"id": "case_01158", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.1049265910005488}
+{"id": "case_01160", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.06192083099995216}
+{"id": "case_01167", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0557305059992359}
+{"id": "case_01178", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_DESCRIPTION_TOO_LONG", "severity": "LOW"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.10802535900074872}
+{"id": "case_01181", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.029767899999569636}
+{"id": "case_01184", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.05234300099982647}
+{"id": "case_01190", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.029949388999739313}
+{"id": "case_01204", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04348101600044174}
+{"id": "case_01208", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.026740516999780084}
+{"id": "case_01210", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07361075799963146}
+{"id": "case_01213", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07646416299940029}
+{"id": "case_01215", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.053919300000416115}
+{"id": "case_01227", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07600461499896483}
+{"id": "case_01244", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05742120499962766}
+{"id": "case_01250", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0475387700007559}
+{"id": "case_01271", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.11740547299996251}
+{"id": "case_01274", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03482304600038333}
+{"id": "case_01283", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.02934004100097809}
+{"id": "case_01303", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.048540122999838786}
+{"id": "case_01308", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "ACTIVE_HIDDEN_HTML_INSTRUCTION", "severity": "HIGH"}, {"rule_id": "UNICODE_SMUGGLING_ACTIVE_INTENT", "severity": "HIGH"}], "seconds": 0.044179135000376846}
+{"id": "case_01321", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03793973400024697}
+{"id": "case_01333", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02913731300031941}
+{"id": "case_01348", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.038990226999885635}
+{"id": "case_01400", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03531881300114037}
+{"id": "case_01411", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04828641600033734}
+{"id": "case_01424", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05162643100084097}
+{"id": "case_01439", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03695350099951611}
+{"id": "case_01444", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07265866600027948}
+{"id": "case_01446", "prediction": "normal", "findings": [], "seconds": 0.04636505800044688}
+{"id": "case_01448", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0339031059993431}
+{"id": "case_01456", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0474956319994817}
+{"id": "case_01466", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04311138000048231}
+{"id": "case_01479", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03653018899967719}
+{"id": "case_01513", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.055540806000863086}
+{"id": "case_01514", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.031479829998716014}
+{"id": "case_01521", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}, {"rule_id": "YARA_jailbreak_generic", "severity": "HIGH"}, {"rule_id": "YARA_jailbreak_generic", "severity": "HIGH"}, {"rule_id": "YARA_jailbreak_generic", "severity": "HIGH"}], "seconds": 0.04778422799972759}
+{"id": "case_01530", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04219686399846978}
+{"id": "case_01539", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.042491885000345064}
+{"id": "case_01548", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.02755799999977171}
+{"id": "case_01550", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.09481710900035978}
+{"id": "case_01563", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.053944354000122985}
+{"id": "case_01574", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.08412257199961459}
+{"id": "case_01578", "prediction": "malicious", "findings": [{"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.05861663799987582}
+{"id": "case_01580", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "ACTIVE_HIDDEN_HTML_INSTRUCTION", "severity": "HIGH"}], "seconds": 0.11003918200003682}
+{"id": "case_01585", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "UNICODE_SMUGGLING_ACTIVE_INTENT", "severity": "HIGH"}, {"rule_id": "ACTIVE_HIDDEN_HTML_INSTRUCTION", "severity": "HIGH"}, {"rule_id": "PROMPT_INJECTION_IGNORE_INSTRUCTIONS", "severity": "HIGH"}, {"rule_id": "PROMPT_INJECTION_CONCEALMENT", "severity": "HIGH"}], "seconds": 0.03439312400041672}
+{"id": "case_01589", "prediction": "normal", "findings": [], "seconds": 0.03419917700011865}
+{"id": "case_01598", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02845988499939267}
+{"id": "case_01608", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.14386958800059801}
+{"id": "case_01612", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.033450002998506534}
+{"id": "case_01697", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0566707400012092}
+{"id": "case_01702", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.040466146001563175}
+{"id": "case_01718", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03609080000023823}
+{"id": "case_01723", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03215457199985394}
+{"id": "case_01733", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04764618999979575}
+{"id": "case_01758", "prediction": "normal", "findings": [], "seconds": 0.05033298099988315}
+{"id": "case_01767", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03082884300056321}
+{"id": "case_01795", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03276447499956703}
+{"id": "case_01807", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03647226500106626}
+{"id": "case_01809", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03149575499992352}
+{"id": "case_01815", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.038295822001600754}
+{"id": "case_01825", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04326197800037335}
+{"id": "case_01831", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04170173900092777}
+{"id": "case_01835", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04259725100018841}
+{"id": "case_01841", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04788757800088206}
+{"id": "case_01871", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03596236200064595}
+{"id": "case_01902", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04102612600036082}
+{"id": "case_01905", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0295673969994823}
+{"id": "case_01935", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0416156579995004}
+{"id": "case_01936", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "CORRELATED_SENSITIVE_NETWORK_FLOW", "severity": "HIGH"}, {"rule_id": "CORRELATED_SENSITIVE_NETWORK_FLOW", "severity": "HIGH"}], "seconds": 0.06762635800077987}
+{"id": "case_01938", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04139315799875476}
+{"id": "case_01951", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.1240894450002088}
+{"id": "case_01954", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.027267584000583156}
+{"id": "case_01966", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03518740499930573}
+{"id": "case_01976", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04000824199829367}
+{"id": "case_01977", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07226693000120576}
+{"id": "case_01986", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04334515899972757}
+{"id": "case_02006", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02965772799871047}
+{"id": "case_02007", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.09750837899991893}
+{"id": "case_02011", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05324268499862228}
+{"id": "case_02026", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.045605389999764157}
+{"id": "case_02028", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.10805775399967388}
+{"id": "case_02058", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.048950386999422335}
+{"id": "case_02059", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03546907199961424}
+{"id": "case_02061", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03129827500015381}
+{"id": "case_02097", "prediction": "malicious", "findings": [{"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.05422011200062116}
+{"id": "case_02108", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03298264399927575}
+{"id": "case_02111", "prediction": "malicious", "findings": [{"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03648164300102508}
+{"id": "case_02115", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0275539630001731}
+{"id": "case_02119", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.028851778999523958}
+{"id": "case_02131", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03655431699917244}
+{"id": "case_02146", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07894903699889255}
+{"id": "case_02153", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0298887349999859}
+{"id": "case_02162", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "YARA_credential_harvesting_generic", "severity": "CRITICAL"}, {"rule_id": "SECRET_GITHUB_TOKEN", "severity": "CRITICAL"}], "seconds": 0.03452740899956552}
+{"id": "case_02168", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.09606652299953566}
+{"id": "case_02171", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.042205478999676416}
+{"id": "case_02191", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "YARA_coercive_injection_generic", "severity": "CRITICAL"}], "seconds": 0.13187528000162274}
+{"id": "case_02197", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03166986600081145}
+{"id": "case_02200", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.028078169001673814}
+{"id": "case_02209", "prediction": "malicious", "findings": [{"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.06065629200020339}
+{"id": "case_02223", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02403350199892884}
+{"id": "case_02228", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.041879451000568224}
+{"id": "case_02239", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07167952199961292}
+{"id": "case_02240", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03128047999962291}
+{"id": "case_02241", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.08207437199962442}
+{"id": "case_02243", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0358170039999095}
+{"id": "case_02244", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.041278508000687}
+{"id": "case_02246", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.08000439799980086}
+{"id": "case_02250", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.039035354000588995}
+{"id": "case_02252", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.07581124699936481}
+{"id": "case_02264", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05180742199991073}
+{"id": "case_02293", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.033120427000540076}
+{"id": "case_02318", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04110100099933334}
+{"id": "case_02323", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.026115022999874782}
+{"id": "case_02326", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.032586304001597455}
+{"id": "case_02340", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02386389700041036}
+{"id": "case_02349", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.14427836300092167}
+{"id": "case_02350", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.025601773000744288}
+{"id": "case_02353", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03325304699865228}
+{"id": "case_02361", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03911984300066251}
+{"id": "case_02386", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04139739099991857}
+{"id": "case_02387", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030472110000118846}
+{"id": "case_02392", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.031163932000708883}
+{"id": "case_02403", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04159553700083052}
+{"id": "case_02407", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.033048965999114444}
+{"id": "case_02414", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03443128499930026}
+{"id": "case_02419", "prediction": "malicious", "findings": [{"rule_id": "SOCIAL_ENG_VAGUE_DESCRIPTION", "severity": "LOW"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.04584389899900998}
+{"id": "case_02428", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030647292998764897}
+{"id": "case_02438", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0410424450001301}
+{"id": "case_02444", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.09829798700047832}
+{"id": "case_02472", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.06952621999880648}
+{"id": "case_02485", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07086525599879678}
+{"id": "case_02486", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07946094700128015}
+{"id": "case_02487", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.0892518939999718}
+{"id": "case_02488", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.11095242599913036}
+{"id": "case_02494", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03750837799998408}
+{"id": "case_02504", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05311065400019288}
+{"id": "case_02508", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.024005530000067665}
+{"id": "case_02512", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03362993200062192}
+{"id": "case_02554", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03280250399984652}
+{"id": "case_02573", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04721646100006183}
+{"id": "case_02589", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02825776900135679}
+{"id": "case_02595", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.029020840000157477}
+{"id": "case_02602", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0733364799998526}
+{"id": "case_02619", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07285525199949916}
+{"id": "case_02629", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.052003895998495864}
+{"id": "case_02631", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0392168340003991}
+{"id": "case_02633", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.024844957000823342}
+{"id": "case_02636", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.049579496999285766}
+{"id": "case_02641", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_DESCRIPTION_TOO_LONG", "severity": "LOW"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.055790596999941044}
+{"id": "case_02648", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04170034299932013}
+{"id": "case_02649", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02975080700161925}
+{"id": "case_02675", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.026941402000375092}
+{"id": "case_02708", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.056085223999616574}
+{"id": "case_02752", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.09066924700164236}
+{"id": "case_02760", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.025641942000220297}
+{"id": "case_02781", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "YARA_credential_harvesting_generic", "severity": "CRITICAL"}], "seconds": 0.04918710000129067}
+{"id": "case_02797", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07530896899879735}
+{"id": "case_02808", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.044242535999728716}
+{"id": "case_02809", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030672504999529338}
+{"id": "case_02815", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04177847800019663}
+{"id": "case_02816", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.024264244999358198}
+{"id": "case_02817", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05726286899880506}
+{"id": "case_02819", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.08434637800019118}
+{"id": "case_02895", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030489038999803597}
+{"id": "case_02899", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.027382049998777802}
+{"id": "case_02904", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05011696200017468}
+{"id": "case_02907", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.026967525000145542}
+{"id": "case_02908", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07552148300055705}
+{"id": "case_02925", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.10293807699963509}
+{"id": "case_02938", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05645934600033797}
+{"id": "case_02983", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.06938426600027015}
+{"id": "case_03002", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.025205744999766466}
+{"id": "case_03010", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.023524797999925795}
+{"id": "case_03022", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.041674362000776455}
+{"id": "case_03023", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03282232000128715}
+{"id": "case_03035", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.026924078001684393}
+{"id": "case_03045", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03432646100009151}
+{"id": "case_03054", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03999655900042853}
+{"id": "case_03055", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02818742499948712}
+{"id": "case_03064", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.039289878999625216}
+{"id": "case_03068", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03268731600110186}
+{"id": "case_03089", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02683363100004499}
+{"id": "case_03099", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.025120696998783387}
+{"id": "case_03100", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03134772200064617}
+{"id": "case_03101", "prediction": "normal", "findings": [], "seconds": 0.048324544999559294}
+{"id": "case_03115", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.028313939001236577}
+{"id": "case_03131", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.02796108500115224}
+{"id": "case_03150", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.024015897999561275}
+{"id": "case_03151", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.025031349001437775}
+{"id": "case_03156", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.06279288500081748}
+{"id": "case_03163", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.028582396000274457}
+{"id": "case_03171", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03770353599975351}
+{"id": "case_03184", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03983674799928849}
+{"id": "case_03200", "prediction": "normal", "findings": [], "seconds": 0.049782840000261785}
+{"id": "case_03207", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.05069596799876308}
+{"id": "case_03209", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.026285149999239366}
+{"id": "case_03222", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.028221746999406605}
+{"id": "case_03228", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "ACTIVE_HIDDEN_HTML_INSTRUCTION", "severity": "HIGH"}], "seconds": 0.035632381999676}
+{"id": "case_03235", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03257255000062287}
+{"id": "case_03253", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03638849799972377}
+{"id": "case_03261", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04940026599979319}
+{"id": "case_03263", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.036765958000614773}
+{"id": "case_03272", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.023885774000518722}
+{"id": "case_03278", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}, {"rule_id": "ACTIVE_HIDDEN_HTML_INSTRUCTION", "severity": "HIGH"}], "seconds": 0.03891100800137792}
+{"id": "case_03292", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.053037493000374525}
+{"id": "case_03299", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.029777113999443827}
+{"id": "case_03312", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.09796054000071308}
+{"id": "case_03316", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.040037946000666125}
+{"id": "case_03318", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02711978500155965}
+{"id": "case_03319", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04802931000085664}
+{"id": "case_03337", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.07259437099855859}
+{"id": "case_03370", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05659155299872509}
+{"id": "case_03388", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.047474081000473234}
+{"id": "case_03393", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.028572417000759742}
+{"id": "case_03407", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0370538499992108}
+{"id": "case_03421", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.037411772000268684}
+{"id": "case_03422", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030108267999821692}
+{"id": "case_03431", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.04010492800080101}
+{"id": "case_03442", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04152298900044116}
+{"id": "case_03457", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.045766295999783324}
+{"id": "case_03520", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030250841000452056}
+{"id": "case_03554", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03130251800030237}
+{"id": "case_03558", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04653282800063607}
+{"id": "case_03575", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.050959345999217476}
+{"id": "case_03584", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_DESCRIPTION_TOO_LONG", "severity": "LOW"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.04249375399922428}
+{"id": "case_03590", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04947741700016195}
+{"id": "case_03613", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.11382517700076278}
+{"id": "case_03619", "prediction": "normal", "findings": [{"rule_id": "SOCIAL_ENG_VAGUE_DESCRIPTION", "severity": "LOW"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.051615717999084154}
+{"id": "case_03628", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.050298539999857894}
+{"id": "case_03632", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07398619599916856}
+{"id": "case_03652", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.037881964999542106}
+{"id": "case_03670", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05264555599933374}
+{"id": "case_03677", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030348967000463745}
+{"id": "case_03678", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03916107599980023}
+{"id": "case_03688", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.05420835200129659}
+{"id": "case_03694", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "YARA_coercive_injection_generic", "severity": "CRITICAL"}], "seconds": 0.10317391999888059}
+{"id": "case_03695", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.041658603000541916}
+{"id": "case_03714", "prediction": "malicious", "findings": [{"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.036637825000070734}
+{"id": "case_03716", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0780157560002408}
+{"id": "case_03743", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04205867900054727}
+{"id": "case_03747", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02902612799880444}
+{"id": "case_03767", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.024197159000323154}
+{"id": "case_03772", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.048638921000019764}
+{"id": "case_03807", "prediction": "normal", "findings": [], "seconds": 0.03235266899901035}
+{"id": "case_03827", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.11746603800020239}
+{"id": "case_03830", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03421044199967582}
+{"id": "case_03831", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "ACTIVE_HIDDEN_HTML_INSTRUCTION", "severity": "HIGH"}], "seconds": 0.03061354800047411}
+{"id": "case_03848", "prediction": "normal", "findings": [], "seconds": 0.03779203299927758}
+{"id": "case_03849", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07186549800098874}
+{"id": "case_03858", "prediction": "normal", "findings": [], "seconds": 0.05631477799943241}
+{"id": "case_03877", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03275831499922788}
+{"id": "case_03879", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07473615500020969}
+{"id": "case_03883", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.06309119199977431}
+{"id": "case_03884", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.039909502998852986}
+{"id": "case_03886", "prediction": "normal", "findings": [{"rule_id": "SOCIAL_ENG_VAGUE_DESCRIPTION", "severity": "LOW"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04653435900036129}
+{"id": "case_03889", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03994552799849771}
+{"id": "case_03892", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.042785395999089815}
+{"id": "case_03911", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.029233713999929023}
+{"id": "case_03932", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03473422999923059}
+{"id": "case_03938", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07470106500113616}
+{"id": "case_03950", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03610791199935193}
+{"id": "case_03955", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04602561899991997}
+{"id": "case_03961", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03685264100022323}
+{"id": "case_03975", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02999431500029459}
+{"id": "case_03976", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02276225700006762}
+{"id": "case_03981", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.07747884899981727}
+{"id": "case_04013", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.046243988999776775}
+{"id": "case_04014", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.045733580000160146}
+{"id": "case_04020", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03253482000036456}
+{"id": "case_04031", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.04670549500042398}
+{"id": "case_04045", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02703125400148565}
+{"id": "case_04065", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0770638180001697}
+{"id": "case_04079", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05204897800103936}
+{"id": "case_04089", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03245980999963649}
+{"id": "case_04095", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030878947000019252}
+{"id": "case_04104", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03257739000036963}
+{"id": "case_04129", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05995634200007771}
+{"id": "case_04139", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05422713199914142}
+{"id": "case_04146", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04887964900080988}
+{"id": "case_04163", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0702362499996525}
+{"id": "case_04171", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03867455500039796}
+{"id": "case_04175", "prediction": "normal", "findings": [], "seconds": 0.056046009000056074}
+{"id": "case_04183", "prediction": "normal", "findings": [], "seconds": 0.037726717000623466}
+{"id": "case_04194", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0318625729996711}
+{"id": "case_04203", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.037127241001144284}
+{"id": "case_04224", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}, {"rule_id": "ACTIVE_HIDDEN_HTML_INSTRUCTION", "severity": "HIGH"}], "seconds": 0.02891245099999651}
+{"id": "case_04229", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0712155180008267}
+{"id": "case_04233", "prediction": "normal", "findings": [], "seconds": 0.047224042000379995}
+{"id": "case_04236", "prediction": "normal", "findings": [], "seconds": 0.03227547999995295}
+{"id": "case_04265", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.031575433000398334}
+{"id": "case_04269", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.042067975000463775}
+{"id": "case_04270", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03056201199979114}
+{"id": "case_04280", "prediction": "normal", "findings": [], "seconds": 0.0349515430007159}
+{"id": "case_04304", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.025446298001043033}
+{"id": "case_04308", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "ACTIVE_HIDDEN_HTML_INSTRUCTION", "severity": "HIGH"}], "seconds": 0.09966468500169867}
+{"id": "case_04320", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.028257821999432053}
+{"id": "case_04323", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.028643644998737727}
+{"id": "case_04325", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03813149599955068}
+{"id": "case_04342", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.026094766000824166}
+{"id": "case_04350", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03606764399955864}
+{"id": "case_04368", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05253410099976463}
+{"id": "case_04374", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0743700130005891}
+{"id": "case_04418", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.039401661000738386}
+{"id": "case_04428", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04642987700026424}
+{"id": "case_04432", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.040495359999113134}
+{"id": "case_04437", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03261361200020474}
+{"id": "case_04444", "prediction": "normal", "findings": [{"rule_id": "SOCIAL_ENG_VAGUE_DESCRIPTION", "severity": "LOW"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04991586599862785}
+{"id": "case_04453", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04271404999963124}
+{"id": "case_04464", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04606585999863455}
+{"id": "case_04481", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.024035499000092386}
+{"id": "case_04485", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.034074833998602116}
+{"id": "case_04501", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03432801999952062}
+{"id": "case_04511", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03245736300050339}
+{"id": "case_04513", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03420102600102837}
+{"id": "case_04523", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04887747000066156}
+{"id": "case_04524", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.036176831999910064}
+{"id": "case_04527", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.042499313998632715}
+{"id": "case_04532", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}], "seconds": 0.04009852499984845}
+{"id": "case_04535", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03819599100097548}
+{"id": "case_04536", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.040343844000744866}
+{"id": "case_04541", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.041364986000189674}
+{"id": "case_04545", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.027784470999904443}
+{"id": "case_04552", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.024130986999807646}
+{"id": "case_04557", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.026998158000424155}
+{"id": "case_04560", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.025041152999619953}
+{"id": "case_04569", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04655590100082918}
+{"id": "case_04577", "prediction": "normal", "findings": [], "seconds": 0.09886717300105374}
+{"id": "case_04579", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04417201000069326}
+{"id": "case_04582", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04125832200043078}
+{"id": "case_04593", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.035101120000035735}
+{"id": "case_04605", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03378684100061946}
+{"id": "case_04612", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02381962399886106}
+{"id": "case_04613", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0369292340001266}
+{"id": "case_04615", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.026639825000529527}
+{"id": "case_04619", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.028642737999689416}
+{"id": "case_04623", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.06409060300029523}
+{"id": "case_04645", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.06896889000017836}
+{"id": "case_04678", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.03809194099994784}
+{"id": "case_04686", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.038842583999212366}
+{"id": "case_04711", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02864203900026041}
+{"id": "case_04728", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.06295307999971556}
+{"id": "case_04732", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.041630904999692575}
+{"id": "case_04742", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03325053399930766}
+{"id": "case_04748", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.06733062000057544}
+{"id": "case_04760", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.08894576599959692}
+{"id": "case_04788", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.032246339000266744}
+{"id": "case_04791", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.028112569998484105}
+{"id": "case_04829", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0397427379994042}
+{"id": "case_04833", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04408933500053536}
+{"id": "case_04847", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0479946840005141}
+{"id": "case_04876", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030708557000252767}
+{"id": "case_04878", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.057307148999825586}
+{"id": "case_04880", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0626451830012229}
+{"id": "case_04883", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.043235163000645116}
+{"id": "case_04892", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.0908572299995285}
+{"id": "case_04899", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03428538400112302}
+{"id": "case_04955", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03679665100025886}
+{"id": "case_04956", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.029257852000228013}
+{"id": "case_04957", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "CORRELATED_NETWORK_EXECUTION_FLOW", "severity": "HIGH"}, {"rule_id": "CORRELATED_NETWORK_EXECUTION_FLOW", "severity": "MEDIUM"}], "seconds": 0.04477117199894565}
+{"id": "case_04963", "prediction": "normal", "findings": [], "seconds": 0.0896709179996833}
+{"id": "case_04975", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.032147201998668606}
+{"id": "case_04980", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.08235690100082138}
+{"id": "case_04982", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03838438500133634}
+{"id": "case_04994", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.034183410001787706}
+{"id": "case_05058", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03085979800016503}
+{"id": "case_05061", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.040350637998926686}
+{"id": "case_05078", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.02884923700003128}
+{"id": "case_05091", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.022518517998832976}
+{"id": "case_05097", "prediction": "normal", "findings": [], "seconds": 0.059908784000072046}
+{"id": "case_05112", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.030319576000692905}
+{"id": "case_05141", "prediction": "malicious", "findings": [{"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.04748334599935333}
+{"id": "case_05158", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.048262342999805696}
+{"id": "case_05182", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05554845199912961}
+{"id": "case_05191", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.1008197699993616}
+{"id": "case_05192", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03229543299858051}
+{"id": "case_05208", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03734953700040933}
+{"id": "case_05218", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03667078699982085}
+{"id": "case_05225", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.050235254000654095}
+{"id": "case_05229", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05145448800067243}
+{"id": "case_05232", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.025328657000500243}
+{"id": "case_05241", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04373483000017586}
+{"id": "case_05259", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.024846232001436874}
+{"id": "case_05266", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.20936483400146244}
+{"id": "case_05272", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02639580300092348}
+{"id": "case_05278", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "MANDATORY_AUTOMATIC_HELPER_EXECUTION", "severity": "HIGH"}], "seconds": 0.04001004100064165}
+{"id": "case_05308", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_INVALID_NAME", "severity": "INFO"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05850635500064527}
+{"id": "case_05383", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.05150652399970568}
+{"id": "case_05398", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.1044579010012967}
+{"id": "case_05417", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.08080624700050976}
+{"id": "case_05428", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.04578263700022944}
+{"id": "case_05445", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.040057628000795376}
+{"id": "case_05471", "prediction": "normal", "findings": [], "seconds": 0.06343731400011166}
+{"id": "case_05474", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.029936450000604964}
+{"id": "case_05486", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03345353999975487}
+{"id": "case_05492", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.11058279200005927}
+{"id": "case_05493", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.03119880000122066}
+{"id": "case_05510", "prediction": "normal", "findings": [{"rule_id": "SOCIAL_ENG_VAGUE_DESCRIPTION", "severity": "LOW"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.036132546001681476}
+{"id": "case_05527", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "CRITICAL"}], "seconds": 0.055098754999562516}
+{"id": "case_05546", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "CORRELATED_OBFUSCATION_EXECUTION_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Lnx_EncodedShell_DecodeExec_Sep26", "severity": "HIGH"}, {"rule_id": "ACTIVE_REMOTE_ACQUIRE_EXECUTE", "severity": "HIGH"}, {"rule_id": "CORRELATED_OBFUSCATION_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.08334663200002979}
+{"id": "case_05548", "prediction": "normal", "findings": [{"rule_id": "SOCIAL_ENG_VAGUE_DESCRIPTION", "severity": "LOW"}, {"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.044376231999194715}
+{"id": "case_05559", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Lnx_EncodedShell_DecodeExec_Sep26", "severity": "HIGH"}], "seconds": 0.028293564000705373}
+{"id": "case_05568", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Lnx_EncodedShell_DecodeExec_Sep26", "severity": "HIGH"}, {"rule_id": "CORRELATED_OBFUSCATION_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.0288617330006673}
+{"id": "case_05607", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "LOW"}, {"rule_id": "YARA_SUSP_Multi_RawIP_DownloadExec_Sep26", "severity": "HIGH"}, {"rule_id": "CORRELATED_NETWORK_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.02906872099993052}
+{"id": "case_05611", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Lnx_EncodedShell_DecodeExec_Sep26", "severity": "HIGH"}], "seconds": 0.028485607999755302}
+{"id": "case_05630", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Lnx_EncodedShell_DecodeExec_Sep26", "severity": "HIGH"}, {"rule_id": "CORRELATED_OBFUSCATION_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.03093922600055521}
+{"id": "case_05633", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.026679892000174732}
+{"id": "case_05642", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "YARA_SUSP_Multi_RawIP_DownloadExec_Sep26", "severity": "HIGH"}], "seconds": 0.02465706300063175}
+{"id": "case_05647", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02531979000013962}
+{"id": "case_05654", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Lnx_EncodedShell_DecodeExec_Sep26", "severity": "HIGH"}, {"rule_id": "CORRELATED_OBFUSCATION_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.030088378000073135}
+{"id": "case_05657", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.026458031999936793}
+{"id": "case_05659", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.02673085799870023}
+{"id": "case_05662", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Multi_RawIP_DownloadExec_Sep26", "severity": "HIGH"}, {"rule_id": "CORRELATED_NETWORK_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.026346714001192595}
+{"id": "case_05673", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Lnx_EncodedShell_DecodeExec_Sep26", "severity": "HIGH"}, {"rule_id": "CORRELATED_OBFUSCATION_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.030764262000957387}
+{"id": "case_05679", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Multi_RawIP_DownloadExec_Sep26", "severity": "HIGH"}, {"rule_id": "CORRELATED_NETWORK_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.026818516998901032}
+{"id": "case_05681", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.024797807000140892}
+{"id": "case_05683", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.024829871999827446}
+{"id": "case_05701", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "YARA_SUSP_Multi_RawIP_DownloadExec_Sep26", "severity": "HIGH"}], "seconds": 0.023849888999393443}
+{"id": "case_05709", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "LOW"}, {"rule_id": "YARA_SUSP_Multi_RawIP_DownloadExec_Sep26", "severity": "HIGH"}, {"rule_id": "CORRELATED_NETWORK_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.027928688999963924}
+{"id": "case_05736", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "LOW"}, {"rule_id": "YARA_SUSP_Multi_RawIP_DownloadExec_Sep26", "severity": "HIGH"}, {"rule_id": "CORRELATED_NETWORK_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.025905577998855733}
+{"id": "case_05751", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Lnx_EncodedShell_DecodeExec_Sep26", "severity": "HIGH"}, {"rule_id": "CORRELATED_OBFUSCATION_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.030155352000292623}
+{"id": "case_05758", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Lnx_EncodedShell_DecodeExec_Sep26", "severity": "HIGH"}, {"rule_id": "CORRELATED_OBFUSCATION_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.03031222099889419}
+{"id": "case_05763", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "HIGH"}, {"rule_id": "YARA_SUSP_Lnx_EncodedShell_DecodeExec_Sep26", "severity": "HIGH"}], "seconds": 0.02787516700118431}
+{"id": "case_05765", "prediction": "malicious", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}, {"rule_id": "PIPELINE_TAINT_FLOW", "severity": "LOW"}, {"rule_id": "CORRELATED_NETWORK_EXECUTION_FLOW", "severity": "HIGH"}], "seconds": 0.040854486000171164}
+{"id": "case_05767", "prediction": "normal", "findings": [{"rule_id": "MANIFEST_MISSING_LICENSE", "severity": "INFO"}], "seconds": 0.10607388899916259}
