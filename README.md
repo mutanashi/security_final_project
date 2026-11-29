@@ -1,6 +1,8 @@
-# security_final_project
+# Dynamic Capability Profiling for Agent Skills
 
 The research sprint records [source comparisons](research/RELATED_WORK.md), [experimental results](research/EXPERIMENT_RESULTS.md), [negative results](research/NEGATIVE_RESULTS.md), and the [current assessment](research/FINAL_ASSESSMENT.md). Pinned revisions and resource settings are in [experiment_config.json](research/experiment_config.json).
+
+The latest study compares [higher-order discovery and policy validation](research/PROFILING_FOLLOWUP.md). Analysis integrity, sandboxing, and enforcement support the profiling workflow.
 
 ## SkillGuard 動態檔案與 TCP 防禦實驗
 

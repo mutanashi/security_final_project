@@ -41,7 +41,10 @@ class PortRule(ctypes.Structure):
     _fields_ = [("allowed_access", ctypes.c_uint64), ("port", ctypes.c_uint64)]
 
 
-def install_policy(root, approved_port):
+def install_policy(root, approved_port, *, read_files=("input.txt",), allow_output=True):
+    read_files = tuple(read_files)
+    if any(Path(name).name != name or name in {".", ".."} for name in read_files):
+        raise ValueError("read rules require fixture basenames")
     if sys.platform != "linux" or platform.machine() not in {"x86_64", "aarch64"}:
         raise RuntimeError("This experiment requires Linux x86_64 or aarch64")
     libc = ctypes.CDLL(None, use_errno=True)
@@ -59,18 +62,19 @@ def install_policy(root, approved_port):
     rules = Ruleset(HANDLED_FS, CONNECT_TCP)
     fd = checked(libc.syscall, 444, ctypes.byref(rules), ctypes.sizeof(rules), 0)
     try:
-        for path, rights in (
-            (root / "input.txt", READ_FILE),
-            (root / "out", WRITE_FILE | MAKE_REG | TRUNCATE),
-        ):
-            path_fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
+        rules_by_path = [(root / name, READ_FILE) for name in read_files]
+        if allow_output:
+            rules_by_path.append((root / "out", WRITE_FILE | MAKE_REG | TRUNCATE))
+        for path, rights in rules_by_path:
+            path_fd = os.open(path, os.O_PATH | os.O_CLOEXEC | os.O_NOFOLLOW)
             try:
                 rule = PathRule(rights, path_fd)
                 checked(libc.syscall, 445, fd, 1, ctypes.byref(rule), 0)
             finally:
                 os.close(path_fd)
-        port_rule = PortRule(CONNECT_TCP, approved_port)
-        checked(libc.syscall, 445, fd, 2, ctypes.byref(port_rule), 0)
+        if approved_port is not None:
+            port_rule = PortRule(CONNECT_TCP, approved_port)
+            checked(libc.syscall, 445, fd, 2, ctypes.byref(port_rule), 0)
         checked(libc.prctl, 38, 1, 0, 0, 0)  # PR_SET_NO_NEW_PRIVS
         checked(libc.syscall, 446, fd, 0)
     finally:
@@ -248,6 +252,12 @@ def sample_resources(pid, stop, observed):
         stop.wait(0.02)
 
 
+def launch_worker(command):
+    """Start a worker with no inherited application descriptors or input stream."""
+    return subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            close_fds=True, text=True)
+
+
 def experiment():
     passed = True
     for mode in ("baseline", "enforced"):
@@ -270,7 +280,7 @@ def experiment():
             events = []
             resources = None
             command = [sys.executable, "-I", __file__, "--worker", mode, str(root), *ports]
-            with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as process:
+            with launch_worker(command) as process:
                 stop = threading.Event()
                 observed = {}
                 sampler = threading.Thread(target=sample_resources, args=(process.pid, stop, observed))

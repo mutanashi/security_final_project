@@ -36,5 +36,9 @@
   "evaluation/results/repository-comparison-control.jsonl": "f9ac8df03930061e776402c15a8aa27a5f5b897618579a2051de6aa5064ca298",
   "evaluation/results/skilltrustbench-literal-pilot.jsonl": "94a6c4a27ffe6c5f13ce6c251d213aaa6363ecaf54b5e42dfbb058a2a8b8118d",
   "evaluation/results/skilltrustbench-literal.jsonl": "19031131761047e3cb901f708af582af125a2ef2d0e3a11009bdde6bb2244d28",
-  "evaluation/results/temporal-regression-sprint.jsonl": "fee3a553ffd65a9b3a371b1e3701d2aa638b76d5526b59ca5fa30e51a9da7f2e"
+  "evaluation/results/temporal-regression-sprint.jsonl": "fee3a553ffd65a9b3a371b1e3701d2aa638b76d5526b59ca5fa30e51a9da7f2e",
+  "evaluation/results/context-higher-order.jsonl.gz": "7eeb781ac64a999d93270782d2d627282d108fe3af11680e07a6e9745c278bc0",
+  "evaluation/results/context-higher-order-statistics.json": "77eea15f4582ddeea28a2defc151c8cfad360e5bd23e7a361b8f5bf2eb56ca52",
+  "evaluation/results/descriptor-regression.jsonl": "841f109ee5f1d652dac848d21e2f2615d3fba3d51c2b4846a4353cca180f9c84",
+  "evaluation/results/profile-policy-regression.jsonl": "d432fd8f9e7b45c2ef26c377e8ac4e00b0f0d2b03629c15114aad6358446efd9"
 }
