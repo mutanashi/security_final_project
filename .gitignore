@@ -1,0 +1,45 @@
+# Python bytecode and cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Test and coverage artifacts
+.pytest_cache/
+.pytest-tmp/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Generated scan reports include the scanned directory's absolute local path
+reports/
+
+# Type checker and linter caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.tox/
+
+# Build and packaging artifacts
+build/
+dist/
+*.egg-info/
+
+# Environment and local secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
