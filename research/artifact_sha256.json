@@ -40,5 +40,16 @@
   "evaluation/results/context-higher-order.jsonl.gz": "7eeb781ac64a999d93270782d2d627282d108fe3af11680e07a6e9745c278bc0",
   "evaluation/results/context-higher-order-statistics.json": "77eea15f4582ddeea28a2defc151c8cfad360e5bd23e7a361b8f5bf2eb56ca52",
   "evaluation/results/descriptor-regression.jsonl": "841f109ee5f1d652dac848d21e2f2615d3fba3d51c2b4846a4353cca180f9c84",
-  "evaluation/results/profile-policy-regression.jsonl": "d432fd8f9e7b45c2ef26c377e8ac4e00b0f0d2b03629c15114aad6358446efd9"
+  "evaluation/results/profile-policy-regression.jsonl": "d432fd8f9e7b45c2ef26c377e8ac4e00b0f0d2b03629c15114aad6358446efd9",
+  "evaluation/results/configurable-scan-managed.jsonl": "84761c578ae6b9d0ce979a5e54a8dd1ca652ab10cee707cf7b03eeeb502754bd",
+  "evaluation/results/configurable-scan-loopback.jsonl": "2ce3fbe5dd8c59408458ee8f622e0f585fc49c36e57028cb051f503b6c8c5486",
+  "evaluation/results/dynamic-handoff-v1.jsonl": "60fdf4d6343ebfaff62cf4e8f4e1e1280dc38930ca8e267a37d972f1d7bafd9e",
+  "evaluation/results/dynamic-handoff-traces-v1.tar.gz": "c9bccc1845ffd57f2c15b7c2638d3414bf69efabd3ed591444c178f0df2fd775",
+  "evaluation/results/agent-runtime-copy-report.jsonl": "f4d1e16e0bf48b25689ce603b864a6bf90fcff81480508702847c08f8c5d4b36",
+  "evaluation/results/agent-runtime-copy-report-traces.tar.gz": "6b0789378860bd1f97a5438e3931e7679971b02b44a7c2557fa1b08409862c6e",
+  "evaluation/results/agent-runtime-verified-termination-traces.tar.gz": "0af4e719380adc305c0eb249919af9a0e7695fb4ced31c1b9983b41660309f82",
+  "evaluation/results/agent-runtime-verified-termination.jsonl": "52ef6533ebecac7d6489d7b54bd978ada4efdc44abf3b8c7a232996bfa693d46",
+  "evaluation/results/context-exhaustive-projections.json": "ac1661fb513cb9273a3129b10f2a9d990abc87a1350b7ba0edf7fcf277efda2c",
+  "evaluation/results/isolated-public-skill-bundles.jsonl": "adb8fb379d1b44133f4616a1ff36b0d1195126b171850ba5d6f156974fd783d7",
+  "evaluation/results/isolated-public-skill-pilot.jsonl": "8e889bb8b5331cb6cbca06d3671e25d03134791df271d6d8a0ca253b356b7ffe"
 }

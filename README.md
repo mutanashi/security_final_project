@@ -4,6 +4,15 @@ The research sprint records [source comparisons](research/RELATED_WORK.md), [exp
 
 The latest study compares [higher-order discovery and policy validation](research/PROFILING_FOLLOWUP.md). Analysis integrity, sandboxing, and enforcement support the profiling workflow.
 
+## Dynamic Analysis handoff
+
+```sh
+PYTHONPATH=src python3 -m skillguard --mode baseline --output /tmp/skillguard-baseline
+PYTHONPATH=src python3 -m skillguard --mode custom --coverage-order 3 --budget 16 --output /tmp/skillguard-custom
+```
+
+The dynamic entry point profiles the bundled functional report fixture using an external syscall observer and writes a versioned JSON profile, indexed SQLite event store and original traces. Linux with Landlock ABI 4+ and an environment that permits strace on its own worker are required. The output contains observations for the permission team. The earlier combined CLI is a historical experiment and remains reproducible through `python -m skillguard.cli`. [Team interface and evidence format](docs/skillguard/07-dynamic-handoff.md)
+
 ## SkillGuard 動態檔案與 TCP 防禦實驗
 
 在支援 Landlock ABI 4 以上且可建立本機 TCP socket 的 Linux x86_64 或 aarch64 執行：
