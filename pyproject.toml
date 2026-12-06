@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skillguard"
+version = "0.1.0"
+description = "Static analysis and isolated dynamic profiling for agent skills"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+skillguard = "skillguard.cli:main"
+skillguard-dynamic = "skillguard.dynamic.dynamic:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"skillguard.static" = ["skillguard-static.bin.gz"]
