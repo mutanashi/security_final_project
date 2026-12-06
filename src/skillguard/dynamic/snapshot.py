@@ -21,9 +21,8 @@ def snapshot_skill(source: Path, destination: Path):
             for name in sorted(os.listdir(fd)):
                 path = relative / name
                 if count >= LIMIT_FILES:
-                    warnings.append("Snapshot entry limit reached.")
+                    warnings.append("Snapshot file limit reached.")
                     return
-                count += 1
                 mode = os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
                 if stat.S_ISDIR(mode):
                     if depth >= LIMIT_DEPTH:
@@ -35,6 +34,7 @@ def snapshot_skill(source: Path, destination: Path):
                     finally:
                         os.close(child)
                 elif stat.S_ISREG(mode):
+                    count += 1
                     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
                     with os.fdopen(os.open(name, flags, dir_fd=fd), "rb") as stream:
                         info = os.fstat(stream.fileno())

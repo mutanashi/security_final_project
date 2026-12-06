@@ -155,6 +155,8 @@ def run_context(tracer, output, context_id, context):
         utility = report.is_file() and report.read_text() == expected
     raw = trace_path.read_bytes() if trace_path.exists() else b""
     observations, gaps, isolated = normalize(raw.decode("utf-8", errors="replace"), context_id, root)
+    for event in observations:
+        event["raw_target"] = event["target"]
     (output / f"{context_id}.stdout").write_text(stdout)
     (output / f"{context_id}.stderr").write_text(stderr)
     completed = isolated and process.returncode == 0 and not timed_out

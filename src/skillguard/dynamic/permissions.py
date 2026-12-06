@@ -54,15 +54,23 @@ def build_dynamic_report(profile):
                 "evidence_id": event["evidence_id"], "context_id": event["context_id"],
                 "target": event["target"], "outcome": event["result"], "errno": event["errno"],
             })
+    by_entrypoint = {run["entrypoint"]: run for run in profile["contexts"]}
+    contexts = []
+    for index, entrypoint in enumerate(profile["planned_contexts"], 1):
+        run = by_entrypoint.get(entrypoint)
+        contexts.append({
+            "id": f"context-{index:03}", "entrypoint": entrypoint,
+            "status": run["status"].lower() if run else "unknown",
+            "reason": run["reason"] if run else profile["reason"],
+            "exit_code": run["exit_code"] if run else None,
+            "timeout": run["timeout"] if run else False,
+        })
     return {
         "schema_version": "1.0", "skill": profile["skill_id"], "status": profile["status"],
         "reason": profile["reason"],
         "permissions": [{"permission": code, "display_name": NAMES[code], "observations": items}
                         for code, items in sorted(permissions.items())],
-        "contexts": [{"id": run["context_id"], "entrypoint": run["entrypoint"],
-                      "status": run["status"].lower(), "reason": run["reason"],
-                      "exit_code": run["exit_code"], "timeout": run["timeout"]}
-                     for run in profile["contexts"]],
+        "contexts": contexts,
         "coverage": profile["coverage"], "snapshot": profile["snapshot"],
         "limitations": {"profiling_complete": False, "untested_behavior": "unknown"},
         "warnings": profile["warnings"],

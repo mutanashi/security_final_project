@@ -1,6 +1,6 @@
 # Baseline and Custom Scan
 
-This is the earlier combined prototype, retained for experimental reproduction. Its commands now use `PYTHONPATH=src python3 -m skillguard.cli` in place of `skillguard`. The team deliverable is the [dynamic-analysis interface](07-dynamic-handoff.md).
+This is the earlier combined prototype, retained for experimental reproduction. Its commands now use `PYTHONPATH=src python3 -m skillguard.dynamic.cli` in place of `skillguard`. The team deliverable is the [dynamic-analysis interface](07-dynamic-handoff.md).
 
 Baseline Scan is the product's default scan. The research documents use experimental baselines for comparison strategies such as pairwise coverage. These terms refer to different things.
 

@@ -90,7 +90,7 @@ if [ -n "$group" ]; then
 fi
 
 mkdir -p skills reports
-chmod 700 skills reports
+chmod 00700 skills reports
 if "$venv"; then
     if ! python3 -m venv .venv; then
         install_hint python3-venv

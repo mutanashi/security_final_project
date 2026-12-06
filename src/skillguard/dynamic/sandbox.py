@@ -25,7 +25,7 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
     sources = Path(__file__).parent.resolve()
     with tempfile.TemporaryDirectory(prefix="skillguard-workspace-") as workspace:
         command = [bwrap, "--unshare-all", "--die-with-parent", "--new-session",
-                   "--clearenv", "--cap-drop", "ALL", "--disable-userns"]
+                   "--clearenv", "--cap-drop", "ALL", "--unshare-user", "--disable-userns"]
         for name in SYSTEM_PATHS:
             if Path(name).exists():
                 command += ["--ro-bind", name, name]

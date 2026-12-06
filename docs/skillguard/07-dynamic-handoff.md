@@ -16,8 +16,8 @@ A successful open is an observed operation. A denied open is an observed attempt
 The CLI provides Baseline and Custom. Both execute the same bundled functional report Skill with a scope-limited Landlock worker, rather than returning declarative action replays. Custom starts with Baseline contexts and adds distinct contexts under the supplied budget. Time and environment fields are injected test conditions, not host clock or real environment virtualization.
 
 ```sh
-PYTHONPATH=src python3 -B -m skillguard --mode baseline --output /tmp/dynamic-baseline-new
-PYTHONPATH=src python3 -B -m skillguard --mode custom --coverage-order 3 --budget 16 --output /tmp/dynamic-custom-new
+PYTHONPATH=src python3 -B -m skillguard.dynamic --mode baseline --output /tmp/dynamic-baseline-new
+PYTHONPATH=src python3 -B -m skillguard.dynamic --mode custom --coverage-order 3 --budget 16 --output /tmp/dynamic-custom-new
 ```
 
 Optional `--hints FILE` accepts UTF-8 JSON under 64 KiB. The current runner accepts the bundled Skill ID only, so unrelated suggestions cannot mislabel fixture observations. Hints are stored as provenance without influence on the current schedule.
