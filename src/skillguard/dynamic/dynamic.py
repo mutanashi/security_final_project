@@ -284,7 +284,12 @@ def main(argv=None):
             slug = report_slug({"skill": {"root": args.skill.absolute().name}})
             intake = (read_static_report(args.static_report) if args.static_report else
                       read_hints(args.hints) if args.hints else {"hints": []})
-            profile_skill(args.skill, args.output, slug, intake["hints"], args.strace)
+            from .permissions import build_dynamic_report
+            from ..combined import write_json_report
+
+            result = profile_skill(args.skill, args.output, slug, intake["hints"], args.strace)
+            write_json_report(args.output / f"{slug}_dynamic_report.json",
+                              build_dynamic_report(result))
             return 0
         if args.static_report:
             parser.error("--static-report requires --skill")

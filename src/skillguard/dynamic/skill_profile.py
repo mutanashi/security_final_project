@@ -4,7 +4,8 @@ import json
 from pathlib import Path, PurePosixPath
 import shutil
 
-from .sandbox import run_skill_context
+from .permissions import mark_incidental
+from .sandbox import public_target, run_skill_context
 from .snapshot import snapshot_skill
 from ..static.scanner import NAMES
 
@@ -58,6 +59,7 @@ def profile_skill(skill, output, slug, hints, strace="strace"):
             run, observed = run_skill_context(str(Path(tracer).resolve()), bwrap, output, context_id,
                                               entrypoint, normalize, TRACE_CALLS)
             runs.append(run)
+            mark_incidental(observed, entrypoint)
             events.extend(observed)
             if run["reason"] in {"ptrace_denied", "sandbox_marker_missing"}:
                 break
@@ -73,7 +75,8 @@ def profile_skill(skill, output, slug, hints, strace="strace"):
     profile = {
         "skill_id": slug, "profile_version": 1, "scan_mode": "skill", "status": status,
         "reason": reason, "event_store": "events.sqlite3",
-        "runtime": {"trace_source": "strace", "static_hints": hints, "hints_applied": False},
+        "runtime": {"trace_source": "strace", "static_hints": [{key: public_target(value) for key, value in hint.items()}
+                                           for hint in hints], "hints_applied": False},
         "contexts": runs, "observations": events, "planned_contexts": entrypoints,
         "coverage": {"contexts_planned": len(entrypoints), "contexts_attempted": len(runs),
                      "contexts_executed": executed},
