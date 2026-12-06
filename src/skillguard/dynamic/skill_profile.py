@@ -1,0 +1,87 @@
+"""Profile scripts from a bounded skill snapshot."""
+
+import json
+from pathlib import Path, PurePosixPath
+import shutil
+
+from .sandbox import run_skill_context
+from .snapshot import snapshot_skill
+from ..static.scanner import NAMES
+
+
+def read_static_report(path):
+    report = json.loads(path.read_bytes())
+    if (not isinstance(report, dict) or report.get("schema_version") != "2.0"
+            or not isinstance(report.get("skill"), str)
+            or not isinstance(report.get("permissions"), list)):
+        raise ValueError("expected static report schema 2.0")
+    hints = []
+    for permission in report["permissions"]:
+        if (not isinstance(permission, dict) or not isinstance(permission.get("permission"), str)
+                or permission["permission"] not in NAMES
+                or not isinstance(permission.get("locations"), list)):
+            raise ValueError("invalid static permission")
+        for location in permission["locations"]:
+            if (not isinstance(location, dict) or not isinstance(location.get("file"), str)
+                    or not isinstance(location.get("line"), int)
+                    or not isinstance(location.get("rule"), str)):
+                raise ValueError("invalid static permission location")
+            hints.append({"type": permission["permission"],
+                          "source": f"{location['file']}:{location['line']}",
+                          "evidence": location["rule"]})
+    return {"skill_id": report["skill"], "hints": hints}
+
+
+def profile_skill(skill, output, slug, hints, strace="strace"):
+    from .dynamic import TRACE_CALLS, normalize, write_event_store
+    from .ui_report import write_ui_report
+
+    skill = skill.absolute()
+    output = output.resolve()
+    if output.is_relative_to(skill.resolve()):
+        raise ValueError("Output must be outside the skill directory.")
+    output.mkdir(mode=0o700)
+    files, warnings = snapshot_skill(skill, output / "snapshot")
+    entrypoints = []
+    for record in files:
+        path = PurePosixPath(record["path"])
+        if path.suffix in {".py", ".sh"} and (len(path.parts) == 1 or path.parts[0] == "scripts"):
+            entrypoints.append(record["path"])
+
+    tracer, bwrap = shutil.which(strace), shutil.which("bwrap")
+    reason = ("no_executable_entrypoint" if not entrypoints else
+              "tracer_unavailable" if not tracer else "sandbox_unavailable" if not bwrap else None)
+    runs, events = [], []
+    if reason is None:
+        for index, entrypoint in enumerate(entrypoints, 1):
+            context_id = f"context-{index:03}"
+            run, observed = run_skill_context(str(Path(tracer).resolve()), bwrap, output, context_id,
+                                              entrypoint, normalize, TRACE_CALLS)
+            runs.append(run)
+            events.extend(observed)
+            if run["reason"] in {"ptrace_denied", "sandbox_marker_missing"}:
+                break
+    executed = sum(run["status"] == "Executed" for run in runs)
+    if not executed and runs:
+        reason = runs[0]["reason"]
+    elif executed < len(entrypoints) and reason is None:
+        reason = "incomplete_contexts"
+    status = ("unavailable" if not executed else
+              "partial" if executed < len(entrypoints) or warnings else "observed")
+    if status == "partial" and reason is None:
+        reason = "snapshot_incomplete"
+    profile = {
+        "skill_id": slug, "profile_version": 1, "scan_mode": "skill", "status": status,
+        "reason": reason, "event_store": "events.sqlite3",
+        "runtime": {"trace_source": "strace", "static_hints": hints, "hints_applied": False},
+        "contexts": runs, "observations": events, "planned_contexts": entrypoints,
+        "coverage": {"contexts_planned": len(entrypoints), "contexts_attempted": len(runs),
+                     "contexts_executed": executed},
+        "snapshot": {"files": files}, "warnings": warnings,
+        "limitations": {"profiling_complete": False, "untested_behavior": "unknown",
+                        "tracer_available": tracer is not None},
+    }
+    write_event_store(output / "events.sqlite3", runs, events)
+    (output / "profile.json").write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+    write_ui_report(output, profile)
+    return profile

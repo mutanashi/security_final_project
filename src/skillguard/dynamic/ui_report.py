@@ -38,6 +38,9 @@ def build_ui_report(profile):
     else:
         reason = None
 
+    status = profile.get("status", status)
+    reason = profile.get("reason", reason)
+
     events = [
         {"id": event["evidence_id"], "context_id": event["context_id"],
          "resource_type": event["resource_type"], "operation": event["operation"],

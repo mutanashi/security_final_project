@@ -5,6 +5,7 @@ import hashlib
 import itertools
 import json
 import os
+import posixpath
 from pathlib import Path
 import re
 import shutil
@@ -27,7 +28,7 @@ AXES = ("file_state", "input_state", "temporal", "environment")
 FIXTURE_ID = "functional-report-fixture"
 
 
-def normalize(trace, context_id, workspace=None):
+def normalize(trace, context_id, workspace=None, *, sandboxed=False):
     """Keep raw line references and report interpretation gaps."""
     observations = []
     gaps = []
@@ -77,6 +78,11 @@ def normalize(trace, context_id, workspace=None):
                 address = re.search(r'inet_addr\("([\d.]+)"\)', args)
                 if port and address:
                     target = f"{address[1]}:{port[1]}"
+                elif sandboxed:
+                    port = re.search(r"sin6_port=htons\((\d+)\)", args)
+                    address = re.search(r'inet_pton\(AF_INET6, "([0-9a-fA-F:.]+)"', args)
+                    if port and address:
+                        target = f"[{address[1]}]:{port[1]}"
             else:
                 target = args.partition(",")[0]
         elif name in ("execve", "execveat", "clone", "clone3", "fork", "vfork"):
@@ -87,6 +93,12 @@ def normalize(trace, context_id, workspace=None):
         else:
             continue
         error = result.split()[1] if result.startswith("-1 ") else None
+        if sandboxed and kind == "filesystem" and target:
+            if not target.startswith("/"):
+                base = re.match(r"(?:AT_FDCWD|\d+)<(/[^>]*)>,", args)
+                prefix = base[1] if base else "/workspace"
+                target = posixpath.join(prefix, target)
+            target = posixpath.normpath(target)
         raw_target = target
         if kind == "filesystem" and target and workspace and Path(target).is_relative_to(workspace):
             target = "/workspace/" + Path(target).relative_to(workspace).as_posix()
@@ -254,7 +266,10 @@ def profile(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="skillguard-dynamic")
-    parser.add_argument("--hints", type=Path)
+    hints = parser.add_mutually_exclusive_group()
+    hints.add_argument("--hints", type=Path)
+    hints.add_argument("--static-report", type=Path)
+    parser.add_argument("--skill", type=Path)
     parser.add_argument("--mode", choices=("baseline", "custom"), default="baseline")
     parser.add_argument("--coverage-order", type=int, choices=(2, 3), default=2)
     parser.add_argument("--budget", type=int, choices=range(1, 17), default=8, metavar="1..16")
@@ -262,6 +277,17 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
+        if args.skill:
+            from .skill_profile import profile_skill, read_static_report
+            from ..static.report import report_slug
+
+            slug = report_slug({"skill": {"root": args.skill.absolute().name}})
+            intake = (read_static_report(args.static_report) if args.static_report else
+                      read_hints(args.hints) if args.hints else {"hints": []})
+            profile_skill(args.skill, args.output, slug, intake["hints"], args.strace)
+            return 0
+        if args.static_report:
+            parser.error("--static-report requires --skill")
         return profile(args)
     except (OSError, ValueError, RecursionError) as exc:
         parser.exit(1, f"skillguard-dynamic: {exc}\n")

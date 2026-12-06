@@ -18,6 +18,8 @@ import threading
 import time
 
 
+EXECUTE = 1
+READ_DIR = 1 << 3
 WRITE_FILE = 1 << 1
 READ_FILE = 1 << 2
 MAKE_REG = 1 << 8
@@ -41,7 +43,7 @@ class PortRule(ctypes.Structure):
     _fields_ = [("allowed_access", ctypes.c_uint64), ("port", ctypes.c_uint64)]
 
 
-def install_policy(root, approved_port, *, read_files=("input.txt",), allow_output=True):
+def install_policy(root, approved_port, *, read_files=("input.txt",), allow_output=True, tree_rules=(), deny_tcp_bind=False):
     read_files = tuple(read_files)
     if any(Path(name).name != name or name in {".", ".."} for name in read_files):
         raise ValueError("read rules require fixture basenames")
@@ -59,12 +61,13 @@ def install_policy(root, approved_port, *, read_files=("input.txt",), allow_outp
     abi = checked(libc.syscall, 444, 0, 0, 1)
     if abi < 4:
         raise RuntimeError(f"Landlock ABI 4 or newer required, found {abi}")
-    rules = Ruleset(HANDLED_FS, CONNECT_TCP)
+    rules = Ruleset(HANDLED_FS, CONNECT_TCP | int(deny_tcp_bind))
     fd = checked(libc.syscall, 444, ctypes.byref(rules), ctypes.sizeof(rules), 0)
     try:
         rules_by_path = [(root / name, READ_FILE) for name in read_files]
         if allow_output:
             rules_by_path.append((root / "out", WRITE_FILE | MAKE_REG | TRUNCATE))
+        rules_by_path.extend(tree_rules)
         for path, rights in rules_by_path:
             path_fd = os.open(path, os.O_PATH | os.O_CLOEXEC | os.O_NOFOLLOW)
             try:
