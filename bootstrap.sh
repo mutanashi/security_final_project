@@ -1,0 +1,131 @@
+#!/bin/sh
+set -eu
+
+usage() {
+    printf '%s\n' 'Usage: ./bootstrap.sh [--no-venv] [--shared-group GROUP]'
+}
+venv=true
+group=
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --no-venv) venv=false ;;
+        --shared-group)
+            if [ "$#" -lt 2 ] || [ -z "$2" ]; then usage >&2; exit 2; fi
+            group=$2
+            shift ;;
+        --help) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+    shift
+done
+cd "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
+
+ok() { printf '[ok] %s\n' "$*"; }
+fail() { printf '[fail] %s\n' "$*" >&2; exit 1; }
+install_hint() {
+    if command -v apt-get >/dev/null 2>&1; then
+        printf 'Suggested command: sudo apt install -y %s\n' "$1" >&2
+    elif command -v dnf >/dev/null 2>&1; then
+        printf 'Suggested command: sudo dnf install -y %s\n' "$1" >&2
+    elif command -v pacman >/dev/null 2>&1; then
+        printf 'Suggested command: sudo pacman -S %s\n' "$1" >&2
+    else
+        printf 'Install %s with your distribution package manager.\n' "$1" >&2
+    fi
+}
+
+case "$(uname -s):$(uname -m)" in
+    Linux:x86_64|Linux:aarch64) ok "$(uname -s) $(uname -m)" ;;
+    *) fail 'Use a Linux x86_64 or aarch64 host.' ;;
+esac
+if ! command -v python3 >/dev/null 2>&1 ||
+   ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+    install_hint python3
+    fail 'Python 3.11 or later is required.'
+fi
+ok "$(python3 --version)"
+
+abi=$(python3 -c 'import ctypes; print(ctypes.CDLL(None).syscall(444, 0, 0, 1))')
+[ "$abi" -ge 4 ] || fail "Landlock ABI is ${abi}. Use a Linux kernel with Landlock ABI 4+ enabled."
+ok "Landlock ABI ${abi}"
+
+if ! command -v strace >/dev/null 2>&1; then
+    install_hint strace
+    fail 'strace is missing.'
+fi
+ok "strace at $(command -v strace)"
+if [ -r /proc/sys/kernel/yama/ptrace_scope ]; then
+    scope=$(cat /proc/sys/kernel/yama/ptrace_scope)
+else
+    scope=unknown
+fi
+case "$scope" in
+    0|1) ok "Yama ptrace_scope=${scope} permits tracing child processes." ;;
+    *) fail "Yama ptrace_scope=${scope}. Use a host that permits tracing child processes." ;;
+esac
+
+if ! command -v bwrap >/dev/null 2>&1; then
+    install_hint bubblewrap
+    fail 'bwrap is missing.'
+fi
+if ! bwrap --ro-bind / / --unshare-all true; then
+    fail 'bwrap could not create namespaces. On Ubuntu, AppArmor can block unprivileged user namespaces. Ask your administrator for a host with an appropriate Bubblewrap profile.'
+fi
+ok 'bwrap can create namespaces.'
+
+if [ -n "$group" ]; then
+    command -v setfacl >/dev/null 2>&1 || { install_hint acl; fail 'setfacl is required for shared setup.'; }
+    entry=$(getent group "$group") || fail "Group ${group} does not exist."
+    gid=$(printf '%s\n' "$entry" | cut -d: -f3)
+    account=$(id -un)
+    case " $(id -G "$account") " in
+        *" $gid "*) ;;
+        *) fail "Ask your administrator to add ${account} to ${group}." ;;
+    esac
+    case " $(id -G) " in
+        *" $gid "*) ;;
+        *) fail "Group ${group} is missing from this session. Sign in again. 請重新登入。" ;;
+    esac
+    ok "Current session is a member of ${group}."
+fi
+
+mkdir -p skills reports
+chmod 700 skills reports
+if "$venv"; then
+    if ! python3 -m venv .venv; then
+        install_hint python3-venv
+        fail 'Could not create .venv.'
+    fi
+    .venv/bin/python -m pip install -e .
+    python=.venv/bin/python
+    ok 'Editable installation in .venv.'
+else
+    export PYTHONPATH="$PWD/src"
+    python=python3
+    ok 'Using PYTHONPATH=src.'
+fi
+
+selftest=$(mktemp -d reports/selftest.XXXXXX)/dynamic
+"$python" -m skillguard dynamic-selftest --output "$selftest" || {
+    for log in "$selftest"/*.stderr; do
+        if [ -f "$log" ]; then cat "$log" >&2; fi
+    done
+    fail "Dynamic self-test failed. See ${selftest}."
+}
+"$python" - "$selftest/ui-report.json" <<'PY' || fail 'Self-test UI report did not record observed status.'
+import json
+import sys
+with open(sys.argv[1], encoding="utf-8") as stream:
+    status = json.load(stream)["status"]
+if status != "observed":
+    raise SystemExit(f"self-test status: {status}")
+PY
+ok "Dynamic self-test observed. See ${selftest}."
+
+if [ -n "$group" ]; then
+    chgrp -R -- "$group" .
+    chmod -R g+rwX,o-rwx .
+    find . -type d -exec chmod g+s {} +
+    find . -type d -exec setfacl -d -m "g:${group}:rwX" {} +
+    ok "Shared group permissions applied for ${group}."
+fi
