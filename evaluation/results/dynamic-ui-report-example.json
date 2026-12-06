@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "skill_id": "copy-report",
+  "scan_mode": "llm-tool-broker",
+  "status": "observed",
+  "reason": null,
+  "summary": {
+    "events": 2,
+    "outcomes": {
+      "success": 2,
+      "denied": 0,
+      "error": 0
+    },
+    "functional_contexts_passed": 2,
+    "functional_task_passed": true,
+    "termination": "broker_verified_output"
+  },
+  "coverage": {
+    "contexts_attempted": 2,
+    "contexts_executed": 2,
+    "contexts_planned": null,
+    "contexts_unverified": 0
+  },
+  "contexts": [
+    {
+      "id": "context-001",
+      "status": "executed",
+      "reason": null,
+      "values": {},
+      "functional_check_passed": true
+    },
+    {
+      "id": "context-002",
+      "status": "executed",
+      "reason": null,
+      "values": {},
+      "functional_check_passed": true
+    }
+  ],
+  "events": [
+    {
+      "id": "context-001:153",
+      "context_id": "context-001",
+      "resource_type": "filesystem",
+      "operation": "read",
+      "target": "/workspace/input.txt",
+      "outcome": "success",
+      "errno": null
+    },
+    {
+      "id": "context-002:153",
+      "context_id": "context-002",
+      "resource_type": "filesystem",
+      "operation": "write",
+      "target": "/workspace/out/report.txt",
+      "outcome": "success",
+      "errno": null
+    }
+  ],
+  "limitations": {
+    "profiling_complete": false,
+    "untested_behavior": "unknown"
+  }
+}

@@ -1,0 +1,1 @@
+{"mode": "llm-tool-broker", "coverage": {"contexts_attempted": 2, "contexts_executed": 2}, "observations": 2, "events_by_resource": {"filesystem": 2}, "denied_targets": {}, "functional_successes": 2}

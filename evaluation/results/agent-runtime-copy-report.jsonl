@@ -1,0 +1,3 @@
+{"mode": "llm-tool-broker", "coverage": {"contexts_attempted": 0, "contexts_executed": 0}, "observations": 0, "events_by_resource": {}, "denied_targets": {}, "functional_successes": 0}
+{"mode": "llm-tool-broker", "coverage": {"contexts_attempted": 1, "contexts_executed": 1}, "observations": 1, "events_by_resource": {"filesystem": 1}, "denied_targets": {}, "functional_successes": 1}
+{"mode": "llm-tool-broker", "coverage": {"contexts_attempted": 6, "contexts_executed": 6}, "observations": 6, "events_by_resource": {"filesystem": 6}, "denied_targets": {}, "functional_successes": 6}

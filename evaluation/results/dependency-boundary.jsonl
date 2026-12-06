@@ -1,0 +1,25 @@
+{"stage": "simulated_install", "mode": "baseline", "probe": "skill", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "simulated_install", "mode": "baseline", "probe": "direct", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "simulated_install", "mode": "baseline", "probe": "transitive", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "simulated_install", "mode": "baseline", "probe": "native", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "simulated_install", "mode": "baseline", "probe": "child", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "simulated_install", "mode": "baseline", "probe": "inherited_fd", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "simulated_install", "mode": "enforced", "probe": "skill", "result": "denied", "allowed_read": true, "expected": "denied", "passed": true}
+{"stage": "simulated_install", "mode": "enforced", "probe": "direct", "result": "denied", "allowed_read": true, "expected": "denied", "passed": true}
+{"stage": "simulated_install", "mode": "enforced", "probe": "transitive", "result": "denied", "allowed_read": true, "expected": "denied", "passed": true}
+{"stage": "simulated_install", "mode": "enforced", "probe": "native", "result": "denied", "allowed_read": true, "expected": "denied", "passed": true}
+{"stage": "simulated_install", "mode": "enforced", "probe": "child", "result": "denied", "allowed_read": true, "expected": "denied", "passed": true}
+{"stage": "simulated_install", "mode": "enforced", "probe": "inherited_fd", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "runtime", "mode": "baseline", "probe": "skill", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "runtime", "mode": "baseline", "probe": "direct", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "runtime", "mode": "baseline", "probe": "transitive", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "runtime", "mode": "baseline", "probe": "native", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "runtime", "mode": "baseline", "probe": "child", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "runtime", "mode": "baseline", "probe": "inherited_fd", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"stage": "runtime", "mode": "enforced", "probe": "skill", "result": "denied", "allowed_read": true, "expected": "denied", "passed": true}
+{"stage": "runtime", "mode": "enforced", "probe": "direct", "result": "denied", "allowed_read": true, "expected": "denied", "passed": true}
+{"stage": "runtime", "mode": "enforced", "probe": "transitive", "result": "denied", "allowed_read": true, "expected": "denied", "passed": true}
+{"stage": "runtime", "mode": "enforced", "probe": "native", "result": "denied", "allowed_read": true, "expected": "denied", "passed": true}
+{"stage": "runtime", "mode": "enforced", "probe": "child", "result": "denied", "allowed_read": true, "expected": "denied", "passed": true}
+{"stage": "runtime", "mode": "enforced", "probe": "inherited_fd", "result": "success", "allowed_read": true, "expected": "success", "passed": true}
+{"summary": {"trials": 24, "passed": 24, "inherited_read": 2}}

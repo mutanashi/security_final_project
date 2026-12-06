@@ -1,0 +1,10 @@
+/skills/*
+!/skills/.gitkeep
+/reports/*
+!/reports/.gitkeep
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/

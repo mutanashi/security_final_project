@@ -1,0 +1,74 @@
+{
+  "pairwise_8": {
+    "1": {
+      "covered": 14,
+      "possible": 14
+    },
+    "2": {
+      "covered": 84,
+      "possible": 84
+    },
+    "3": {
+      "covered": 252,
+      "possible": 280
+    },
+    "4": {
+      "covered": 280,
+      "possible": 560
+    }
+  },
+  "pairwise_16": {
+    "1": {
+      "covered": 14,
+      "possible": 14
+    },
+    "2": {
+      "covered": 84,
+      "possible": 84
+    },
+    "3": {
+      "covered": 280,
+      "possible": 280
+    },
+    "4": {
+      "covered": 504,
+      "possible": 560
+    }
+  },
+  "three_way_prefix_8": {
+    "1": {
+      "covered": 13,
+      "possible": 14
+    },
+    "2": {
+      "covered": 72,
+      "possible": 84
+    },
+    "3": {
+      "covered": 204,
+      "possible": 280
+    },
+    "4": {
+      "covered": 264,
+      "possible": 560
+    }
+  },
+  "three_way_16": {
+    "1": {
+      "covered": 14,
+      "possible": 14
+    },
+    "2": {
+      "covered": 84,
+      "possible": 84
+    },
+    "3": {
+      "covered": 280,
+      "possible": 280
+    },
+    "4": {
+      "covered": 504,
+      "possible": 560
+    }
+  }
+}
