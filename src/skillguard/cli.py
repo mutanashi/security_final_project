@@ -9,6 +9,7 @@ from .combined import build_combined_report, write_json_report
 from .dynamic import deps
 from .dynamic.policy import PERMISSIONS
 from . import settings as settings_module
+from . import workspace
 from .static import scanner
 from .static.cli import _batch
 from .static.report import build_report, write_reports
@@ -51,10 +52,15 @@ def main(argv=None):
     store = commands.add_parser("deps", help="manage SkillGuard's isolated package store")
     store.add_argument("action", choices=("list", "clean"))
     store.add_argument("--deps-dir", type=Path, default=None)
+    fetch = commands.add_parser("fetch", help="git clone a skill repo into input/ (runs nothing from it)")
+    fetch.add_argument("url", help="https://host/owner/repo or git@host:owner/repo")
+    fetch.add_argument("--name", help="folder name under input/ (default: the repo name)")
     batch = commands.add_parser("batch")
     batch.add_argument("target", type=Path)
     selftest = commands.add_parser("dynamic-selftest")
-    for command in (scan, batch, selftest):
+    scan.add_argument("--output", type=Path, default=None,
+                      help="report folder (default: output/<skill folder name>)")
+    for command in (batch, selftest):
         command.add_argument("--output", type=Path, required=True)
     for command in (scan, selftest):
         command.add_argument("--strace", default="strace")
@@ -68,6 +74,15 @@ def main(argv=None):
             return _config(settings, args)
         scanner.configure_limits(**settings.scan_limits())
         default_store = Path(settings["deps.dir"]) if settings["deps.dir"] else deps.default_store()
+        if args.command == "fetch":
+            destination = workspace.fetch(args.url, args.name)
+            skills = workspace.find_skills(destination)
+            print(f"fetched into {destination}")
+            for folder in skills:
+                print(f"  skill: {folder}")
+            if not skills:
+                print(f"  no {workspace.SKILL_FILE} found within 3 levels")
+            return 0
         if args.command == "batch":
             return _batch(args.target, args.output.resolve())
         if args.command == "deps":
@@ -88,7 +103,7 @@ def main(argv=None):
             return dynamic_main(["--mode", "baseline", "--output", str(args.output),
                                  "--strace", args.strace])
 
-        output = args.output.resolve()
+        output = (args.output or workspace.default_output(args.target)).resolve()
         if output.is_relative_to(args.target.resolve()):
             raise ValueError("Output must be outside the skill directory.")
         if args.static_only and (args.allow or args.deps != "none"):

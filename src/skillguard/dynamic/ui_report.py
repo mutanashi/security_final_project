@@ -4,15 +4,22 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+import unicodedata
 
 
 OUTCOMES = ("success", "denied", "error")
-WORKSPACE_TARGET = re.compile(r"/workspace/(?:[\w.-]+/)*[\w.-]+", re.ASCII)
+# Unicode letters and digits are allowed so non-ASCII file names (e.g. 密鑰.txt) are shown.
+WORKSPACE_TARGET = re.compile(r"/workspace/(?:[\w.-]+/)*[\w.-]+")
+# Control (Cc) and format (Cf: zero-width, bidi overrides, BOM) characters can hide
+# or reorder what the reader sees, so any target containing one is not displayed.
+HIDDEN_CATEGORIES = {"Cc", "Cf"}
 
 
 def display_target(event):
     target = event.get("target")
     if isinstance(target, str) and len(target) <= 160:
+        if any(unicodedata.category(ch) in HIDDEN_CATEGORIES for ch in target):
+            return None
         if event["resource_type"] == "filesystem" and WORKSPACE_TARGET.fullmatch(target):
             if not {".", ".."}.intersection(target.split("/")):
                 return target

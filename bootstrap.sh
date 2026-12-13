@@ -89,8 +89,8 @@ if [ -n "$group" ]; then
     ok "Current session is a member of ${group}."
 fi
 
-mkdir -p skills reports deps/tools deps/wheels
-chmod 00700 skills reports deps deps/tools deps/wheels
+mkdir -p input output deps/tools deps/wheels
+chmod 00700 input output deps deps/tools deps/wheels
 
 # Dependency installation runs pip from its wheel inside the sandbox, never the host pip.
 # The wheel comes from the distribution's python3-venv package.
@@ -137,7 +137,7 @@ if ! command -v npm >/dev/null 2>&1; then
 fi
 ok "npm $(npm --version) for isolated Node.js dependencies."
 
-selftest=$(mktemp -d reports/selftest.XXXXXX)/dynamic
+selftest=$(mktemp -d output/selftest.XXXXXX)/dynamic
 "$python" -m skillguard dynamic-selftest --output "$selftest" || {
     for log in "$selftest"/*.stderr; do
         if [ -f "$log" ]; then cat "$log" >&2; fi

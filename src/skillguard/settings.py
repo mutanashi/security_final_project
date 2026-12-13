@@ -17,6 +17,7 @@ MODES = ("none", "offline", "download")
 FORMATS = ("all", "json", "markdown")
 LANGUAGES = ("zh-TW", "en")
 GRANTS = ("host_env", "network", "skill_write", "workspace_exec")
+USER_MODES = ("normal", "advanced")
 
 # key: (default, kind, constraint, zh-TW label)
 SPEC = {
@@ -31,6 +32,7 @@ SPEC = {
     "defaults.language": ("zh-TW", "choice", LANGUAGES, "選單預設：報告語言"),
     "defaults.deps": ("none", "choice", MODES, "選單預設：安裝相依套件"),
     "defaults.allow": ([], "list", GRANTS, "選單預設：勾選的沙箱權限"),
+    "defaults.user_mode": ("normal", "choice", USER_MODES, "權限審查模式（normal 普通／advanced 進階）"),
     "deps.dir": ("", "path", None, "隔離套件庫路徑（空白＝預設）"),
 }
 DEFAULTS = {key: spec[0] for key, spec in SPEC.items()}

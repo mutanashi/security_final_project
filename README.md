@@ -16,7 +16,8 @@ processes (0 or 1).
 . .venv/bin/activate
 ```
 
-Bootstrap checks the host, creates private `skills/` and `reports/` directories,
+Bootstrap checks the host, creates private `input/` (skills to check) and `output/`
+(reports) directories,
 installs SkillGuard into `.venv`, and runs the bundled dynamic self-test. The
 Python package has no runtime dependencies. An editable install uses setuptools
 as its build backend. To work directly from the source tree, run
@@ -24,13 +25,51 @@ as its build backend. To work directly from the source tree, run
 On an approved shared checkout, `./bootstrap.sh --shared-group GROUP` applies
 group ownership, group access, setgid directories, and default group ACLs.
 
-## Commands
+## Open the terminal menu (TUI) / 開啟 TUI
 
 ```sh
-skillguard scan skills/example --output reports/example --language en
-skillguard scan skills/example --output reports/example --static-only --format json
-skillguard batch skills --output reports/batch
-skillguard dynamic-selftest --output reports/selftest-new
+cd /path/to/skillguard
+. .venv/bin/activate
+skillguard                      # 不加參數就是選單；也可用 `skillguard menu`
+```
+
+不啟用 venv 時用 `.venv/bin/skillguard`；沒有 venv（`./bootstrap.sh --no-venv`）時用
+`PYTHONPATH=src python3 -m skillguard`。
+Without activating the venv run `.venv/bin/skillguard`; from the source tree run
+`PYTHONPATH=src python3 -m skillguard`.
+
+需要真正的終端機（本機或 SSH），建議視窗至少 120×32；從管線或腳本呼叫會直接結束，腳本請改用 `skillguard scan`。
+It needs a real terminal (local or SSH), ideally at least 120×32 characters.
+
+基本流程 / Typical flow:
+
+1. 「⬇ 從 git 下載 skill repo 到 input/」輸入 git 網址，或在「Skill 資料夾（輸入）」按 Enter 從 `input/` 選資料夾。
+2. 報告輸出資料夾自動設為 `output/<skill 名稱>`（標示「自動」），需要時可另選。
+3. 視需要勾選沙箱權限（預設全部拒絕）、相依套件模式，按 `r` 開始掃描。
+4. 掃描完成後按 Enter 進入權限審查：勾選同意的權限，`w` 儲存。
+5. 回到選單按 `t` 看 25 種權限的統計與分級，按 `q` 離開。
+
+| 畫面 / Screen | 按鍵 / Keys |
+| --- | --- |
+| 選單 Menu | `↑↓` 移動、`Enter` 選擇或切換、空白 勾選、`e` 直接輸入路徑、`r` 掃描、`p` 權限審查、`t` 權限統計、`s` 設定、`q` 離開 |
+| 資料夾瀏覽 Folder picker | `Enter` 進入或選擇、`←` 上一層、`.` 顯示隱藏資料夾、`e` 輸入路徑、`Esc` 取消 |
+| 權限審查 Review | 空白 勾選、`Enter` 詳情或展開、`a` 展開進階、`m` 普通／進階使用者模式、`w` 儲存、`i` 惡意證據、`Esc` 返回 |
+| 權限統計 Statistics | `Enter` 詳情、`m` 普通／進階模式、`f` 依類別篩選、`Esc` 返回 |
+| 設定 Settings | `Enter` 修改、`d` 此項恢復預設、`R` 全部恢復預設、`u` 復原上一步、`Esc` 返回 |
+
+## Commands
+
+Put each skill to check in its own folder under `input/` (copy it in, or
+`skillguard fetch URL`, which makes a shallow clone with no submodules, hooks or
+LFS downloads). `skillguard scan` writes to `output/<folder name>` unless
+`--output` is given. Older results in `reports/` are left as they were.
+
+```sh
+skillguard fetch https://github.com/OWNER/REPO      # shallow clone into input/REPO
+skillguard scan input/example --language en          # reports go to output/example
+skillguard scan input/example --static-only --format json
+skillguard batch input --output output/batch
+skillguard dynamic-selftest --output output/selftest-new
 ```
 
 Use `--format all|json|markdown` and `--language zh-TW|en` to control static
@@ -42,7 +81,7 @@ The standalone profiler accepts a skill and either static JSON 2.0 or legacy
 hints schema v1. Use a fresh output path for direct profiler and self-test runs.
 
 ```sh
-skillguard-dynamic --skill skills/example --static-report reports/example/example_report.json --output reports/example-dynamic
+skillguard-dynamic --skill input/example --static-report output/example/example_report.json --output output/example-dynamic
 ```
 
 ### Sandbox grants
@@ -60,7 +99,7 @@ report:
 | `host_env` | Keeps the host environment variables, including any secrets in them. |
 
 ```sh
-skillguard scan skills/example --output reports/example --allow network --allow skill_write
+skillguard scan input/example --allow network --allow skill_write
 ```
 
 ### Skill dependencies
@@ -85,7 +124,7 @@ skillguard scan skills/example --output reports/example --allow network --allow 
   `import` find them. `.js`, `.mjs` and `.cjs` entrypoints run with Node.js.
 
 ```sh
-skillguard scan skills/example --output reports/example --deps download
+skillguard scan input/example --deps download
 skillguard deps list      # or: skillguard deps clean
 ```
 
@@ -115,12 +154,26 @@ tick sandbox grants with the space bar. The menu shows and then runs the
 equivalent `skillguard scan` command line in the same terminal, so the menu and
 the CLI behave the same.
 
+After a scan the menu opens the **permission review** for that report (or press
+`p` to open any report in the output folder). Permissions are split into the
+normal and advanced tiers measured by the static-analysis team on 556
+SkillTrustBench and 300 MalSkillBench Skills (`t` shows the full statistics).
+The normal-user mode lists normal permissions with a suggested scope and how many
+advanced ones wait for review; the advanced-user mode (`m`) shows both tiers with
+permission IDs and benchmark hit rates. Every permission starts not granted;
+advanced ones, and any on a `do_not_use` Skill, need a confirmation each. `w`
+saves the choices to `<slug>_permission_decisions.json`, a record for the
+integration to enforce: it grants nothing to the sandbox by itself. Host
+permissions, storage locations and tested versions are in
+[docs/PERMISSIONS_AND_ENVIRONMENT.md](docs/PERMISSIONS_AND_ENVIRONMENT.md).
+
 ## Outputs
 
 | File | Contents |
 | --- | --- |
 | `<slug>_report.json` | Static schema 2.0 with classification, recommendation, permissions and source locations |
 | `<slug>_dynamic_report.json` | Dynamic schema 1.2 with execution status, entrypoints, observations, snapshot SHA-256 hashes, `resident_permissions` (ordinary file read, file write, process execution), `special_permissions` (flagged `!`, with severity, importance, MITRE ATT&CK techniques and mitigation) and `network`. `network.during_execution` lists network anomalies while the main process runs; `network.post_execution` lists processes still alive after the main process exits (observed for a 3-second window, then killed), every network event they make (always flagged `!`), and `persistence_artifacts`: write attempts to shell, SSH, cron or systemd startup paths and executables or scripts left in the workspace, recorded with `executed: false` |
+| `<slug>_permission_decisions.json` | Written by the menu's permission review: `granted` or `not_granted` per detected permission, with its tier |
 | `<slug>_combined_report.json` | Combined schema 1.0 with both report references and per-permission reconciliation |
 | `<slug>-artifacts/<run>/` | Read-only `snapshot/`, `profile.json`, `events.sqlite3`, syscall traces, stderr diagnostics and legacy schema 1 `ui-report.json` |
 
@@ -152,10 +205,11 @@ describes the static report.
 ## 中文快速開始
 
 先執行 `./bootstrap.sh`，完成後用 `. .venv/bin/activate` 啟用環境。
-將要檢查的 skill 放在 `skills/`，再用
-`skillguard scan skills/example --output reports/example` 產生三份 JSON。
+將要檢查的 skill 放在 `input/`（複製進去，或用 `skillguard fetch <git 網址>` 下載），再用
+`skillguard scan input/example` 產生報告，預設寫到 `output/example/`。
 使用 `--static-only` 可略過腳本執行。
 沙箱預設全部拒絕，可用 `--allow network|skill_write|workspace_exec|host_env` 開放個別權限。
 相依套件：`--deps offline|download` 從隔離套件庫 `deps/` 安裝 `requirements.txt`，不使用主機的 Python 套件；`skillguard deps list|clean` 管理套件庫。
 設定：`skillguard config show|set|reset|undo` 或在選單按 `s`；`d` 單項恢復預設、`R` 全部恢復、`u` 復原上一步。
-互動選單：直接執行 `skillguard`（不加參數），在終端機內選擇輸入、輸出資料夾，並用空白鍵勾選沙箱權限。動態報告保留遭拒的嘗試，未測到的行為維持未知。
+互動選單：啟用環境後直接執行 `skillguard`（不加參數），操作方式見上方「Open the terminal menu (TUI) / 開啟 TUI」。動態報告保留遭拒的嘗試，未測到的行為維持未知。
+權限審查：掃描完成後會開啟權限審查（普通／進階使用者模式，按 `m` 切換），按 `t` 看 25 種權限的統計與分級。權限、存放位置與版本說明見 `docs/PERMISSIONS_AND_ENVIRONMENT.md`。

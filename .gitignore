@@ -1,5 +1,7 @@
-/skills/*
-!/skills/.gitkeep
+/input/*
+!/input/README.md
+/output/*
+!/output/README.md
 /reports/*
 !/reports/.gitkeep
 __pycache__/

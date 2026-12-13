@@ -28,6 +28,47 @@ AXES = ("file_state", "input_state", "temporal", "environment")
 FIXTURE_ID = "functional-report-fixture"
 
 
+def decode_string(args, match):
+    """Decode one strace string argument to text, or None when it cannot be trusted.
+
+    strace prints each non-printable byte as an octal escape, which literal_eval
+    turns into U+0000-U+00FF; re-encoding as latin-1 recovers the original bytes.
+    Invalid UTF-8 stays visible as \\xNN instead of being guessed. A string strace
+    cut at its -s limit is followed by "..." and is not a usable path.
+    """
+    if args[match.end():match.end() + 3] == "...":
+        return None
+    try:
+        value = ast.literal_eval(match[0])
+    except (SyntaxError, ValueError):
+        return None
+    if not isinstance(value, str):
+        return None
+    try:
+        raw = value.encode("latin-1")
+    except UnicodeEncodeError:  # strace printed non-ASCII text verbatim
+        return value
+    return raw.decode("utf-8", errors="backslashreplace")
+
+
+def workspace_target(target, workspace):
+    """Map an absolute path inside the workspace to /workspace/...; otherwise None.
+
+    Paths with ".." are never mapped: the kernel resolves them after following
+    symlinks, so a lexical rewrite could place an outside file inside the
+    workspace (or the reverse). Such paths keep their raw host form.
+    """
+    if not target.startswith("/") or ".." in target.split("/"):
+        return None
+    path = os.path.normpath(target)
+    root = os.path.normpath(str(workspace))
+    if path == root:
+        return "/workspace"
+    if path.startswith(root.rstrip("/") + "/"):
+        return "/workspace/" + path[len(root.rstrip("/")) + 1:]
+    return None
+
+
 def normalize(trace, context_id, workspace=None, *, sandboxed=False):
     """Keep raw line references and report interpretation gaps."""
     observations = []
@@ -64,10 +105,7 @@ def normalize(trace, context_id, workspace=None, *, sandboxed=False):
             kind = "filesystem"
             match = QUOTED.search(args)
             if match:
-                try:
-                    target = ast.literal_eval(match[0])
-                except (SyntaxError, ValueError):
-                    pass
+                target = decode_string(args, match)
             flags = args[match.end():] if match else ""
             operation = ("read_write" if "O_RDWR" in flags else "write" if "O_WRONLY" in flags
                          else "read" if "O_RDONLY" in flags else "open")
@@ -89,7 +127,8 @@ def normalize(trace, context_id, workspace=None, *, sandboxed=False):
             kind = "process"
             operation = "exec" if name.startswith("execve") else "spawn"
             match = QUOTED.search(args) if operation == "exec" else None
-            target = match[0][1:-1] if match else result.split()[0] if result[0].isdigit() else None
+            target = (decode_string(args, match) if match else
+                      result.split()[0] if result[0].isdigit() else None)
         else:
             continue
         error = result.split()[1] if result.startswith("-1 ") else None
@@ -100,8 +139,8 @@ def normalize(trace, context_id, workspace=None, *, sandboxed=False):
                 target = posixpath.join(prefix, target)
             target = posixpath.normpath(target)
         raw_target = target
-        if kind == "filesystem" and target and workspace and Path(target).is_relative_to(workspace):
-            target = "/workspace/" + Path(target).relative_to(workspace).as_posix()
+        if kind == "filesystem" and target and workspace:
+            target = workspace_target(target, workspace) or target
         observations.append({"resource_type": kind, "operation": operation, "target": target,
                              "raw_target": raw_target,
                              "result": "denied" if error in {"EACCES", "EPERM"} else
