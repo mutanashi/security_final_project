@@ -3,7 +3,9 @@
 import json
 from pathlib import Path, PurePosixPath
 import shutil
+import tempfile
 
+from . import deps
 from .permissions import mark_incidental
 from .sandbox import public_target, run_skill_context
 from .snapshot import snapshot_skill
@@ -33,7 +35,8 @@ def read_static_report(path):
     return {"skill_id": report["skill"], "hints": hints}
 
 
-def profile_skill(skill, output, slug, hints, strace="strace"):
+def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(),
+                  deps_mode="none", deps_store=None, limits=None):
     from .dynamic import TRACE_CALLS, normalize, write_event_store
     from .ui_report import write_ui_report
 
@@ -42,27 +45,39 @@ def profile_skill(skill, output, slug, hints, strace="strace"):
     if output.is_relative_to(skill.resolve()):
         raise ValueError("Output must be outside the skill directory.")
     output.mkdir(mode=0o700)
-    files, warnings = snapshot_skill(skill, output / "snapshot")
+    files, warnings, skipped = snapshot_skill(skill, output / "snapshot")
     entrypoints = []
     for record in files:
         path = PurePosixPath(record["path"])
-        if path.suffix in {".py", ".sh"} and (len(path.parts) == 1 or path.parts[0] == "scripts"):
+        if path.suffix in {".py", ".sh", ".js", ".mjs", ".cjs"} and (len(path.parts) == 1 or path.parts[0] == "scripts"):
             entrypoints.append(record["path"])
 
     tracer, bwrap = shutil.which(strace), shutil.which("bwrap")
     reason = ("no_executable_entrypoint" if not entrypoints else
               "tracer_unavailable" if not tracer else "sandbox_unavailable" if not bwrap else None)
     runs, events = [], []
-    if reason is None:
-        for index, entrypoint in enumerate(entrypoints, 1):
-            context_id = f"context-{index:03}"
-            run, observed = run_skill_context(str(Path(tracer).resolve()), bwrap, output, context_id,
-                                              entrypoint, normalize, TRACE_CALLS)
-            runs.append(run)
-            mark_incidental(observed, entrypoint)
-            events.extend(observed)
-            if run["reason"] in {"ptrace_denied", "sandbox_marker_missing"}:
-                break
+    with tempfile.TemporaryDirectory(prefix="skillguard-deps-") as target:
+        dependencies = deps.prepare(output / "snapshot", deps_mode if reason is None else "none",
+                                    deps_store, bwrap, output, Path(target))
+        deps_dirs = {}
+        for ecosystem, path in (("python", Path(target) / "python"),
+                                ("node", Path(target) / "node" / "node_modules")):
+            section = dependencies.get(ecosystem, {})
+            if section.get("status") == "failed":
+                warnings.append(f"{ecosystem} dependency installation failed: {section['reason']}")
+            elif section.get("status") == "installed" and path.is_dir():
+                deps_dirs[ecosystem] = path
+        if reason is None:
+            for index, entrypoint in enumerate(entrypoints, 1):
+                context_id = f"context-{index:03}"
+                run, observed = run_skill_context(str(Path(tracer).resolve()), bwrap, output,
+                                                  context_id, entrypoint, normalize, TRACE_CALLS,
+                                                  grants, deps_dirs, limits)
+                runs.append(run)
+                mark_incidental(observed, entrypoint)
+                events.extend(observed)
+                if run["reason"] in {"ptrace_denied", "sandbox_marker_missing"}:
+                    break
     executed = sum(run["status"] == "Executed" for run in runs)
     if not executed and runs:
         reason = runs[0]["reason"]
@@ -76,11 +91,13 @@ def profile_skill(skill, output, slug, hints, strace="strace"):
         "skill_id": slug, "profile_version": 1, "scan_mode": "skill", "status": status,
         "reason": reason, "event_store": "events.sqlite3",
         "runtime": {"trace_source": "strace", "static_hints": [{key: public_target(value) for key, value in hint.items()}
-                                           for hint in hints], "hints_applied": False},
+                                           for hint in hints], "hints_applied": False,
+                    "sandbox_grants": sorted(grants), "limits": limits or {}},
+        "dependencies": dependencies,
         "contexts": runs, "observations": events, "planned_contexts": entrypoints,
         "coverage": {"contexts_planned": len(entrypoints), "contexts_attempted": len(runs),
                      "contexts_executed": executed},
-        "snapshot": {"files": files}, "warnings": warnings,
+        "snapshot": {"files": files, "skipped_directories": skipped}, "warnings": warnings,
         "limitations": {"profiling_complete": False, "untested_behavior": "unknown",
                         "tracer_available": tracer is not None},
     }

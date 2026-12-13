@@ -4,8 +4,61 @@ from collections import defaultdict
 import ipaddress
 from pathlib import PurePosixPath
 
-from ..static.scanner import NAMES, SENSITIVE
+from ..static.scanner import NAMES, RISK, SENSITIVE
 from .sandbox_worker import SYSTEM_PATHS
+
+
+# Ordinary operations most Skills need to do their task. Listed without a flag.
+RESIDENT = frozenset({"FILE_READ", "FILE_WRITE", "PROCESS_EXEC"})
+
+# Every code permission_codes() can yield outside RESIDENT must have an entry here.
+# Technique IDs refer to MITRE ATT&CK Enterprise.
+SPECIAL_GUIDANCE = {
+    "SENSITIVE_FILE_READ": {
+        "importance": "讀取憑證或私密設定（如 ~/.ssh、.env、.aws、/etc/shadow）。一旦外洩，攻擊者可直接冒用使用者身分登入主機、雲端或套件庫。",
+        "attack_techniques": [
+            {"id": "T1552.001", "name": "Credentials In Files", "how": "從 .env、.git-credentials、.npmrc 等檔案收集 token 與密碼。"},
+            {"id": "T1552.004", "name": "Private Keys", "how": "讀取 id_rsa、id_ed25519 私鑰後橫向登入其他主機。"},
+            {"id": "T1005", "name": "Data from Local System", "how": "先在本機蒐集敏感資料，再搭配網路權限外送。"},
+        ],
+        "mitigation": "只授權任務需要的檔案；以 Landlock 等機制拒絕家目錄的憑證路徑。",
+    },
+    "SENSITIVE_FILE_WRITE": {
+        "importance": "改寫憑證、SSH 或 shell 設定檔，可建立持久後門或劫持後續的指令與套件安裝。",
+        "attack_techniques": [
+            {"id": "T1098.004", "name": "SSH Authorized Keys", "how": "把攻擊者的公鑰寫入 ~/.ssh/authorized_keys，日後免密碼登入。"},
+            {"id": "T1546.004", "name": "Unix Shell Configuration Modification", "how": "在 .bashrc、.profile 加入每次開 shell 都會執行的指令。"},
+            {"id": "T1574", "name": "Hijack Execution Flow", "how": "竄改 .npmrc、.pypirc、.config 讓套件或工具改連攻擊者的來源。"},
+        ],
+        "mitigation": "Skill 工作區以外一律唯讀；敏感路徑寫入應視為阻擋條件。",
+    },
+    "NETWORK_SOCKET": {
+        "importance": "建立網路連線是資料外送與接收遠端指令的必要條件。搭配檔案讀取權限時風險最高。",
+        "attack_techniques": [
+            {"id": "T1041", "name": "Exfiltration Over C2 Channel", "how": "把讀到的檔案或憑證送到攻擊者伺服器。"},
+            {"id": "T1071", "name": "Application Layer Protocol", "how": "用 HTTP 或 DNS 偽裝成正常流量接收指令。"},
+            {"id": "T1105", "name": "Ingress Tool Transfer", "how": "下載第二階段惡意程式到本機。"},
+        ],
+        "mitigation": "預設阻擋網路；需要時只允許列舉的網域與連接埠。",
+    },
+    "NETWORK_INTERNAL": {
+        "importance": "連往 loopback、私有網段或雲端 metadata 位址，可接觸防火牆內未對外開放的服務。",
+        "attack_techniques": [
+            {"id": "T1046", "name": "Network Service Discovery", "how": "掃描內網或本機連接埠，找出資料庫、管理介面。"},
+            {"id": "T1552.005", "name": "Cloud Instance Metadata API", "how": "連 169.254.169.254 取得雲端臨時憑證。"},
+            {"id": "T1210", "name": "Exploitation of Remote Services", "how": "攻擊只綁在 localhost、未設驗證的開發服務。"},
+        ],
+        "mitigation": "阻擋 loopback、私有與 link-local 位址，除非任務明確需要。",
+    },
+    "SHELL_EXEC": {
+        "importance": "啟動 shell 等同取得任意指令執行能力，繞過 Skill 原本宣告的行為範圍。",
+        "attack_techniques": [
+            {"id": "T1059.004", "name": "Unix Shell", "how": "透過 sh -c 執行任意指令，例如 curl ... | sh。"},
+            {"id": "T1202", "name": "Indirect Command Execution", "how": "把惡意操作包在 shell 腳本裡，避開只檢查 Python 原始碼的靜態掃描。"},
+        ],
+        "mitigation": "以固定參數直接 exec 所需程式，不經過 shell；必要時用 seccomp 或政策限制 execve。",
+    },
+}
 
 
 def mark_incidental(events, entrypoint):
@@ -46,6 +99,63 @@ def permission_codes(event):
             yield "SHELL_EXEC"
 
 
+def network_anomaly(event, codes):
+    # NETWORK_INTERNAL is the more specific finding when both apply
+    primary = "NETWORK_INTERNAL" if "NETWORK_INTERNAL" in codes else codes[0]
+    return {"flag": "!", "permission": primary, "permissions": codes, "severity": RISK[primary],
+            "pid": event["pid"], "operation": event["operation"], "target": event["target"],
+            "outcome": event["result"], "errno": event["errno"], "phase": event.get("phase", "during"),
+            "context_id": event["context_id"], "evidence_id": event["evidence_id"]}
+
+
+def build_network_section(profile):
+    """Network findings split by whether the skill's main process was still running.
+
+    during: flagged when the code falls outside RESIDENT (the user-level tiers
+    will narrow this). post: any network activity is flagged, because a benign
+    skill should leave no process behind that talks to the network.
+    """
+    during, post = [], []
+    for event in profile["observations"]:
+        if event["resource_type"] != "network":
+            continue
+        codes = list(permission_codes(event))
+        if not codes:
+            continue
+        if event.get("phase") == "post":
+            post.append(network_anomaly(event, codes))
+        elif set(codes) - RESIDENT:
+            during.append(network_anomaly(event, codes))
+    executed = [run for run in profile["contexts"] if run["status"] == "Executed"]
+    phases = [run.get("post_execution") or {"observed": False, "reason": "not_recorded"}
+              for run in executed]
+    residual = [{"context_id": run["context_id"], **item}
+                for run, phase in zip(executed, phases) for item in phase.get("residual_processes", [])]
+    artifacts = [{"context_id": run["context_id"], **item}
+                 for run, phase in zip(executed, phases) for item in phase.get("persistence_artifacts", [])]
+    observed = bool(executed) and all(phase["observed"] for phase in phases)
+    return {
+        "during_execution": {"anomalies": during},
+        "post_execution": {
+            "observed": observed,
+            "reason": None if observed else
+            ("no_executed_context" if not executed else
+             next(phase.get("reason") for phase in phases if not phase["observed"])),
+            "window_seconds": max((phase.get("window_seconds", 0) for phase in phases), default=0),
+            "residual_processes": residual,
+            "anomalies": post,
+            "persistence_artifacts": artifacts,
+            "persistence_artifacts_truncated": any(phase.get("persistence_artifacts_truncated")
+                                                   for phase in phases),
+            "limitations": [
+                "The sandbox has no network namespace route, so connections are attempts and never reach a host.",
+                "Residual processes are killed when the window closes; behaviour after that is not observed.",
+                "Persistence artifacts are recorded as attempts only (executed: false); they would run at the next login, shell or boot, which is not replayed.",
+            ],
+        },
+    }
+
+
 def build_dynamic_report(profile):
     permissions = defaultdict(list)
     for event in profile["observations"]:
@@ -53,6 +163,7 @@ def build_dynamic_report(profile):
             permissions[code].append({
                 "evidence_id": event["evidence_id"], "context_id": event["context_id"],
                 "target": event["target"], "outcome": event["result"], "errno": event["errno"],
+                "phase": event.get("phase", "during"),
             })
     by_entrypoint = {run["entrypoint"]: run for run in profile["contexts"]}
     contexts = []
@@ -65,12 +176,32 @@ def build_dynamic_report(profile):
             "exit_code": run["exit_code"] if run else None,
             "timeout": run["timeout"] if run else False,
         })
+    resident, special = [], []
+    for code, items in sorted(permissions.items()):
+        denied = sum(item["outcome"] == "denied" for item in items)
+        entry = {"permission": code, "display_name": NAMES[code],
+                 "observed_count": len(items), "denied_count": denied,
+                 "all_denied": denied == len(items)}
+        if code in RESIDENT:
+            resident.append(entry)
+        else:
+            guidance = SPECIAL_GUIDANCE[code]
+            special.append({"flag": "!", **entry, "severity": RISK[code],
+                            "importance": guidance["importance"],
+                            "attack_techniques": guidance["attack_techniques"],
+                            "mitigation": guidance["mitigation"]})
     return {
-        "schema_version": "1.0", "skill": profile["skill_id"], "status": profile["status"],
+        "schema_version": "1.2", "skill": profile["skill_id"], "status": profile["status"],
         "reason": profile["reason"],
+        "resident_permissions": resident,
+        "special_permissions": special,
+        "network": build_network_section(profile),
         "permissions": [{"permission": code, "display_name": NAMES[code], "observations": items}
                         for code, items in sorted(permissions.items())],
         "contexts": contexts,
+        "sandbox_grants": profile["runtime"].get("sandbox_grants", []),
+        "dependencies": profile.get("dependencies"),
+        "sandbox_limits": profile["runtime"].get("limits", {}),
         "coverage": profile["coverage"], "snapshot": profile["snapshot"],
         "limitations": {"profiling_complete": False, "untested_behavior": "unknown"},
         "warnings": profile["warnings"],

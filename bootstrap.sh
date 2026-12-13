@@ -89,8 +89,32 @@ if [ -n "$group" ]; then
     ok "Current session is a member of ${group}."
 fi
 
-mkdir -p skills reports
-chmod 00700 skills reports
+mkdir -p skills reports deps/tools deps/wheels
+chmod 00700 skills reports deps deps/tools deps/wheels
+
+# Dependency installation runs pip from its wheel inside the sandbox, never the host pip.
+# The wheel comes from the distribution's python3-venv package.
+pip_wheel=$(python3 - <<'PY'
+import glob, os
+try:
+    import ensurepip
+    roots = [os.path.join(os.path.dirname(ensurepip.__file__), "_bundled")]
+except ImportError:
+    roots = []
+roots.append("/usr/share/python-wheels")
+found = sorted(path for root in roots for path in glob.glob(os.path.join(root, "pip-*.whl")))
+print(found[-1] if found else "")
+PY
+)
+if [ -z "$pip_wheel" ]; then
+    install_hint python3-venv
+    fail 'No bundled pip wheel; SkillGuard needs it to install skill dependencies in isolation.'
+fi
+if [ ! -f "deps/tools/$(basename "$pip_wheel")" ]; then
+    cp "$pip_wheel" deps/tools/
+    chmod 0400 "deps/tools/$(basename "$pip_wheel")"
+fi
+ok "Isolated package store deps/ with $(basename "$pip_wheel")."
 if "$venv"; then
     if ! python3 -m venv .venv; then
         install_hint python3-venv
@@ -104,6 +128,14 @@ else
     python=python3
     ok 'Using PYTHONPATH=src.'
 fi
+
+"$python" -m skillguard config init >/dev/null || fail 'Could not write the initial settings.'
+ok "Settings in $("$python" -m skillguard config path) (skillguard config show | set | reset | undo)."
+if ! command -v npm >/dev/null 2>&1; then
+    install_hint npm
+    fail 'npm is missing; SkillGuard needs it to install Node.js skill dependencies in isolation.'
+fi
+ok "npm $(npm --version) for isolated Node.js dependencies."
 
 selftest=$(mktemp -d reports/selftest.XXXXXX)/dynamic
 "$python" -m skillguard dynamic-selftest --output "$selftest" || {

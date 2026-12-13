@@ -43,7 +43,7 @@ class PortRule(ctypes.Structure):
     _fields_ = [("allowed_access", ctypes.c_uint64), ("port", ctypes.c_uint64)]
 
 
-def install_policy(root, approved_port, *, read_files=("input.txt",), allow_output=True, tree_rules=(), deny_tcp_bind=False):
+def install_policy(root, approved_port, *, read_files=("input.txt",), allow_output=True, tree_rules=(), deny_tcp_bind=False, handle_connect=True):
     read_files = tuple(read_files)
     if any(Path(name).name != name or name in {".", ".."} for name in read_files):
         raise ValueError("read rules require fixture basenames")
@@ -61,7 +61,7 @@ def install_policy(root, approved_port, *, read_files=("input.txt",), allow_outp
     abi = checked(libc.syscall, 444, 0, 0, 1)
     if abi < 4:
         raise RuntimeError(f"Landlock ABI 4 or newer required, found {abi}")
-    rules = Ruleset(HANDLED_FS, CONNECT_TCP | int(deny_tcp_bind))
+    rules = Ruleset(HANDLED_FS, (CONNECT_TCP if handle_connect else 0) | int(deny_tcp_bind))
     fd = checked(libc.syscall, 444, ctypes.byref(rules), ctypes.sizeof(rules), 0)
     try:
         rules_by_path = [(root / name, READ_FILE) for name in read_files]

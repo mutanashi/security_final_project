@@ -11,6 +11,38 @@ LIMIT_FILE = 2 * 1024 * 1024
 LIMIT_TOTAL = 20 * 1024 * 1024
 LIMIT_FILES = 1000
 LIMIT_DEPTH = 12
+
+
+def configure_limits(max_files: int, max_file_bytes: int, max_total_bytes: int, max_depth: int) -> None:
+    """Apply saved settings (skillguard.settings) to this process's scans."""
+    global LIMIT_FILES, LIMIT_FILE, LIMIT_TOTAL, LIMIT_DEPTH
+    LIMIT_FILES, LIMIT_FILE, LIMIT_TOTAL, LIMIT_DEPTH = max_files, max_file_bytes, max_total_bytes, max_depth
+# Tool-generated directories that are not scanned and do not use up the file limit.
+# A name in MARKERS is skipped only when it also holds that file, so an ordinary
+# folder named "venv" or ".git" is still scanned.
+SKIP_DIRS = frozenset({".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__",
+                       ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox"})
+SKIP_MARKERS = {".git": "HEAD", ".venv": "pyvenv.cfg", "venv": "pyvenv.cfg"}
+# Bundled dependencies the skill may load at run time: static analysis skips them,
+# but the dynamic snapshot keeps them so the sandboxed run can still import them.
+DEPENDENCY_DIRS = frozenset({"node_modules", ".venv", "venv"})
+SKIP_COUNT_CAP = 100_000
+
+
+def is_skipped_dir(name: str, has_file, keep_dependencies: bool = False) -> bool:
+    if name not in SKIP_DIRS or (keep_dependencies and name in DEPENDENCY_DIRS):
+        return False
+    marker = SKIP_MARKERS.get(name)
+    return marker is None or has_file(marker)
+
+
+def skipped_dir_note(rel: str, path) -> str:
+    count = 0
+    for _, _, names in os.walk(path):
+        count += len(names)
+        if count >= SKIP_COUNT_CAP:
+            return f"Skipped tool-generated directory (not scanned): {rel} ({SKIP_COUNT_CAP}+ files)"
+    return f"Skipped tool-generated directory (not scanned): {rel} ({count} files)"
 RISK = {"FILE_READ":"medium","FILE_WRITE":"medium","FILE_DELETE":"high","SENSITIVE_FILE_READ":"high","SENSITIVE_FILE_WRITE":"critical","DIRECTORY_ENUMERATION":"low","NETWORK_HTTP":"medium","NETWORK_SOCKET":"high","NETWORK_DOWNLOAD":"medium","NETWORK_UPLOAD":"high","NETWORK_INTERNAL":"high","PROCESS_EXEC":"high","SHELL_EXEC":"high","DYNAMIC_EXEC":"high","DOWNLOAD_EXEC":"critical","ENV_READ":"medium","ENV_WRITE":"medium","CREDENTIAL_ACCESS":"high","API_KEY_ACCESS":"high","PERSISTENCE":"high","PERMISSION_MODIFICATION":"high","PRIVILEGE_ESCALATION":"critical","SYSTEM_MODIFICATION":"high","CRON_MODIFICATION":"high","SERVICE_MODIFICATION":"high"}
 NAMES = {"FILE_READ":"File Read","FILE_WRITE":"File Write","FILE_DELETE":"File Delete","SENSITIVE_FILE_READ":"Sensitive File Read","SENSITIVE_FILE_WRITE":"Sensitive File Write","DIRECTORY_ENUMERATION":"Directory Enumeration","NETWORK_HTTP":"HTTP/HTTPS Access","NETWORK_SOCKET":"Raw Socket Access","NETWORK_DOWNLOAD":"External Download","NETWORK_UPLOAD":"External Upload","NETWORK_INTERNAL":"Internal Network Access","PROCESS_EXEC":"Process Execution","SHELL_EXEC":"Shell Execution","DYNAMIC_EXEC":"Dynamic Code Execution","DOWNLOAD_EXEC":"Download and Execute","ENV_READ":"Environment Variable Access","ENV_WRITE":"Environment Variable Modification","CREDENTIAL_ACCESS":"Credential Access","API_KEY_ACCESS":"API Key Access","PERSISTENCE":"Persistence","PERMISSION_MODIFICATION":"Permission Modification","PRIVILEGE_ESCALATION":"Privilege Escalation","SYSTEM_MODIFICATION":"System Modification","CRON_MODIFICATION":"Scheduled Task Modification","SERVICE_MODIFICATION":"Service Modification"}
 SENSITIVE = re.compile(r"(?:^|[/\\])(?:\.env(?:\.[^/\\]+)?|\.ssh(?:[/\\]|$)|\.aws(?:[/\\]|$)|\.config(?:[/\\]|$)|\.git-credentials|\.npmrc|\.pypirc|\.docker[/\\]config\.json|etc[/\\](?:shadow|passwd)|id_(?:rsa|ed25519))", re.I)
@@ -42,7 +74,10 @@ def _safe_inventory(root: Path, model_features: set[str]) -> tuple[list[dict[str
             try:
                 if entry.is_symlink(): warnings.append(f"Skipped symbolic link: {entry.name}"); continue
                 p=Path(entry.path); rel=p.relative_to(base).as_posix()
-                if entry.is_dir(follow_symlinks=False): visit(p, depth+1); continue
+                if entry.is_dir(follow_symlinks=False):
+                    if is_skipped_dir(entry.name, lambda m: (p / m).is_file() and not (p / m).is_symlink()):
+                        warnings.append(skipped_dir_note(rel, p)); continue
+                    visit(p, depth+1); continue
                 if not entry.is_file(follow_symlinks=False): continue
                 size=entry.stat(follow_symlinks=False).st_size
                 rec={"path":rel,"size":size,"sha256":None,"kind":p.suffix.lower().lstrip(".") or "no_extension","executable":bool(entry.stat(follow_symlinks=False).st_mode & (stat.S_IXUSR|stat.S_IXGRP|stat.S_IXOTH)),"text":None}

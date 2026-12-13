@@ -1,0 +1,173 @@
+"""Saved SkillGuard settings with defaults, validation and undo.
+
+settings.json holds every value. Each change first appends the previous state to
+settings.history.json (newest last, at most HISTORY entries), so `undo` steps
+back one change at a time and `reset` restores the built-in defaults.
+
+limits.* and sandbox.* apply to every scan. defaults.* only seed the
+interactive menu; command lines stay explicit so scripts are reproducible.
+"""
+
+import json
+import os
+from pathlib import Path
+
+HISTORY = 20
+MODES = ("none", "offline", "download")
+FORMATS = ("all", "json", "markdown")
+LANGUAGES = ("zh-TW", "en")
+GRANTS = ("host_env", "network", "skill_write", "workspace_exec")
+
+# key: (default, kind, constraint, zh-TW label)
+SPEC = {
+    "limits.max_files": (1000, "int", (1, 100_000), "掃描檔案數上限"),
+    "limits.max_file_mb": (2, "int", (1, 1024), "單一檔案大小上限 (MB)"),
+    "limits.max_total_mb": (20, "int", (1, 10_240), "總大小上限 (MB)"),
+    "limits.max_depth": (12, "int", (1, 64), "目錄深度上限"),
+    "sandbox.timeout_seconds": (10, "int", (1, 600), "每個進入點執行逾時 (秒)"),
+    "sandbox.memory_mb": (256, "int", (64, 65_536), "Python/Shell 記憶體上限 (MB)"),
+    "sandbox.node_memory_mb": (2048, "int", (1024, 65_536), "Node.js 記憶體上限 (MB)"),
+    "defaults.format": ("all", "choice", FORMATS, "選單預設：報告格式"),
+    "defaults.language": ("zh-TW", "choice", LANGUAGES, "選單預設：報告語言"),
+    "defaults.deps": ("none", "choice", MODES, "選單預設：安裝相依套件"),
+    "defaults.allow": ([], "list", GRANTS, "選單預設：勾選的沙箱權限"),
+    "deps.dir": ("", "path", None, "隔離套件庫路徑（空白＝預設）"),
+}
+DEFAULTS = {key: spec[0] for key, spec in SPEC.items()}
+
+
+def settings_path():
+    configured = os.environ.get("SKILLGUARD_CONFIG")
+    if configured:
+        return Path(configured)
+    checkout = Path(__file__).resolve().parents[2]
+    if (checkout / "bootstrap.sh").is_file():
+        return checkout / "settings.json"
+    return Path.home() / ".config" / "skillguard" / "settings.json"
+
+
+def parse(key, raw):
+    """Turn user text (or a JSON value) into a valid value for key; raise ValueError if not."""
+    if key not in SPEC:
+        raise ValueError(f"unknown setting: {key}")
+    _, kind, constraint, _ = SPEC[key]
+    if kind == "int":
+        try:
+            value = int(raw)
+        except (TypeError, ValueError):
+            raise ValueError(f"{key} must be an integer") from None
+        low, high = constraint
+        if not low <= value <= high:
+            raise ValueError(f"{key} must be between {low} and {high}")
+        return value
+    if kind == "choice":
+        if raw not in constraint:
+            raise ValueError(f"{key} must be one of: {', '.join(constraint)}")
+        return raw
+    if kind == "list":
+        items = raw if isinstance(raw, list) else [item.strip() for item in str(raw).split(",")]
+        items = sorted({item for item in items if item and item != "none"})
+        unknown = set(items) - set(constraint)
+        if unknown:
+            raise ValueError(f"{key} accepts: {', '.join(constraint)}")
+        return items
+    if not isinstance(raw, str):
+        raise ValueError(f"{key} must be a path")
+    return str(Path(raw).expanduser().absolute()) if raw.strip() else ""
+
+
+def show(key, value):
+    if SPEC[key][1] == "list":
+        return ", ".join(value) or "（無）"
+    if SPEC[key][1] == "path":
+        return value or "（預設）"
+    return str(value)
+
+
+class Settings:
+    def __init__(self, path=None):
+        self.path = Path(path) if path else settings_path()
+        self.history_path = self.path.with_name(self.path.stem + ".history.json")
+        self.values = dict(DEFAULTS)
+        self.problems = []
+        try:
+            stored = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            stored = {}
+        except (OSError, ValueError) as exc:
+            stored = {}
+            self.problems.append(f"{self.path}: {exc}; using defaults")
+        for key, raw in (stored.items() if isinstance(stored, dict) else ()):
+            try:
+                self.values[key] = parse(key, raw)
+            except ValueError as exc:
+                self.problems.append(f"ignored {exc}")
+
+    def __getitem__(self, key):
+        return self.values[key]
+
+    def changed(self):
+        return {key for key, value in self.values.items() if value != DEFAULTS[key]}
+
+    def _history(self):
+        try:
+            history = json.loads(self.history_path.read_text(encoding="utf-8"))
+            return history if isinstance(history, list) else []
+        except (OSError, ValueError):
+            return []
+
+    def _write(self, path, data):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(path.name + ".partial")
+        temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        temporary.replace(path)
+
+    def _commit(self, values):
+        if values == self.values and self.path.exists():
+            return False
+        history = (self._history() + [dict(self.values)])[-HISTORY:]
+        self._write(self.history_path, history)
+        self.values = values
+        self._write(self.path, values)
+        return True
+
+    def save(self):
+        """Write the current values, e.g. to record the initial settings."""
+        self._write(self.path, self.values)
+
+    def set(self, key, raw):
+        return self._commit({**self.values, key: parse(key, raw)})
+
+    def reset(self, key=None):
+        if key is not None and key not in SPEC:
+            raise ValueError(f"unknown setting: {key}")
+        return self._commit(dict(DEFAULTS) if key is None else {**self.values, key: DEFAULTS[key]})
+
+    def undo(self):
+        history = self._history()
+        if not history:
+            return False
+        previous = dict(DEFAULTS)
+        for key, raw in history.pop().items():
+            try:
+                previous[key] = parse(key, raw)
+            except ValueError:
+                pass
+        self.values = previous
+        self._write(self.path, previous)
+        self._write(self.history_path, history)
+        return True
+
+    def undo_depth(self):
+        return len(self._history())
+
+    def scan_limits(self):
+        return {"max_files": self["limits.max_files"],
+                "max_file_bytes": self["limits.max_file_mb"] * 1024 * 1024,
+                "max_total_bytes": self["limits.max_total_mb"] * 1024 * 1024,
+                "max_depth": self["limits.max_depth"]}
+
+    def sandbox_limits(self):
+        return {"timeout_seconds": self["sandbox.timeout_seconds"],
+                "memory_bytes": self["sandbox.memory_mb"] * 1024 * 1024,
+                "node_memory_bytes": self["sandbox.node_memory_mb"] * 1024 * 1024}

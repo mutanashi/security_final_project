@@ -5,12 +5,14 @@ import os
 from pathlib import Path
 import stat
 
-from ..static.scanner import LIMIT_DEPTH, LIMIT_FILE, LIMIT_FILES, LIMIT_TOTAL
+from ..static import scanner
+from ..static.scanner import is_skipped_dir
 
 
 def snapshot_skill(source: Path, destination: Path):
     files = []
     warnings = []
+    skipped = []
     count = total = 0
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
@@ -20,16 +22,19 @@ def snapshot_skill(source: Path, destination: Path):
         try:
             for name in sorted(os.listdir(fd)):
                 path = relative / name
-                if count >= LIMIT_FILES:
+                if count >= scanner.LIMIT_FILES:
                     warnings.append("Snapshot file limit reached.")
                     return
                 mode = os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
                 if stat.S_ISDIR(mode):
-                    if depth >= LIMIT_DEPTH:
+                    if depth >= scanner.LIMIT_DEPTH:
                         warnings.append(f"Snapshot depth limit reached: {path}")
                         continue
                     child = os.open(name, directory_flags, dir_fd=fd)
                     try:
+                        if is_skipped_dir(name, lambda marker: regular(marker, child), keep_dependencies=True):
+                            skipped.append(path.as_posix())
+                            continue
                         copy_tree(child, target / name, path, depth + 1)
                     finally:
                         os.close(child)
@@ -40,7 +45,7 @@ def snapshot_skill(source: Path, destination: Path):
                         info = os.fstat(stream.fileno())
                         if not stat.S_ISREG(info.st_mode):
                             raise ValueError("Snapshot source changed during copy.")
-                        limit = min(LIMIT_FILE, LIMIT_TOTAL - total)
+                        limit = min(scanner.LIMIT_FILE, scanner.LIMIT_TOTAL - total)
                         data = stream.read(limit + 1)
                     if len(data) > limit:
                         warnings.append(f"Snapshot size limit exceeded: {path}")
@@ -60,4 +65,11 @@ def snapshot_skill(source: Path, destination: Path):
         copy_tree(fd, destination, Path(), 0)
     finally:
         os.close(fd)
-    return files, list(dict.fromkeys(warnings))
+    return files, list(dict.fromkeys(warnings)), skipped
+
+
+def regular(name, fd):
+    try:
+        return stat.S_ISREG(os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode)
+    except OSError:
+        return False
