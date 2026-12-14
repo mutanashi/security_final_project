@@ -46,8 +46,14 @@ def main(argv=None):
     scan.add_argument("--fake-network", action="store_true",
                       help="advanced: also run each entrypoint on a fake network that answers every "
                            "lookup and connection inside the sandbox (needs tools/enable-fake-network.sh)")
+    scan.add_argument("--staged", action="store_true",
+                      help="install first, then use the Skill on two copies of the installed state, "
+                           "without and with bait (implies --deps download unless --deps is given)")
+    scan.add_argument("--repeat", action="store_true",
+                      help="advanced, with --staged: run every entrypoint again on the bait state, "
+                           "then replay ~/.bashrc, ~/.profile and Claude Code hooks like a next login")
     scan.add_argument("--task", default="", help="what the Skill is allowed to do in this task (recorded)")
-    scan.add_argument("--deps", choices=deps.MODES, default="none",
+    scan.add_argument("--deps", choices=deps.MODES, default=None,
                       help="install requirements.txt from SkillGuard's package store before running "
                            "(offline: store only; download: fetch missing wheels first)")
     scan.add_argument("--deps-dir", type=Path, default=None,
@@ -141,11 +147,22 @@ def main(argv=None):
             llm_uses.discard("agent")
         if args.llm_model:
             settings_module.parse("llm.model", args.llm_model)
-        if args.static_only and (args.allow or args.deps != "none" or args.authorize or args.task
-                                 or args.no_decoy or args.fake_network):
-            raise ValueError("--allow, --deps, --authorize, --task, --no-decoy and --fake-network "
-                             "apply only to dynamic scanning.")
+        if args.static_only and (args.allow or args.deps not in (None, "none") or args.authorize
+                                 or args.task or args.no_decoy or args.fake_network or args.staged):
+            raise ValueError("--allow, --deps, --authorize, --task, --no-decoy, --fake-network and "
+                             "--staged apply only to dynamic scanning.")
+        args.staged = args.staged or (settings["sandbox.staged"] == "on" and not args.static_only)
+        args.repeat = args.repeat or (args.staged and settings["sandbox.repeat"] == "on")
+        if args.repeat and not args.staged:
+            raise ValueError("--repeat needs --staged.")
+        if args.deps is None:
+            args.deps = "download" if args.staged else "none"
         use_decoy = not args.no_decoy and settings["sandbox.decoy"] == "on"
+        if args.staged and args.fake_network:
+            raise ValueError("--staged runs offline in this version; only SkillGuard's downloader "
+                             "reaches the package registries.")
+        if args.staged and not use_decoy:
+            raise ValueError("--staged plants bait on one branch; it needs the decoy environment.")
         if args.fake_network and "network" in args.allow:
             raise ValueError("--fake-network and --allow network exclude each other.")
         if args.fake_network and not use_decoy:
@@ -222,10 +239,20 @@ def main(argv=None):
                         task = args.task or (model_static or {}).get("task_suggestion", "")
                         agent = llm_review.AgentDriver(backend, task, args.llm_turns)
                         _say(f"AI 動態驅動：{llm.LABELS[args.llm]}，最多 {args.llm_turns} 回合")
-                    profile = profile_skill(args.target, run, slug, intake["hints"], args.strace,
-                                            frozenset(args.allow), args.deps, deps_store,
-                                            settings.sandbox_limits(), use_decoy, fake_network,
-                                            agent)
+                    if args.staged:
+                        from .dynamic.staged import profile_staged
+
+                        _say("分階段沙箱：安裝計畫 → 下載與離線安裝 → 凍結執行計畫 → 無蜜罐／有蜜罐重播"
+                             + (" → 連續執行與持久化重播" if args.repeat else ""))
+                        profile = profile_staged(args.target, run, slug, intake["hints"], args.strace,
+                                                 frozenset(args.allow), args.deps, deps_store,
+                                                 settings.sandbox_limits(), fake_network, agent,
+                                                 args.repeat)
+                    else:
+                        profile = profile_skill(args.target, run, slug, intake["hints"], args.strace,
+                                                frozenset(args.allow), args.deps, deps_store,
+                                                settings.sandbox_limits(), use_decoy, fake_network,
+                                                agent)
                     if agent is not None and agent.error:
                         model_errors.append(f"agent: {agent.error}")
                         _say(f"warning: AI 動態驅動中止：{agent.error}")

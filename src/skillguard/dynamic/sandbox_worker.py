@@ -78,8 +78,18 @@ def main():
         if path.exists():
             rights = READ_FILE | (READ_DIR | EXECUTE if path.is_dir() else 0)
             rules.append((path.resolve(), rights))
+    staged = bool(options.get("staged"))
+    if staged:
+        # Staged runs keep the Skill's folder, /usr/local and the home between runs and
+        # let what an installer put there run, as it would for the user. The Skill still
+        # cannot write the rest of the system, and /workspace and /tmp stay non-executable.
+        rules.append((Path("/usr/local"), HANDLED_FS))
+        rules.extend((Path(options["decoy"]["home"], name), HANDLED_FS)
+                     for name in (".local/bin", ".local/lib", ".npm-global", ".cache", "bin")
+                     if Path(options["decoy"]["home"], name).is_dir())
     rules.extend([
-        (Path("/skill"), HANDLED_FS & ~EXECUTE if "skill_write" in grants else READ_FILE | READ_DIR),
+        (Path("/skill"), HANDLED_FS if staged else
+         HANDLED_FS & ~EXECUTE if "skill_write" in grants else READ_FILE | READ_DIR),
         (Path("/workspace"), HANDLED_FS if "workspace_exec" in grants else HANDLED_FS & ~EXECUTE),
     ])
     # Device files every shell script and runtime expects (`cmd >/dev/null` opens with

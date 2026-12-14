@@ -32,6 +32,8 @@ SPEC = {
     "sandbox.memory_mb": (256, "int", (64, 65_536), "Python/Shell 記憶體上限 (MB)"),
     "sandbox.node_memory_mb": (2048, "int", (1024, 65_536), "Node.js 記憶體上限 (MB)"),
     "sandbox.decoy": ("on", "choice", ("on", "off"), "誘餌環境（假的使用者檔案與 DNS，讓惡意行為現形）"),
+    "sandbox.staged": ("off", "choice", ("on", "off"), "分階段沙箱（先安裝，再分別在無蜜罐／有蜜罐的副本上使用）"),
+    "sandbox.repeat": ("off", "choice", ("on", "off"), "進階：連續執行與持久化重播（需分階段沙箱，掃描時間加倍）"),
     "defaults.format": ("all", "choice", FORMATS, "選單預設：報告格式"),
     "defaults.language": ("zh-TW", "choice", LANGUAGES, "選單預設：報告語言"),
     "defaults.deps": ("none", "choice", MODES, "選單預設：安裝相依套件"),

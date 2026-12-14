@@ -15,8 +15,14 @@ to a per-scan target directory that the sandboxed run then mounts read-only.
 
 npm runs the host's /usr/bin/npm in the same kind of sandbox with --ignore-scripts,
 a fixed registry and no user or project .npmrc, on a package.json rebuilt from
-registry version ranges only. No package code runs during installation, so npm
-may write its own cache directly; integrity hashes keep cache entries honest.
+registry version ranges only. Download and installation are separate runs: with
+network, npm only fills its cache (in a throwaway folder that is then deleted);
+the tree the Skill sees is installed afterwards with --offline and no network, from
+the cache alone. No package code runs at either step; integrity hashes keep cache
+entries honest.
+
+Each installed section lists what was resolved: Python wheels with their sha256,
+npm packages with the registry integrity hash.
 """
 
 import hashlib
@@ -174,35 +180,42 @@ def installed_packages(target):
     return packages
 
 
-def prepare(snapshot, mode, store, bwrap, logs, target):
+def prepare(snapshot, mode, store, bwrap, logs, target, extra=None):
     """Install Python and npm dependencies under target; return the report section.
 
     Installed trees are target/python (for /deps) and target/node/node_modules
     (for /node_modules); a tree is used only when its status is "installed".
+    extra ({"python": [specifier], "node": {name: range}, "sources": [...]}) adds
+    packages found elsewhere, e.g. the install commands a SKILL.md tells the agent to
+    run; they go through the same checks and the same sandboxed installers.
     """
+    extra = extra or {}
     python, node = Path(target) / "python", Path(target) / "node"
     python.mkdir()
     node.mkdir()
-    return {"mode": mode,
-            "python": prepare_python(snapshot, mode, store, bwrap, logs, python),
-            "node": prepare_node(snapshot, mode, store, bwrap, logs, node)}
+    return {"mode": mode, "extra_sources": extra.get("sources", []),
+            "python": prepare_python(snapshot, mode, store, bwrap, logs, python, extra.get("python")),
+            "node": prepare_node(snapshot, mode, store, bwrap, logs, node, extra.get("node"))}
 
 
-def prepare_python(snapshot, mode, store, bwrap, logs, target):
+def prepare_python(snapshot, mode, store, bwrap, logs, target, extra=None):
     section = {"manifest": None, "status": "not_requested", "reason": None,
                "requirements": [], "downloaded": [], "packages": [], "log": None}
     if mode == "none":
         return section
     manifest = snapshot / MANIFEST
-    if not manifest.is_file():
+    if not manifest.is_file() and not extra:
         section.update(status="skipped", reason="no_manifest")
         return section
-    section["manifest"] = MANIFEST
+    section["manifest"] = MANIFEST if manifest.is_file() else "SKILL.md"
     try:
-        requirements = parse_requirements(manifest.read_text(encoding="utf-8"))
+        requirements = (parse_requirements(manifest.read_text(encoding="utf-8"))
+                        if manifest.is_file() else [])
     except (UnicodeError, ValueError) as exc:
         section.update(status="failed", reason="unsupported_requirement", detail=str(exc))
         return section
+    requirements += [item for item in (extra or ()) if item not in requirements]
+    requirements = requirements[:MAX_REQUIREMENTS]
     section["requirements"] = requirements
     if not requirements:
         section.update(status="skipped", reason="empty_manifest")
@@ -242,8 +255,42 @@ def prepare_python(snapshot, mode, store, bwrap, logs, target):
         section.update(status="failed", reason="install_timeout" if code is None else
                        "missing_from_store" if mode == "offline" else "install_failed")
         return section
-    section.update(status="installed", packages=installed_packages(target))
+    packages = installed_packages(target)
+    section.update(status="installed", packages=packages, resolved=resolved_wheels(store, packages))
     return section
+
+
+def _wheel_key(name):
+    return re.sub(r"[-_.]+", "_", name).lower()
+
+
+def resolved_wheels(store, packages):
+    """The stored wheel each installed package came from, with its sha256."""
+    wheels = {}
+    for path in (store / "wheels").glob("*.whl"):
+        parts = path.name.split("-")
+        if len(parts) >= 2:
+            wheels.setdefault((_wheel_key(parts[0]), parts[1]), path)
+    resolved = []
+    for package in packages:
+        path = wheels.get((_wheel_key(package["name"]), package["version"]))
+        resolved.append({**package, "wheel": path.name if path else None,
+                         "sha256": hashlib.sha256(path.read_bytes()).hexdigest() if path else None})
+    return resolved
+
+
+def parse_pyproject(text):
+    """[project].dependencies of a pyproject.toml, held to the requirements.txt rules."""
+    import tomllib
+
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise ValueError(f"pyproject.toml: invalid TOML ({exc})") from None
+    items = (data.get("project") or {}).get("dependencies") or []
+    if not isinstance(items, list) or not all(isinstance(item, str) for item in items):
+        raise ValueError("pyproject.toml: project.dependencies must be a list of strings")
+    return parse_requirements("\n".join(items))
 
 
 def parse_package_json(text):
@@ -303,25 +350,30 @@ def node_packages(target):
     packages = []
     for path, info in sorted(lock.get("packages", {}).items()):
         if path and isinstance(info, dict):
-            packages.append({"name": path.rsplit("node_modules/", 1)[-1], "version": info.get("version")})
+            packages.append({"name": path.rsplit("node_modules/", 1)[-1], "version": info.get("version"),
+                             "integrity": info.get("integrity"), "resolved": info.get("resolved")})
     return packages
 
 
-def prepare_node(snapshot, mode, store, bwrap, logs, target):
+def prepare_node(snapshot, mode, store, bwrap, logs, target, extra=None):
     section = {"manifest": None, "status": "not_requested", "reason": None,
                "dependencies": {}, "packages": [], "log": None}
     if mode == "none":
         return section
     manifest = snapshot / NODE_MANIFEST
-    if not manifest.is_file():
+    if not manifest.is_file() and not extra:
         section.update(status="skipped", reason="no_manifest")
         return section
-    section["manifest"] = NODE_MANIFEST
+    section["manifest"] = NODE_MANIFEST if manifest.is_file() else "SKILL.md"
     try:
-        dependencies = parse_package_json(manifest.read_text(encoding="utf-8"))
+        dependencies = (parse_package_json(manifest.read_text(encoding="utf-8"))
+                        if manifest.is_file() else {})
     except (UnicodeError, ValueError) as exc:
         section.update(status="failed", reason="unsupported_requirement", detail=str(exc))
         return section
+    for name, spec in (extra or {}).items():
+        dependencies.setdefault(name, spec)
+    dependencies = dict(sorted(dependencies.items())[:MAX_REQUIREMENTS])
     section["dependencies"] = dependencies
     if not dependencies:
         section.update(status="skipped", reason="empty_manifest")
@@ -337,14 +389,24 @@ def prepare_node(snapshot, mode, store, bwrap, logs, target):
         encoding="utf-8")
     log = logs / "deps-npm.log"
     section["log"] = log.name
-    args = ["install", "--no-save"] + (["--offline"] if mode == "offline" else [])
-    code = run_npm(bwrap, args, target, store / "npm-cache", network=mode == "download",
-                   timeout=DOWNLOAD_TIMEOUT, log=log)
+    if mode == "download":
+        # Fill the cache only: the folder npm installs into here is thrown away.
+        with tempfile.TemporaryDirectory(prefix="skillguard-npm-fetch-") as fetch:
+            shutil.copy2(target / NODE_MANIFEST, Path(fetch) / NODE_MANIFEST)
+            code = run_npm(bwrap, ["install", "--no-save"], Path(fetch), store / "npm-cache",
+                           network=True, timeout=DOWNLOAD_TIMEOUT, log=log)
+        if code != 0:
+            section.update(status="failed", reason="download_timeout" if code is None else "download_failed")
+            return section
+    # The tree the Skill sees: from the cache alone, without network.
+    code = run_npm(bwrap, ["install", "--no-save", "--offline"], target, store / "npm-cache",
+                   network=False, timeout=INSTALL_TIMEOUT, log=log)
     if code != 0:
         section.update(status="failed", reason="install_timeout" if code is None else
                        "missing_from_store" if mode == "offline" else "install_failed")
         return section
-    section.update(status="installed", packages=node_packages(target))
+    packages = node_packages(target)
+    section.update(status="installed", packages=packages, resolved=packages)
     return section
 
 

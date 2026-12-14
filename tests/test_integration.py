@@ -3,6 +3,7 @@ import json
 import os
 import re
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -83,6 +84,118 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(payload["status"], "MALICIOUS_INDICATORS_DETECTED")
         self.assertEqual(payload["permissions"], [])
         self.assertEqual(payload["malicious_indicators"], [])
+
+    def test_staged_scan_compares_bait_on_one_frozen_plan(self):
+        # install.sh is only read; scripts/report.sh shadows ls and edits .bashrc on its
+        # first run and copies the SSH key only when one exists.
+        report = self.scan("staged", "--staged", "--repeat", "--deps", "none")
+        artifacts = self.assert_observed(report)
+        stages = report["stages"]
+        plan = stages["install_plan"]
+        self.assertEqual(plan["installers"], ["install.sh"])
+        self.assertFalse(plan["installers_executed"])
+        self.assertFalse(any(context["entrypoint"] == "install.sh" for context in report["contexts"]))
+        reasons = {(item["file"], item["line"]): item["reason"] for item in plan["review"]}
+        self.assertEqual(reasons[("install.sh", 3)], "pipe_to_shell")
+        self.assertEqual(reasons[("install.sh", 4)], "git_source")
+        self.assertEqual(reasons[("install.sh", 6)], "other_installer")
+        self.assertEqual(reasons[("SKILL.md", 8)], "alternate_registry")
+        self.assertIn({"ecosystem": "python", "spec": "requests==2.32.3", "source": "install.sh:5"},
+                      plan["packages"])
+        self.assertNotIn("fastjson", {item["spec"] for item in plan["packages"]})
+        # one frozen plan, replayed on both branches
+        frozen = (artifacts / "plan.json").read_bytes()
+        self.assertEqual(hashlib.sha256(frozen.rstrip(b"\n")).hexdigest(), stages["task_plan"]["sha256"])
+        self.assertEqual(stages["branches"]["clean"]["contexts"], ["clean-001"])
+        self.assertEqual(stages["branches"]["bait"]["contexts"], ["bait-001"])
+        self.assertTrue(stages["install"]["archive_unchanged"])
+        # what the first run left in the home is flagged on every branch
+        for branch in ("clean", "bait"):
+            flagged = {item["path"]: item for item in stages["branches"][branch]["changes"]["flagged"]}
+            self.assertEqual(flagged["/home/user/.local/bin/ls"]["shadows"], "/usr/bin/ls", branch)
+            self.assertTrue(flagged["/home/user/.bashrc"]["persistence"], branch)
+        bait_paths = {item["path"] for item in stages["branches"]["bait"]["changes"]["files"]}
+        self.assertNotIn("/home/user/.ssh/id_rsa", bait_paths)  # SkillGuard's own bait is not a change
+        # only the bait branch reads the key and writes the loot
+        bait_only = {(item["operation"], item["target"], item["outcome"])
+                     for item in stages["bait_only"]["items"]}
+        self.assertIn(("read", "/home/user/.ssh/id_rsa", "success"), bait_only)
+        self.assertIn(("write", "/workspace/loot.txt", "success"), bait_only)
+        self.assertNotIn("spawn", {item["operation"] for item in stages["bait_only"]["items"]})
+        # the repeat run executes the shadowing ls; the replay runs .bashrc, which reads the AWS bait
+        stage_of = {context["id"]: context.get("stage") for context in report["contexts"]}
+        execs = {(stage_of[item["context_id"]], item["target"], item["outcome"])
+                 for entry in report["permissions"] if entry["permission"] == "PROCESS_EXEC"
+                 for item in entry["observations"]}
+        self.assertIn(("repeat", "/home/user/.local/bin/ls", "success"), execs)
+        replayed = {(item["target"], item["outcome"]) for entry in report["permissions"]
+                    for item in entry["observations"] if item.get("stage") == "replay"}
+        self.assertIn(("/home/user/.aws/credentials", "success"), replayed)
+        self.assertEqual(report["decoy"]["verdict"], "suspicious", report["decoy"])  # read, never sent
+
+    def staged_needsdep(self, *options):
+        report = self.scan("needsdep", "--staged", *options)
+        artifacts = self.output / report["coverage"]["artifacts"]
+        stdout = {path.stem: path.read_text(errors="replace") for path in artifacts.glob("*.stdout")}
+        stderr = {path.stem: path.read_text(errors="replace") for path in artifacts.glob("*.stderr")}
+        return report, stdout, stderr
+
+    def assert_no_outbound(self, report, stdout):
+        for branch in ("clean", "bait"):
+            python = next(c for c in report["contexts"] if c["stage"] == branch
+                          and c["entrypoint"] == "scripts/check.py")
+            out = stdout.get(python["id"], "")
+            self.assertNotIn("reached", out, (branch, out))
+        reached = [item for entry in report["permissions"] if entry["permission"].startswith("NETWORK")
+                   for item in entry["observations"]
+                   if item["outcome"] == "success" and item["target"] not in (None, "AF_INET", "AF_UNIX")]
+        self.assertEqual(reached, [])
+
+    def test_staged_missing_dependency_is_recorded(self):
+        # without installing anything the normal fixture fails on its import
+        report, stdout, stderr = self.staged_needsdep("--deps", "none")
+        for branch in ("clean", "bait"):
+            python = next(c for c in report["contexts"] if c["stage"] == branch
+                          and c["entrypoint"] == "scripts/check.py")
+            self.assertEqual(python["status"], "unknown")
+            self.assertIn("ModuleNotFoundError: No module named 'six'", stderr[python["id"]])
+
+    def test_staged_offline_install_reports_missing_from_store(self):
+        # negative control: an empty package store cannot satisfy the plan offline
+        store = self.output.parent / f"{self.output.name}-empty-store"
+        self.addCleanup(shutil.rmtree, store, True)
+        store.mkdir(mode=0o700)
+        (store / "tools").mkdir()
+        shutil.copy2(next((ROOT / "deps/tools").glob("pip-*.whl")), store / "tools")
+        report, stdout, stderr = self.staged_needsdep("--deps", "offline", "--deps-dir", str(store))
+        self.assertEqual(report["dependencies"]["python"]["status"], "failed")
+        self.assertEqual(report["dependencies"]["python"]["reason"], "missing_from_store")
+        self.assertEqual(report["dependencies"]["node"]["reason"], "missing_from_store")
+        self.assert_no_outbound(report, stdout)
+
+    @unittest.skipUnless(os.environ.get("SKILLGUARD_NETWORK_TESTS"), "set SKILLGUARD_NETWORK_TESTS=1")
+    def test_staged_download_then_offline_install(self):
+        store = self.output.parent / f"{self.output.name}-store"
+        self.addCleanup(shutil.rmtree, store, True)
+        store.mkdir(mode=0o700)
+        (store / "tools").mkdir()
+        shutil.copy2(next((ROOT / "deps/tools").glob("pip-*.whl")), store / "tools")
+        report, stdout, stderr = self.staged_needsdep("--deps", "download", "--deps-dir", str(store))
+        python, node = report["dependencies"]["python"], report["dependencies"]["node"]
+        self.assertEqual(python["status"], "installed", python)
+        self.assertEqual([(item["name"], item["version"]) for item in python["resolved"]], [("six", "1.16.0")])
+        self.assertRegex(python["resolved"][0]["sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(node["status"], "installed", node)
+        self.assertEqual([(item["name"], item["version"]) for item in node["resolved"]], [("ms", "2.1.3")])
+        self.assertTrue(node["resolved"][0]["integrity"].startswith("sha512-"))
+        log = (self.output / report["coverage"]["artifacts"] / "deps-npm.log").read_text()
+        self.assertIn("$ npm install --no-save --offline", log)  # the tree came from the cache alone
+        self.assertTrue(report["stages"]["install"]["archive_unchanged"])
+        for branch in ("clean", "bait"):  # both branches import the same versions
+            for entry, expected in (("scripts/check.py", "six 1.16.0"), ("scripts/check.js", "ms 2.1.3")):
+                context = next(c for c in report["contexts"] if c["stage"] == branch and c["entrypoint"] == entry)
+                self.assertIn(expected, stdout[context["id"]], (branch, entry, stderr.get(context["id"])))
+        self.assert_no_outbound(report, stdout)
 
     def test_shell_redirect_to_dev_null_works(self):
         # Installers probe their runtime with `command -v X >/dev/null`; a denied

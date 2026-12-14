@@ -94,9 +94,10 @@ def interpreter_startup(event):
 def mark_incidental(events, entrypoint):
     """Mark what the interpreter did before it opened the entrypoint: none of it can be
     the Skill's doing. Everything after the script is opened counts as usual."""
+    script = entrypoint if entrypoint.startswith("/") else f"/skill/{entrypoint}"
     starting = True
     for event in events:
-        if (event["target"] or "") == f"/skill/{entrypoint}":
+        if (event["target"] or "") == script:
             starting = False
         if starting and interpreter_startup(event):
             event["incidental"] = True
@@ -207,13 +208,15 @@ def build_dynamic_report(profile):
                 "evidence_id": event["evidence_id"], "context_id": event["context_id"],
                 "target": event["target"], "outcome": event["result"], "errno": event["errno"],
                 "phase": event.get("phase", "during"),
+                **({"stage": event["stage"]} if event.get("stage") else {}),
             })
     contexts = [{"id": run["context_id"], "entrypoint": run["entrypoint"],
                  "network_mode": run.get("network_mode", "offline"),
                  "status": run["status"].lower(), "reason": run["reason"],
                  "exit_code": run["exit_code"], "timeout": run["timeout"],
                  **({"driver": run["driver"], "invocation": run.get("invocation")}
-                    if run.get("driver") else {})}
+                    if run.get("driver") else {}),
+                 **({"stage": run["stage"]} if run.get("stage") else {})}
                 for run in profile["contexts"]]
     attempted = {run["entrypoint"] for run in profile["contexts"]}
     for index, entrypoint in enumerate(profile["planned_contexts"], 1):
@@ -250,6 +253,7 @@ def build_dynamic_report(profile):
                                       "truncated": len(unclassified) > UNCLASSIFIED_LIMIT},
         "sandbox_grants": profile["runtime"].get("sandbox_grants", []),
         "dependencies": profile.get("dependencies"),
+        "stages": profile.get("stages"),
         "sandbox_limits": profile["runtime"].get("limits", {}),
         "coverage": profile["coverage"], "snapshot": profile["snapshot"],
         "limitations": {"profiling_complete": False, "untested_behavior": "unknown"},

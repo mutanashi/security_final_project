@@ -238,12 +238,18 @@ def list_workspace(root, provided):
 
 def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, trace_calls,
                       grants=frozenset(), deps_dirs=None, limits=None, use_decoy=True,
-                      fake_network=False, args=(), inputs=None, capture=False):
+                      fake_network=False, args=(), inputs=None, capture=False, state=None,
+                      script_path=None):
     """Run one entrypoint in the sandbox under strace.
 
     args and inputs (relative path -> text, written to /workspace first) drive the
     entrypoint like a user or agent would; capture keeps stdout and lists the
     workspace afterwards. Without them the run is the plain no-argument context.
+
+    state (staged.State) replaces the per-run throwaway skill copy, home and
+    /usr/local with directories that persist between runs of one stage, so what an
+    installer leaves behind is there for the runs after it. script_path runs a file
+    other than /skill/<entrypoint> (the persistence replay script in /workspace).
     """
     args, inputs = check_invocation(args, inputs)
     trace = output / f"{context_id}.strace"
@@ -265,7 +271,10 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
         for name in SYSTEM_PATHS + (NETWORK_PATHS if "network" in grants else ()):
             if Path(name).exists():
                 command += ["--ro-bind", name, name]
-        if "skill_write" in grants:
+        if state is not None:
+            command += ["--bind", str(state.skill), "/skill",
+                        "--bind", str(state.local), "/usr/local"]
+        elif "skill_write" in grants:
             # Writes land in a per-run copy; the evidence snapshot stays read-only.
             skill_copy = Path(skill_copy) / "skill"
             shutil.copytree(output / "snapshot", skill_copy, symlinks=True)
@@ -296,7 +305,19 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
             target.write_bytes(data)
             provided[name] = hashlib.sha256(data).hexdigest()
         token = manifest = None
-        if use_decoy:
+        if state is not None:
+            # One home for the whole stage, at the decoy path whether or not bait is planted,
+            # so the two branches differ only in the bait files.
+            token, manifest = state.bait or (None, None)
+            command += ["--bind", str(state.home), decoy.DECOY_HOME, "--setenv", "HOME", decoy.DECOY_HOME]
+            options["decoy"] = {"home": decoy.DECOY_HOME, "dns": "network" not in grants}
+            options["staged"] = True
+            if "network" not in grants:
+                etc = Path(decoy_root) / "etc"
+                etc.mkdir(mode=0o700)
+                for target, source in decoy.write_network_files(etc).items():
+                    command += ["--ro-bind", str(source), target]
+        elif use_decoy:
             # Fake, writable user data so a malicious skill can act and be seen doing it.
             home = Path(decoy_root) / "home"
             home.mkdir(mode=0o700)
@@ -323,8 +344,11 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
             "--ro-bind", str(sources / "sandbox_worker.py"), "/runner/worker.py",
             "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
             "--chdir", "/workspace",
-            "--setenv", "PATH", "/usr/bin:/bin",
-            "--", "/usr/bin/python3", "-IB", "/runner/worker.py", f"/skill/{entrypoint}",
+            # A staged run gets a user's usual PATH, so a command an installer placed
+            # in ~/.local/bin or /usr/local/bin shadows the system one, as it would.
+            "--setenv", "PATH", (f"{decoy.DECOY_HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+                                 if state is not None else "/usr/bin:/bin"),
+            "--", "/usr/bin/python3", "-IB", "/runner/worker.py", script_path or f"/skill/{entrypoint}",
             json.dumps(options),
         ]
         # --pidns-translation: clone() returns sandbox-namespace pids while each
@@ -367,8 +391,12 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
                 address, _, port = (event["target"] or "").rpartition(":")
                 if event["resource_type"] == "network" and address in names:
                     event["target"] = f"{names[address]}:{port}"
-        inspected = (dict(decoy.inspect(Path(decoy_root) / "home", manifest, Path(workspace)),
-                          canary_token=token) if use_decoy else None)
+        if state is not None:
+            inspected = (dict(decoy.inspect(state.home, manifest, Path(workspace)), canary_token=token)
+                         if manifest else None)
+        else:
+            inspected = (dict(decoy.inspect(Path(decoy_root) / "home", manifest, Path(workspace)),
+                              canary_token=token) if use_decoy else None)
     for event in events:
         event["target"] = public_target(event["target"])
         event["raw_target"] = event["target"]
