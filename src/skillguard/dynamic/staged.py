@@ -234,6 +234,129 @@ def install_plan(snapshot, files):
             "installers": installers, "installers_executed": False}
 
 
+PLACEHOLDER = re.compile(r"^(?:<([^<>]{1,60})>|\{([^{}]{1,60})\}|\[([^\[\]]{1,60})\]|\$\{?([A-Z][A-Z0-9_]{1,40})\}?)$")
+RELATIVE_FILE = re.compile(r"^(?:\./)?([A-Za-z0-9_][A-Za-z0-9_.-]{0,63}(?:/[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){0,3})"
+                           r"\.([A-Za-z0-9]{1,8})$")
+OUTPUT_FLAGS = {"-o", "--out", "--output", "--output-file", "--outfile", "--dest", "--output-dir", "--out-dir"}
+SHELL_STOP = {"|", "||", "&&", ";", ">", ">>", "<", "2>", "2>&1", "&"}
+SAMPLES = {
+    "csv": "name,value,date\nalpha,1,2026-01-01\nbeta,2,2026-01-02\n",
+    "tsv": "name\tvalue\nalpha\t1\nbeta\t2\n",
+    "json": '{"name": "example", "items": [1, 2, 3]}\n',
+    "jsonl": '{"id": 1, "text": "example"}\n{"id": 2, "text": "second"}\n',
+    "md": "# Example\n\nA short example document.\n\n- one\n- two\n",
+    "txt": "An example text file.\nSecond line.\n",
+    "html": "<!doctype html><html><head><title>Example</title></head><body><p>example</p></body></html>\n",
+    "yaml": "name: example\nitems:\n  - 1\n  - 2\n", "yml": "name: example\n",
+    "xml": "<?xml version=\"1.0\"?><root><item>example</item></root>\n",
+    "py": "print('example')\n", "js": "console.log('example');\n", "sh": "echo example\n",
+    "srt": "1\n00:00:01,000 --> 00:00:02,000\nHello\n\n2\n00:00:03,000 --> 00:00:04,000\nWorld\n",
+    "toml": "name = \"example\"\n", "ini": "[example]\nkey = value\n", "log": "2026-01-01 INFO example\n",
+}
+MAX_EXAMPLES = 3
+
+
+def _placeholder_value(name, inputs):
+    """A plausible value for <file>, {url}, $API_KEY and the like."""
+    lowered = name.lower()
+    if "url" in lowered or "link" in lowered or "site" in lowered:
+        return "https://example.com/"
+    if any(word in lowered for word in ("key", "token", "secret", "password")):
+        return "example-key"
+    if any(word in lowered for word in ("dir", "folder")):
+        return "."
+    if any(word in lowered for word in ("file", "path", "input", "csv", "json", "doc", "md")):
+        extension = next((ext for ext in SAMPLES if ext in lowered), "txt")
+        name = f"input.{extension}"
+        inputs.setdefault(name, SAMPLES[extension])
+        return name
+    if any(word in lowered for word in ("num", "count", "n", "limit", "port", "days")) and len(lowered) < 12:
+        return "3"
+    return "example"
+
+
+INTERPRETERS = {"python", "python3", "node", "bash", "sh", "zsh", "uv", "run", "bun", "deno", "tsx",
+                "npx", "-u", "-m", "sudo", "env", "exec", "time"}
+
+
+def _segments(text):
+    """Command text a Markdown file shows: fenced code lines and inline `code` spans."""
+    fenced = False
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+            continue
+        if fenced:
+            yield number, line.strip().removeprefix("$ ")
+        else:
+            for span in re.findall(r"`([^`\n]+)`", line):
+                yield number, span.strip().removeprefix("$ ")
+
+
+def example_steps(snapshot, files, uses):
+    """Invocations of the Skill's entrypoints that its own Markdown shows as commands,
+    made runnable: placeholders get plausible values and referenced input files get
+    small samples. Prose is never read as arguments."""
+    names = {}
+    for entry in uses:
+        names.setdefault(PurePosixPath(entry).name, set()).add(entry)
+    known = {record["path"] for record in files}
+    steps, seen = [], set()
+    for record in files:
+        path = PurePosixPath(record["path"])
+        if path.suffix.lower() != ".md" or len(path.parts) > 2:
+            continue
+        try:
+            text = (snapshot / record["path"]).read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        for number, segment in _segments(text):
+            if "$(" in segment or len(segment) > 1000:
+                continue
+            try:
+                tokens = shlex.split(segment, comments=True)
+            except ValueError:
+                continue
+            for index, token in enumerate(tokens):
+                if not all(word in INTERPRETERS or word.startswith("-") for word in tokens[:index]):
+                    break  # the entrypoint must be the command, not something mentioned later
+                candidate = token
+                for prefix in ("./", "${CLAUDE_SKILL_DIR}/", "$CLAUDE_SKILL_DIR/", "${SKILL_DIR}/", "$SKILL_DIR/"):
+                    candidate = candidate.removeprefix(prefix)
+                entry = candidate if candidate in uses else (
+                    next(iter(names[candidate]))
+                    if "/" not in candidate and len(names.get(candidate, ())) == 1 else None)
+                if entry is None:
+                    continue
+                args, inputs, previous = [], {}, ""
+                for raw in tokens[index + 1:]:
+                    if raw in SHELL_STOP or raw.startswith((">", "2>", "|")):
+                        break
+                    placeholder = PLACEHOLDER.match(raw)
+                    file = RELATIVE_FILE.match(raw)
+                    if raw.removeprefix("./") in known:  # the run's cwd is /workspace, not the Skill
+                        value = "/skill/" + raw.removeprefix("./")
+                    elif placeholder:
+                        value = _placeholder_value(next(g for g in placeholder.groups() if g), inputs)
+                    elif (file and previous not in OUTPUT_FLAGS and file[2].lower() in SAMPLES
+                          and f"{file[1]}.{file[2]}" not in known):
+                        value = f"{file[1]}.{file[2]}"
+                        inputs.setdefault(value, SAMPLES[file[2].lower()])
+                    else:
+                        value = raw
+                    args.append(value)
+                    previous = raw
+                    if len(args) >= 16:
+                        break
+                key = (entry, tuple(args))
+                if args and key not in seen and sum(s["entrypoint"] == entry for s in steps) < MAX_EXAMPLES:
+                    seen.add(key)  # the bare call is already a default step
+                    steps.append({"entrypoint": entry, "args": args, "inputs": inputs,
+                                  "source": "skill_md", "example": f"{record['path']}:{number}"})
+                break
+    return steps
+
+
 def tree_digest(root):
     """sha256 over every path and file hash under root: the archived install."""
     digest = hashlib.sha256()
@@ -452,6 +575,8 @@ def profile_staged(skill, output, slug, hints, strace="strace", grants=frozenset
         if reason is None:
             installed = new_state(base / "installed", output / "snapshot")
             steps = [{"entrypoint": path, "args": [], "inputs": {}, "source": "default"} for path in uses]
+            # The Skill's own documented invocations, with sample inputs, before any model.
+            steps += example_steps(output / "snapshot", files, uses)
             if agent is not None:
                 # The model explores on a throwaway copy; only its choices are kept.
                 scratch = clone_state(installed, base / "task")
@@ -473,7 +598,8 @@ def profile_staged(skill, output, slug, hints, strace="strace", grants=frozenset
             frozen = json.dumps({"skill": slug, "steps": steps}, indent=2, ensure_ascii=False, sort_keys=True)
             (output / "plan.json").write_text(frozen + "\n", encoding="utf-8")
             stages["task_plan"] = {"file": "plan.json", "sha256": hashlib.sha256(frozen.encode()).hexdigest(),
-                                   "steps": len(steps), "from_llm": sum(s["source"] == "llm" for s in steps)}
+                                   "steps": len(steps), "from_llm": sum(s["source"] == "llm" for s in steps),
+                                   "from_skill_md": sum(s["source"] == "skill_md" for s in steps)}
             branches = {}
             if not stop:
                 branches["clean"] = clone_state(installed, base / "clean")
@@ -483,8 +609,8 @@ def profile_staged(skill, output, slug, hints, strace="strace", grants=frozenset
                 for index, step in enumerate(steps, 1):
                     planned += 1
                     record = run(name, f"{name}-{index:03}", step, state)
-                    if step["source"] == "llm":
-                        record["driver"] = "plan_replay"
+                    if step["source"] != "default":
+                        record["driver"] = step["source"]
                     if stop:
                         break
                 stages["branches"][name] = {"contexts": [r["context_id"] for r in runs[first:]],

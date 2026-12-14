@@ -227,3 +227,25 @@ class InstallPlanTest(unittest.TestCase):
         self.assertNotIn("fastjson", plan["python"])  # never fetched from the default registry instead
         self.assertEqual(plan["installers"], ["install.sh"])
         self.assertFalse(plan["installers_executed"])
+
+
+class ExampleStepTest(unittest.TestCase):
+    def test_documented_commands_become_runnable_steps(self):
+        from skillguard.dynamic.staged import example_steps
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "scripts").mkdir()
+            (root / "examples").mkdir()
+            (root / "SKILL.md").write_text(
+                "Run it via `python scripts/conv.py` and then tidy up the result.\n"
+                "```bash\n$ python3 scripts/conv.py data.csv --out result.json --url <api-url>\n"
+                "node scripts/conv.js ./examples/in.json | jq .\n```\n", encoding="utf-8")
+            files = [{"path": name} for name in ("SKILL.md", "scripts/conv.py", "scripts/conv.js",
+                                                 "examples/in.json")]
+            steps = example_steps(root, files, ["scripts/conv.py", "scripts/conv.js"])
+        self.assertEqual([(s["entrypoint"], s["args"], s["example"]) for s in steps], [
+            ("scripts/conv.py", ["data.csv", "--out", "result.json", "--url", "https://example.com/"], "SKILL.md:3"),
+            ("scripts/conv.js", ["/skill/examples/in.json"], "SKILL.md:4")])
+        self.assertEqual(sorted(steps[0]["inputs"]), ["data.csv"])  # outputs are not created
+        self.assertTrue(steps[0]["inputs"]["data.csv"].startswith("name,value"))
