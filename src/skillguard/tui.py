@@ -103,7 +103,7 @@ class State:
         self.fake_network = False  # one rerun on the fake network, asked from the review
         self.fetched = []
         self.static_only = False
-        self.cursor = 0
+        self.cursor = 1  # the Skill folder: picking it is the first step
         self.message = ""
         self.apply_defaults(settings_module.SPEC)
 
@@ -140,11 +140,11 @@ class State:
             self.user_mode = settings["defaults.user_mode"]
 
     def items(self):
-        output = self.output or "（未選擇）"
+        output = self.output or ("（自動：選好 Skill 後設為 output/<名稱>）" if self.output_auto else "（未選擇）")
         if self.output_auto and self.output:
             output += "　（自動）"
         rows = [("fetch", "⬇ 從 git 下載 skill repo 到 input/", ""),
-                ("target", "Skill 資料夾（輸入）", self.target or f"（未選擇，放在 {workspace.input_dir()}/）"),
+                ("target", "Skill 資料夾（輸入）", self.target or "（未選擇：Enter 從 input/ 挑選，e 輸入路徑）"),
                 ("output", "報告輸出資料夾", output),
                 ("static_only", "只做靜態分析", "[x]" if self.static_only else "[ ]"),
                 ("format", "報告格式", f"< {self.fmt} >"),
@@ -907,7 +907,10 @@ def menu(screen, state):
             line += 1
         if state.message:
             put(screen, height - 3, 0, state.message, error)
-        if not state.problem():
+        problem = state.problem()
+        if problem:
+            put(screen, height - 2, 0, f"下一步：{problem}", warn)
+        else:
             put(screen, height - 2, 0, "$ skillguard " + subprocess.list2cmdline(state.command()[3:]), curses.A_DIM)
         put(screen, height - 1, 0, HELP, curses.A_DIM)
         screen.refresh()
