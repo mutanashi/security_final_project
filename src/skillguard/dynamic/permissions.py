@@ -70,6 +70,9 @@ SPECIAL_GUIDANCE = {
 }
 
 
+DEVICE_NOISE = frozenset({"/dev/null", "/dev/zero", "/dev/random", "/dev/urandom"})
+
+
 def mark_incidental(events, entrypoint):
     starting = True
     for event in events:
@@ -87,6 +90,8 @@ def permission_codes(event):
         return
     kind, operation = event["resource_type"], event["operation"]
     target = event["target"] or ""
+    if kind == "filesystem" and target in DEVICE_NOISE:
+        return  # kept as an unclassified observation, never a permission
     if kind == "filesystem":
         sensitive = bool(SENSITIVE.search(target))
         if operation == "read":

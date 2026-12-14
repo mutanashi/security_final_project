@@ -84,6 +84,18 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(payload["permissions"], [])
         self.assertEqual(payload["malicious_indicators"], [])
 
+    def test_shell_redirect_to_dev_null_works(self):
+        # Installers probe their runtime with `command -v X >/dev/null`; a denied
+        # /dev/null sent them down the "not installed" branch (caveman install.sh).
+        report = self.scan("devnull")
+        writes = {item["target"]: item["outcome"] for entry in report["permissions"]
+                  if entry["permission"] == "FILE_WRITE" for item in entry["observations"]}
+        self.assertEqual(writes.get("/workspace/found.txt"), "success", report["permissions"])
+        self.assertNotIn("/workspace/missing.txt", writes)
+        self.assertNotIn("/dev/null", writes)  # device noise, not a permission
+        noise = report["unclassified_observations"]["items"]
+        self.assertTrue(any(item["target"] == "/dev/null" for item in noise), noise)
+
     def test_benign_read_and_write(self):
         report = self.scan("benign")
         artifacts = self.assert_observed(report)

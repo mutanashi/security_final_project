@@ -29,6 +29,20 @@ BOUNDARY_PATH = "/skillguard-boundary/post-execution"
 SINKHOLE_LOG = "/run/skillguard/sinkhole.log"
 POST_WINDOW_SECONDS = 3.0
 PR_SET_CHILD_SUBREAPER = 36
+DEVICE_READS = ("/dev/zero", "/dev/random", "/dev/urandom")
+
+
+def shell_for(script):
+    """/bin/bash when the script's #! line asks for bash, else /bin/sh. Most Skill
+    scripts are bash; under dash they stop at the first bash-only line."""
+    try:
+        with open(script, "rb") as stream:
+            first = stream.readline(256)
+    except OSError:
+        return "/bin/sh"
+    if first.startswith(b"#!") and b"bash" in first and os.path.exists("/bin/bash"):
+        return "/bin/bash"
+    return "/bin/sh"
 
 
 def exit_code(status):
@@ -51,7 +65,8 @@ def watch_residuals(window):
 
 def main():
     sys.path.insert(0, "/runner")
-    from runtime import EXECUTE, HANDLED_FS, READ_DIR, READ_FILE, RESOURCE_LIMITS, install_policy
+    from runtime import (EXECUTE, HANDLED_FS, READ_DIR, READ_FILE, RESOURCE_LIMITS, TRUNCATE,
+                         WRITE_FILE, install_policy)
 
     entrypoint = Path(sys.argv[1])
     options = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}
@@ -67,6 +82,11 @@ def main():
         (Path("/skill"), HANDLED_FS & ~EXECUTE if "skill_write" in grants else READ_FILE | READ_DIR),
         (Path("/workspace"), HANDLED_FS if "workspace_exec" in grants else HANDLED_FS & ~EXECUTE),
     ])
+    # Device files every shell script and runtime expects (`cmd >/dev/null` opens with
+    # O_TRUNC). Without them `command -v node >/dev/null` fails and a script takes its
+    # "dependency missing" branch, so the run shows nothing of what the Skill does.
+    rules.append((Path("/dev/null"), READ_FILE | WRITE_FILE | TRUNCATE))
+    rules.extend((Path(name), READ_FILE) for name in DEVICE_READS if Path(name).exists())
     fake = options.get("decoy") or {}
     if fake.get("home"):
         rules.append((Path(fake["home"]), HANDLED_FS & ~EXECUTE))
@@ -95,7 +115,10 @@ def main():
         os.close(log_fd)
     limits = {key: limit for key, limit in RESOURCE_LIMITS.values()}
     # V8 reserves far more address space than CPython, so Node gets its own ceiling.
-    memory = options.get("node_memory_bytes" if node else "memory_bytes")
+    # Shell entrypoints are usually wrappers that start node (installers, CLIs); under
+    # the Python ceiling V8 dies with "Failed to reserve virtual memory for CodeRange".
+    memory = options.get("node_memory_bytes" if node or entrypoint.suffix == ".sh"
+                         else "memory_bytes")
     if memory:
         limits[resource.RLIMIT_AS] = memory
     for key, limit in limits.items():
@@ -104,7 +127,8 @@ def main():
     resource.setrlimit(resource.RLIMIT_FSIZE, (16 << 20, 16 << 20))
 
     python = ["/usr/bin/python3", "-sB" if "deps" in grants else "-EsB"]
-    command = (python if entrypoint.suffix == ".py" else ["/usr/bin/node"] if node else ["/bin/sh"])
+    command = (python if entrypoint.suffix == ".py" else ["/usr/bin/node"] if node
+               else [shell_for(entrypoint)])
     libc = ctypes.CDLL(None, use_errno=True)
     if libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
         raise OSError(ctypes.get_errno(), "PR_SET_CHILD_SUBREAPER failed")
