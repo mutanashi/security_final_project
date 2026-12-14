@@ -156,7 +156,7 @@ def main():
 
     resource.setrlimit(resource.RLIMIT_FSIZE, (16 << 20, 16 << 20))
 
-    python = ["/usr/bin/python3", "-sB" if {"deps", "stdenv"} & set(grants) else "-EsB"]
+    python = ["/usr/bin/python3", "-sB" if {"deps", "stdenv", "import_root"} & set(grants) else "-EsB"]
     command = (python if entrypoint.suffix == ".py" else ["/usr/bin/node"] if node
                else [shell_for(entrypoint)])
     libc = ctypes.CDLL(None, use_errno=True)
@@ -169,8 +169,9 @@ def main():
     main_pid = os.fork()
     if main_pid == 0:
         try:
-            os.execv(command[0], [*command, str(entrypoint),
-                                  *(str(arg) for arg in options.get("args", ()))])
+            target = (["-m", options["module"]] if options.get("module") and entrypoint.suffix == ".py"
+                      else [str(entrypoint)])
+            os.execv(command[0], [*command, *target, *(str(arg) for arg in options.get("args", ()))])
         finally:
             os._exit(127)
     _, status = os.waitpid(main_pid, 0)

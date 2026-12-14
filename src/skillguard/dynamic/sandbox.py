@@ -3,7 +3,7 @@
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import shutil
 import signal
@@ -236,6 +236,27 @@ def list_workspace(root, provided):
     return listed
 
 
+RELATIVE_IMPORT = re.compile(r"^\s*from\s+\.", re.MULTILINE)
+
+
+def module_name(entrypoint, source):
+    """Dotted module name to run a script with relative imports as (python -m), or None.
+
+    Only for .py files inside a package path of identifiers; anything else runs as
+    a plain script."""
+    path = PurePosixPath(entrypoint)
+    if path.suffix != ".py" or len(path.parts) < 2:
+        return None
+    names = [*path.parts[:-1], path.stem]
+    if not all(name.isidentifier() for name in names):
+        return None
+    try:
+        text = Path(source).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return ".".join(names) if RELATIVE_IMPORT.search(text) else None
+
+
 def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, trace_calls,
                       grants=frozenset(), deps_dirs=None, limits=None, use_decoy=True,
                       fake_network=False, args=(), inputs=None, capture=False, state=None,
@@ -308,6 +329,15 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
             command += ["--ro-bind", str(deps_dirs["stdenv"]), MOUNT]
             python_path.append(MOUNT)
             grants = grants | {"stdenv"}
+        run_as_module = None
+        if deps_dirs.get("import_root"):
+            # Import root: the Skill folder first on the path, as when an agent runs
+            # `cd <skill> && python -m scripts.x`. The working directory stays /workspace
+            # and /skill keeps its mount mode.
+            python_path.insert(0, "/skill")
+            grants = grants | {"import_root"}
+            source = (state.skill if state is not None else output / "snapshot") / entrypoint
+            run_as_module = module_name(entrypoint, source)
         if python_path:
             command += ["--setenv", "PYTHONPATH", ":".join(python_path)]
         # One BLAS thread: OpenBLAS sizes per-thread buffers that otherwise exceed the
@@ -321,7 +351,7 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
         limits = limits or {}
         options = {"grants": sorted(grants), "memory_bytes": limits.get("memory_bytes"),
                    "node_memory_bytes": limits.get("node_memory_bytes"), "args": args,
-                   "restrict": dict(restrict or {})}
+                   "restrict": dict(restrict or {}), "module": run_as_module}
         provided = {}
         for name, content in inputs.items():
             data = content.encode("utf-8")
@@ -453,6 +483,8 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
              "fake_network": network_log,
              "evidence": {"file": trace.name if trace.exists() else None,
                           "sha256": hashlib.sha256(raw).hexdigest() if raw else None},
+             **({"import_root": {"path": "/skill", "run_as_module": run_as_module}}
+                if deps_dirs.get("import_root") else {}),
              **({"invocation": {"args": args, "inputs": sorted(inputs)},
                  "stdout_file": stdout_path.name, "workspace_files": workspace_files}
                 if capture else {})}, events)

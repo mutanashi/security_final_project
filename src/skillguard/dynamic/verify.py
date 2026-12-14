@@ -121,7 +121,8 @@ def judge(report, granted, restrict):
 
 
 def profile_verify(skill, output, slug, decisions, strace="strace", deps_mode="offline",
-                   deps_store=None, limits=None, plan_file=None, fake_network_ok=False, stdenv=None):
+                   deps_store=None, limits=None, plan_file=None, fake_network_ok=False, stdenv=None,
+                   import_root=False):
     from .dynamic import TRACE_CALLS, normalize, write_event_store
     from .ui_report import write_ui_report
 
@@ -155,6 +156,8 @@ def profile_verify(skill, output, slug, decisions, strace="strace", deps_mode="o
                 deps_dirs[ecosystem] = path
         if stdenv:
             deps_dirs["stdenv"] = stdenv[0]
+        if import_root:
+            deps_dirs["import_root"] = True
         if reason is None:
             state = plant_bait(new_state(Path(base) / "verify", output / "snapshot"))
             fake = restrict["network"] == "fake_network"
@@ -186,6 +189,7 @@ def profile_verify(skill, output, slug, decisions, strace="strace", deps_mode="o
                     "sandbox_grants": [], "limits": limits or {}, "decoy": True,
                     "network_modes": [restrict["network"]]},
         "dependencies": dependencies, "forged_environment": env_names,
+        "import_root": import_root,
         "standard_env": (module_sources(events, stdenv[1], _declared(dependencies)) if stdenv else None),
         "contexts": runs, "observations": events, "planned_contexts": [s["entrypoint"] for s in steps],
         "coverage": {"contexts_planned": len(steps), "contexts_attempted": len(runs),

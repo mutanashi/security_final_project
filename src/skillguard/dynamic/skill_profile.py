@@ -38,7 +38,7 @@ def read_static_report(path):
 
 def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(),
                   deps_mode="none", deps_store=None, limits=None, use_decoy=True,
-                  fake_network=False, agent=None, stdenv=None):
+                  fake_network=False, agent=None, stdenv=None, import_root=False):
     """Run every entrypoint in the sandbox.
 
     With fake_network each entrypoint runs twice, offline and then on the fake
@@ -86,6 +86,8 @@ def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(
                 deps_dirs[ecosystem] = path
         if stdenv:
             deps_dirs["stdenv"] = stdenv[0]
+        if import_root:
+            deps_dirs["import_root"] = True
         if reason is None:
             stop = False
             for index, entrypoint in enumerate(entrypoints, 1):
@@ -139,6 +141,7 @@ def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(
                     "sandbox_grants": sorted(grants), "limits": limits or {},
                     "decoy": use_decoy, "network_modes": list(modes)},
         "dependencies": dependencies,
+        "import_root": import_root,
         "standard_env": (module_sources(events, stdenv[1], _declared(dependencies)) if stdenv else None),
         "forged_environment": env_names,
         "contexts": runs, "observations": events, "planned_contexts": entrypoints,

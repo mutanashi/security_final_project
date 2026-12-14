@@ -55,6 +55,9 @@ def main(argv=None):
     scan.add_argument("--standard-env", choices=("on", "off"), default=None,
                       help="mount SkillGuard's read-only standard packages at /opt/skillguard-std "
                            "(default: setting sandbox.standard_env; build it with `skillguard deps stdenv`)")
+    scan.add_argument("--import-root", choices=("on", "off"), default=None,
+                      help="put /skill first on the Python import path and run scripts with relative "
+                           "imports as modules (default: setting sandbox.import_root)")
     scan.add_argument("--task", default="", help="what the Skill is allowed to do in this task (recorded)")
     scan.add_argument("--deps", choices=deps.MODES, default=None,
                       help="install requirements.txt from SkillGuard's package store before running "
@@ -208,6 +211,7 @@ def main(argv=None):
             raise ValueError("--fake-network needs the decoy environment (drop --no-decoy).")
         deps_store = None
         standard_env = None
+        import_root = (args.import_root or settings["sandbox.import_root"]) == "on"
         if not args.static_only and (args.standard_env or settings["sandbox.standard_env"]) == "on":
             standard_env = _standard_env(args.deps_dir or default_store)
         if args.deps != "none":
@@ -289,12 +293,12 @@ def main(argv=None):
                         profile = profile_staged(args.target, run, slug, intake["hints"], args.strace,
                                                  frozenset(args.allow), args.deps, deps_store,
                                                  settings.sandbox_limits(), fake_network, agent,
-                                                 args.repeat, stdenv=standard_env)
+                                                 args.repeat, stdenv=standard_env, import_root=import_root)
                     else:
                         profile = profile_skill(args.target, run, slug, intake["hints"], args.strace,
                                                 frozenset(args.allow), args.deps, deps_store,
                                                 settings.sandbox_limits(), use_decoy, fake_network,
-                                                agent, stdenv=standard_env)
+                                                agent, stdenv=standard_env, import_root=import_root)
                     if agent is not None and agent.error:
                         model_errors.append(f"agent: {agent.error}")
                         _say(f"warning: AI 動態驅動中止：{agent.error}")
@@ -399,7 +403,8 @@ def _verify(args, settings, default_store):
         result = verify_module.profile_verify(
             args.target, run, slug, decisions, args.strace, args.deps, store,
             settings.sandbox_limits(), plans[-1] if plans else None,
-            fake_network_ok=fake_network_check()[0], stdenv=_scan_standard_env(output, slug, default_store))
+            fake_network_ok=fake_network_check()[0], stdenv=_scan_standard_env(output, slug, default_store),
+            import_root=_scan_import_root(output, slug))
         destination = artifact_root / ("verify-" + Path(staging).name.removeprefix(".pending-"))
         run.rename(destination)
     result["artifacts"] = destination.relative_to(output).as_posix()
@@ -445,3 +450,12 @@ def _scan_standard_env(output, slug, store):
     if built[1]["tree_sha256"] != used.get("tree_sha256"):
         raise ValueError("the standard environment changed since the scan; rescan before verifying")
     return built
+
+
+def _scan_import_root(output, slug):
+    """Verification uses the scan's import-root setting."""
+    try:
+        report = json.loads((output / f"{slug}_dynamic_report.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return bool(report.get("import_root"))

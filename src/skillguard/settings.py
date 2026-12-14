@@ -35,6 +35,8 @@ SPEC = {
     "sandbox.staged": ("off", "choice", ("on", "off"), "分階段沙箱（先安裝，再分別在無蜜罐／有蜜罐的副本上使用）"),
     "sandbox.standard_env": ("off", "choice", ("on", "off"),
                              "SkillGuard 標準環境（唯讀預裝常用套件，需先執行 skillguard deps stdenv）"),
+    "sandbox.import_root": ("off", "choice", ("on", "off"),
+                            "匯入路徑：Skill 資料夾放在 Python 匯入路徑最前面，相對匯入的腳本以 -m 執行"),
     "sandbox.repeat": ("off", "choice", ("on", "off"), "進階：連續執行與持久化重播（需分階段沙箱，掃描時間加倍）"),
     "defaults.format": ("all", "choice", FORMATS, "選單預設：報告格式"),
     "defaults.language": ("zh-TW", "choice", LANGUAGES, "選單預設：報告語言"),

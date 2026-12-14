@@ -205,6 +205,20 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(modules["yaml"]["provided_by_standard_env"]["origin"], "skillguard_addition")
         self.assertRegex(modules["yaml"]["provided_by_standard_env"]["sha256"], "^[0-9a-f]{64}$")
 
+    def test_import_root_runs_scripts_that_import_their_siblings(self):
+        def statuses(mode):
+            report = self.scan("importroot", "--deps", "none", "--import-root", mode)
+            return report, {c["entrypoint"]: c for c in report["contexts"]}
+
+        report, off = statuses("off")
+        self.assertFalse(report["import_root"])
+        self.assertEqual(off["scripts/relative.py"]["exit_code"], 1)
+        self.assertEqual(off["scripts/absolute.py"]["exit_code"], 1)
+        report, on = statuses("on")
+        self.assertTrue(report["import_root"])
+        for entrypoint in ("scripts/relative.py", "scripts/absolute.py"):
+            self.assertEqual(on[entrypoint]["exit_code"], 0, on[entrypoint])
+
     def test_standard_env_is_off_by_default(self):
         self.scan("samename", "--deps", "none")
         report = read_json(self.output / "samename_dynamic_report.json")
