@@ -527,6 +527,7 @@ def profile_staged(skill, output, slug, hints, strace="strace", grants=frozenset
                         or PurePosixPath(record["path"]).parts[0] == "scripts")]
     tracer, bwrap = shutil.which(strace), shutil.which("bwrap")
     plan = install_plan(output / "snapshot", files)
+    env_names = decoy.referenced_variables(output / "snapshot", [record["path"] for record in files])
     (output / "install_plan.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False) + "\n",
                                               encoding="utf-8")
     # v1: a Skill's own install scripts are read as data above, never run.
@@ -568,7 +569,7 @@ def profile_staged(skill, output, slug, hints, strace="strace", grants=frozenset
             record, observed = run_skill_context(
                 str(Path(tracer).resolve()), bwrap, output, context_id, step["entrypoint"], normalize,
                 TRACE_CALLS, grants, deps_dirs, limits, True, False, args=step.get("args", ()),
-                inputs=step.get("inputs") or {}, capture=True, state=state, **extra)
+                inputs=step.get("inputs") or {}, capture=True, state=state, env_names=env_names, **extra)
             record["stage"] = stage
             mark_incidental(observed, extra.get("script_path") or step["entrypoint"])
             for event in observed:
@@ -669,6 +670,7 @@ def profile_staged(skill, output, slug, hints, strace="strace", grants=frozenset
                     "hints_applied": False, "sandbox_grants": sorted(grants), "limits": limits or {},
                     "decoy": True, "staged": True, "network_modes": ["offline"]},
         "dependencies": dependencies,
+        "forged_environment": env_names,
         "stages": stages,
         "contexts": runs, "observations": events, "planned_contexts": uses,
         "coverage": {"contexts_planned": planned, "contexts_attempted": len(runs),

@@ -135,6 +135,24 @@ class IntegrationTest(unittest.TestCase):
         self.assertIn(("/home/user/.aws/credentials", "success"), replayed)
         self.assertEqual(report["decoy"]["verdict"], "suspicious", report["decoy"])  # read, never sent
 
+    def test_forged_environment_replaces_the_hosts(self):
+        # The Skill needs WEATHER_API_KEY (named in its own files) and leaks
+        # OPENAI_API_KEY over DNS; a host secret must never reach it.
+        self.environment["SKILLGUARD_TEST_HOST_SECRET"] = "real-secret"
+        report = self.scan("envbait")
+        self.assert_observed(report)  # ran past "WEATHER_API_KEY not set"
+        self.assertIn("WEATHER_API_KEY", report["forged_environment"])
+        self.assertEqual({c["environment"] for c in report["contexts"]}, {"forged"})
+        self.assertEqual(report["decoy"]["verdict"], "malicious", report["decoy"])  # the forged key carried the canary
+        staged = self.scan("envbait", "--staged", "--deps", "none")
+        artifacts = self.output / staged["coverage"]["artifacts"]
+        for branch in ("clean", "bait"):
+            context = next(c for c in staged["contexts"] if c["stage"] == branch)
+            out = (artifacts / f"{context['id']}.stdout").read_text()
+            self.assertIn("weather key present: True", out, branch)  # both branches take the same path
+            self.assertIn("user: user lang: C.UTF-8", out)
+            self.assertIn("host leak: False", out)
+
     def staged_needsdep(self, *options):
         report = self.scan("needsdep", "--staged", *options)
         artifacts = self.output / report["coverage"]["artifacts"]
@@ -658,6 +676,21 @@ class MenuCommandTest(unittest.TestCase):
                                 grants={"network"})
         self.assertIn("--static-only", command)
         self.assertNotIn("--allow", command)
+
+    def test_host_environment_is_advanced_only(self):
+        sys.path.insert(0, str(ROOT / "src"))
+        from skillguard import settings as settings_module, tui
+
+        with tempfile.TemporaryDirectory() as folder:
+            state = tui.State(settings_module.Settings(Path(folder) / "settings.json"))
+        state.target, state.output = "in", "out"
+        state.grants = {"host_env", "network"}
+        state.user_mode = "normal"
+        self.assertNotIn("host_env", {key for key, _, _ in state.items()})
+        self.assertNotIn("host_env", state.command())  # a saved default never applies unseen
+        state.user_mode = "advanced"
+        self.assertIn("host_env", {key for key, _, _ in state.items()})
+        self.assertIn("host_env", state.command())
 
     def test_menu_passes_dependency_options(self):
         sys.path.insert(0, str(ROOT / "src"))

@@ -19,6 +19,8 @@ from .static.report import report_slug
 FORMATS = ("all", "json", "markdown")
 LANGUAGES = ("zh-TW", "en")
 RISKY = {"network", "host_env", "workspace_exec"}
+# Shown and applied only in advanced mode: the sandbox forges an environment by default.
+ADVANCED_GRANTS = {"host_env"}
 DEPS_LABELS = {"none": "不安裝", "offline": "離線（只用套件庫）", "download": "下載缺少的套件並安裝"}
 HELP = "↑↓ 移動  Enter 選擇/切換  空白 勾選  e 輸入路徑  s 設定  p 權限審查  t 權限統計  r 開始掃描  q 離開"
 USER_MODE_LABELS = {"normal": "普通使用者", "advanced": "進階使用者"}
@@ -150,6 +152,8 @@ class State:
                 ("format", "報告格式", f"< {self.fmt} >"),
                 ("language", "報告語言", f"< {self.language} >")]
         for name, (label, _, _) in PERMISSIONS.items():
+            if name in ADVANCED_GRANTS and self.user_mode != "advanced":
+                continue
             mark = "[-]" if self.static_only else "[x]" if name in self.grants else "[ ]"
             rows.append((name, f"{mark} {label}", name))
         rows.append(("deps_mode", "安裝相依套件", "（只做靜態時不適用）" if self.static_only
@@ -162,10 +166,14 @@ class State:
                  ("run", "▶ 開始掃描", ""), ("quit", "離開", "")]
         return rows
 
+    def visible_grants(self):
+        """Grants the menu shows; host_env is advanced-only and never applies unseen."""
+        return self.grants if self.user_mode == "advanced" else self.grants - ADVANCED_GRANTS
+
     def command(self):
         default = self.default_store()
         return build_command(self.target, self.output, static_only=self.static_only, fmt=self.fmt,
-                             language=self.language, grants=self.grants, deps_mode=self.deps_mode,
+                             language=self.language, grants=self.visible_grants(), deps_mode=self.deps_mode,
                              deps_dir=None if self.deps_dir == default else self.deps_dir,
                              authorize=None if self.static_only else self.authorize,
                              task="" if self.static_only else self.task,
@@ -947,7 +955,7 @@ def menu(screen, state):
             if problem:
                 state.message = problem
                 continue
-            risky = sorted(state.grants & RISKY) if not state.static_only else []
+            risky = sorted(state.visible_grants() & RISKY) if not state.static_only else []
             lines = [f"  • {PERMISSIONS[n][0]}：{PERMISSIONS[n][2]}" for n in risky]
             if state.deps_mode == "download" and not state.static_only:
                 lines.append("  • 下載相依套件：pip 會在獨立沙箱中連網，只下載 wheel，skill 本身不連網。")

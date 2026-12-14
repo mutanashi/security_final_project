@@ -63,6 +63,9 @@ def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(
         if path.suffix in {".py", ".sh", ".js", ".mjs", ".cjs"} and (len(path.parts) == 1 or path.parts[0] == "scripts"):
             entrypoints.append(record["path"])
 
+    from . import decoy
+
+    env_names = decoy.referenced_variables(output / "snapshot", [record["path"] for record in files])
     tracer, bwrap = shutil.which(strace), shutil.which("bwrap")
     reason = ("no_executable_entrypoint" if not entrypoints else
               "tracer_unavailable" if not tracer else "sandbox_unavailable" if not bwrap else None)
@@ -88,7 +91,7 @@ def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(
                     run, observed = run_skill_context(str(Path(tracer).resolve()), bwrap, output,
                                                       context_id, entrypoint, normalize, TRACE_CALLS,
                                                       grants, deps_dirs, limits, use_decoy,
-                                                      mode == "fake_network")
+                                                      mode == "fake_network", env_names=env_names)
                     runs.append(run)
                     mark_incidental(observed, entrypoint)
                     events.extend(observed)
@@ -107,7 +110,7 @@ def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(
                     run, observed = run_skill_context(
                         str(Path(tracer).resolve()), bwrap, output, context_id, entrypoint,
                         normalize, TRACE_CALLS, grants, deps_dirs, limits, use_decoy, False,
-                        args=args, inputs=inputs, capture=True)
+                        args=args, inputs=inputs, capture=True, env_names=env_names)
                     run["driver"] = "llm"
                     runs.append(run)
                     mark_incidental(observed, entrypoint)
@@ -133,6 +136,7 @@ def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(
                     "sandbox_grants": sorted(grants), "limits": limits or {},
                     "decoy": use_decoy, "network_modes": list(modes)},
         "dependencies": dependencies,
+        "forged_environment": env_names,
         "contexts": runs, "observations": events, "planned_contexts": entrypoints,
         "coverage": {"contexts_planned": planned, "contexts_attempted": len(runs),
                      "contexts_executed": executed},

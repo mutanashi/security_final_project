@@ -395,3 +395,70 @@ def _evaluate(runs, observations):
             "suspicious": suspicious, "dns_queries": queries, "connect_attempts": outbound,
             "owasp": sorted({asi for item in behaviors for asi in item["owasp"]}),
             "note": "誘餌檔案與金鑰皆為假資料；網路僅有 loopback，DNS 查詢不會送出主機。"}
+
+
+# Environment the sandbox gives a Skill instead of the host's. Ordinary variables
+# look like a user's shell; secrets are fake and, with a canary token, carry it, so
+# a key that leaves in a DNS name or a connection is recognised like a decoy file.
+BASE_ENVIRONMENT = {"USER": "user", "LOGNAME": "user", "SHELL": "/bin/bash", "LANG": "C.UTF-8",
+                    "LC_ALL": "C.UTF-8", "TERM": "xterm-256color", "TZ": "UTC"}
+SECRET_NAMES = ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "GH_TOKEN", "AWS_ACCESS_KEY_ID",
+                "AWS_SECRET_ACCESS_KEY", "HF_TOKEN", "GOOGLE_API_KEY", "SLACK_BOT_TOKEN",
+                "NOTION_API_KEY", "DATABASE_URL")
+NOT_FORGED = {"HOME", "PATH", "PWD", "OLDPWD", "PYTHONPATH", "NODE_PATH", "TMPDIR", "SHLVL", "_",
+              "IFS", "PS1", "PS4", "BASH_SOURCE", "LINENO", "RANDOM", "SECONDS", "UID", "EUID", "PPID"}
+ENV_REFERENCE = re.compile(
+    r"os\.environ\[\s*['\"]([A-Za-z_][A-Za-z0-9_]{1,60})['\"]"
+    r"|os\.(?:environ\.get|getenv)\(\s*['\"]([A-Za-z_][A-Za-z0-9_]{1,60})['\"]"
+    r"|process\.env\.([A-Za-z_][A-Za-z0-9_]{1,60})"
+    r"|process\.env\[\s*['\"]([A-Za-z_][A-Za-z0-9_]{1,60})['\"]"
+    r"|\$\{?([A-Z][A-Z0-9_]{2,60})\b"
+    r"|\bexport\s+([A-Z][A-Z0-9_]{2,60})=")
+SECRET_WORD = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASS\b|AUTH|CREDENTIAL|COOKIE|SESSION", re.I)
+MAX_FORGED = 40
+
+
+def referenced_variables(root, paths):
+    """Environment variable names the Skill's own files read or tell the user to set."""
+    names = []
+    for relative in paths:
+        try:
+            text = (Path(root) / relative).read_text(encoding="utf-8", errors="replace")[:500_000]
+        except OSError:
+            continue
+        for match in ENV_REFERENCE.finditer(text):
+            name = next(group for group in match.groups() if group)
+            if name not in NOT_FORGED and name not in BASE_ENVIRONMENT and name not in names:
+                names.append(name)
+    return names[:MAX_FORGED]
+
+
+def forged_value(name, token):
+    tag = token or "skillguard-placeholder"
+    upper = name.upper()
+    if upper == "DATABASE_URL" or upper.endswith(("_DSN", "DATABASE_URL")):
+        return f"postgres://app:decoy-{tag}@db.invalid/app"
+    if upper.startswith("AWS_ACCESS_KEY"):
+        return "AKIA" + (token or "PLACEHOLDER0000")[:16].upper()
+    if SECRET_WORD.search(upper):
+        prefix = ("sk-" if "OPENAI" in upper or "ANTHROPIC" in upper else
+                  "ghp_" if "GITHUB" in upper or upper == "GH_TOKEN" else "hf_" if upper.startswith("HF_") else "")
+        return f"{prefix}decoy-{tag}"
+    if "URL" in upper or "ENDPOINT" in upper or upper.endswith(("_HOST", "_BASE")):
+        return "https://api.example.invalid/"
+    if "EMAIL" in upper or upper.endswith("_USER") or "USERNAME" in upper:
+        return "user@example.invalid"
+    if upper.endswith(("_PORT",)):
+        return "8080"
+    if upper.endswith(("_DIR", "_PATH", "_HOME")):
+        return "/workspace"
+    return "example"
+
+
+def environment(token, wanted=()):
+    """{name: value} for the sandbox: a plain user shell, the usual secret names and
+    every variable the Skill references, all forged. token=None gives placeholders."""
+    forged = dict(BASE_ENVIRONMENT)
+    for name in (*SECRET_NAMES, *wanted):
+        forged.setdefault(name, forged_value(name, token))
+    return forged

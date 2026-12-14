@@ -239,7 +239,7 @@ def list_workspace(root, provided):
 def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, trace_calls,
                       grants=frozenset(), deps_dirs=None, limits=None, use_decoy=True,
                       fake_network=False, args=(), inputs=None, capture=False, state=None,
-                      script_path=None):
+                      script_path=None, env_names=()):
     """Run one entrypoint in the sandbox under strace.
 
     args and inputs (relative path -> text, written to /workspace first) drive the
@@ -250,6 +250,11 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
     /usr/local with directories that persist between runs of one stage, so what an
     installer leaves behind is there for the runs after it. script_path runs a file
     other than /skill/<entrypoint> (the persistence replay script in /workspace).
+
+    Unless the user grants host_env, the Skill gets a forged environment instead of
+    the host's (decoy.environment): ordinary shell variables, the usual secret names
+    and env_names (the ones its files reference), with fake values that carry this
+    run's canary token when bait is planted.
     """
     args, inputs = check_invocation(args, inputs)
     trace = output / f"{context_id}.strace"
@@ -332,6 +337,11 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
                     command += ["--ro-bind", str(source), target]
         else:
             command += ["--perms", "000", "--dir", "/sandbox-home", "--setenv", "HOME", "/sandbox-home"]
+        forged = None
+        if "host_env" not in grants:
+            forged = decoy.environment(token, env_names)
+            for name, value in forged.items():
+                command += ["--setenv", name, value]
         sinkhole_log = Path(decoy_root) / "sinkhole.log"
         if fake_network:
             sinkhole_log.touch(mode=0o600)
@@ -418,6 +428,8 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
              "reason": reason, "sandbox_entered": isolated, "timeout": timed_out,
              "unjoined_trace_lines": gaps, "post_execution": post, "decoy": inspected,
              "network_mode": "fake_network" if fake_network else "offline",
+             "environment": ({"source": "host"} if forged is None else
+                             {"source": "forged", "canary": token is not None, "names": sorted(forged)}),
              "fake_network": network_log,
              "evidence": {"file": trace.name if trace.exists() else None,
                           "sha256": hashlib.sha256(raw).hexdigest() if raw else None},

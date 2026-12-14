@@ -216,7 +216,8 @@ def build_dynamic_report(profile):
                  "exit_code": run["exit_code"], "timeout": run["timeout"],
                  **({"driver": run["driver"], "invocation": run.get("invocation")}
                     if run.get("driver") else {}),
-                 **({"stage": run["stage"]} if run.get("stage") else {})}
+                 **({"stage": run["stage"]} if run.get("stage") else {}),
+                 **({"environment": run["environment"]["source"]} if run.get("environment") else {})}
                 for run in profile["contexts"]]
     attempted = {run["entrypoint"] for run in profile["contexts"]}
     for index, entrypoint in enumerate(profile["planned_contexts"], 1):
@@ -254,6 +255,7 @@ def build_dynamic_report(profile):
         "sandbox_grants": profile["runtime"].get("sandbox_grants", []),
         "dependencies": profile.get("dependencies"),
         "stages": profile.get("stages"),
+        "forged_environment": profile.get("forged_environment"),
         "sandbox_limits": profile["runtime"].get("limits", {}),
         "coverage": profile["coverage"], "snapshot": profile["snapshot"],
         "limitations": {"profiling_complete": False, "untested_behavior": "unknown"},

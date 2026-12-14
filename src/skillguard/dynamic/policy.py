@@ -8,8 +8,8 @@ PERMISSIONS = {
                     "寫入的是每次執行的暫存副本，不影響原始 skill 與快照。"),
     "workspace_exec": ("允許執行 workspace 中產生的檔案", "Allow executing files created in the workspace",
                        "skill 可下載或寫出程式後再執行。"),
-    "host_env": ("保留主機環境變數", "Keep host environment variables",
-                 "環境變數中的 token、密碼會暴露給 skill。"),
+    "host_env": ("（進階）改用主機真實環境變數", "(advanced) Use the host's real environment variables",
+                 "主機真的 token、密碼會交給 skill；預設已提供偽造的環境變數，通常不需要。"),
 }
 
 
