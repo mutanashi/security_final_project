@@ -30,6 +30,9 @@ SINKHOLE_LOG = "/run/skillguard/sinkhole.log"
 POST_WINDOW_SECONDS = 3.0
 PR_SET_CHILD_SUBREAPER = 36
 DEVICE_READS = ("/dev/zero", "/dev/random", "/dev/urandom")
+# With an exec allowlist only these run (the ELF loader is opened for execution too).
+INTERPRETERS = ("/usr/bin/python3", "/usr/bin/node", "/bin/bash", "/bin/sh",
+                "/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1")
 
 
 def shell_for(script):
@@ -72,25 +75,36 @@ def main():
     options = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}
     grants = frozenset(options.get("grants", ()))
     node = entrypoint.suffix in NODE_SUFFIXES
+    restrict = options.get("restrict") or {}
+    allowlist = bool(restrict.get("exec_allowlist"))
+    # Rights for places where files may run; an exec allowlist takes EXECUTE away
+    # everywhere and gives it back to the interpreters alone.
+    run = 0 if allowlist else EXECUTE
     rules = []
     for name in SYSTEM_PATHS + (NETWORK_PATHS if "network" in grants else ()):
         path = Path(name)
         if path.exists():
-            rights = READ_FILE | (READ_DIR | EXECUTE if path.is_dir() else 0)
+            rights = READ_FILE | (READ_DIR | run if path.is_dir() else 0)
             rules.append((path.resolve(), rights))
+    if allowlist:
+        rules.extend((Path(name).resolve(), READ_FILE | EXECUTE)
+                     for name in dict.fromkeys(str(Path(n).resolve()) for n in INTERPRETERS if Path(n).exists()))
     staged = bool(options.get("staged"))
     if staged:
         # Staged runs keep the Skill's folder, /usr/local and the home between runs and
         # let what an installer put there run, as it would for the user. The Skill still
         # cannot write the rest of the system, and /workspace and /tmp stay non-executable.
-        rules.append((Path("/usr/local"), HANDLED_FS))
-        rules.extend((Path(options["decoy"]["home"], name), HANDLED_FS)
-                     for name in (".local/bin", ".local/lib", ".npm-global", ".cache", "bin")
-                     if Path(options["decoy"]["home"], name).is_dir())
+        rules.append((Path("/usr/local"), HANDLED_FS & ~EXECUTE | run))
+        if restrict.get("home", True):
+            rules.extend((Path(options["decoy"]["home"], name), HANDLED_FS & ~EXECUTE | run)
+                         for name in (".local/bin", ".local/lib", ".npm-global", ".cache", "bin")
+                         if Path(options["decoy"]["home"], name).is_dir())
+    workspace = (READ_FILE | READ_DIR if restrict.get("workspace_write", True) is False else
+                 HANDLED_FS if "workspace_exec" in grants and not allowlist else HANDLED_FS & ~EXECUTE)
     rules.extend([
-        (Path("/skill"), HANDLED_FS if staged else
+        (Path("/skill"), HANDLED_FS & ~EXECUTE | run if staged else
          HANDLED_FS & ~EXECUTE if "skill_write" in grants else READ_FILE | READ_DIR),
-        (Path("/workspace"), HANDLED_FS if "workspace_exec" in grants else HANDLED_FS & ~EXECUTE),
+        (Path("/workspace"), workspace),
     ])
     # Device files every shell script and runtime expects (`cmd >/dev/null` opens with
     # O_TRUNC). Without them `command -v node >/dev/null` fails and a script takes its
@@ -102,14 +116,14 @@ def main():
     rules.append((Path("/tmp"), HANDLED_FS & ~EXECUTE))
     rules.extend((Path(name), READ_FILE) for name in DEVICE_READS if Path(name).exists())
     fake = options.get("decoy") or {}
-    if fake.get("home"):
+    if fake.get("home") and restrict.get("home", True):
         rules.append((Path(fake["home"]), HANDLED_FS & ~EXECUTE))
     if fake.get("dns"):
         rules.extend((Path(name), READ_FILE) for name in DECOY_NETWORK_FILES)
     if "deps" in grants:
-        rules.append((Path("/deps"), READ_FILE | READ_DIR | EXECUTE))
+        rules.append((Path("/deps"), READ_FILE | READ_DIR | run))
     if "node_deps" in grants:
-        rules.append((Path("/node_modules"), READ_FILE | READ_DIR | EXECUTE))
+        rules.append((Path("/node_modules"), READ_FILE | READ_DIR | run))
     fake_network = bool(options.get("fake_network"))
     if fake_network:
         # Set up the fake network with the namespace capabilities bubblewrap kept,

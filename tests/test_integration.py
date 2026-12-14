@@ -153,6 +153,39 @@ class IntegrationTest(unittest.TestCase):
             self.assertIn("user: user lang: C.UTF-8", out)
             self.assertIn("host leak: False", out)
 
+    def verify_with(self, granted):
+        decisions = {"schema_version": "1.0", "skill": "staged", "saved_at": "2026-12-14T00:00:00+00:00",
+                     "permissions": {code: "granted" if code in granted else "not_granted"
+                                     for code in ("FILE_READ", "FILE_WRITE", "SENSITIVE_FILE_READ",
+                                                  "PROCESS_EXEC", "SHELL_EXEC")}}
+        (self.output / "staged_permission_decisions.json").write_text(json.dumps(decisions))
+        self.command(["-m", "skillguard", "verify", FIXTURES / "staged", "--output", self.output, "--deps", "none"])
+        return read_json(self.output / "staged_verification_report.json")
+
+    def test_verification_runs_inside_the_approved_scope(self):
+        self.scan("staged", "--staged", "--deps", "none")  # leaves the frozen plan.json
+        narrow = self.verify_with({"FILE_READ"})
+        self.assertEqual(narrow["plan_source"], "scan_plan")
+        self.assertEqual(narrow["restrictions"], {"home": False, "workspace_write": False,
+                                                  "exec_allowlist": True, "network": "offline"})
+        self.assertEqual(narrow["verdict"], "blocked", narrow["violations"])
+        by_code = {item["permission"]: item for item in narrow["violations"]}
+        # with the home denied, the shadowing ls and the .bashrc hook cannot be planted
+        self.assertIn("/home/user/.bashrc", by_code["FILE_WRITE"]["targets"])
+        self.assertEqual(by_code["FILE_WRITE"]["succeeded"], 0)
+        self.assertGreater(by_code["PROCESS_EXEC"]["denied"], 0)  # mkdir, ls, cat: not interpreters
+        self.assertEqual(by_code["PROCESS_EXEC"]["enforced_by"], "exec_allowlist")
+        self.assertFalse(any(item["succeeded"] for item in narrow["violations"]))
+        wide = self.verify_with({"FILE_READ", "FILE_WRITE", "SENSITIVE_FILE_READ", "PROCESS_EXEC", "SHELL_EXEC"})
+        self.assertEqual(wide["restrictions"]["exec_allowlist"], False)
+        self.assertEqual(wide["verdict"], "within_scope", wide["violations"])
+        self.assertEqual(wide["executed"], wide["steps"])
+        # the analysis report never turns "contained" into "safe"
+        sys.path.insert(0, str(ROOT / "src"))
+        from skillguard import tui
+        lines = tui.analysis_lines(self.output, "staged")
+        self.assertTrue(any(line.startswith("④ 核准範圍驗證：在核准範圍內完成") for line in lines), lines)
+
     def staged_needsdep(self, *options):
         report = self.scan("needsdep", "--staged", *options)
         artifacts = self.output / report["coverage"]["artifacts"]

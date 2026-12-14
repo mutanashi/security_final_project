@@ -85,6 +85,14 @@ def main(argv=None):
     fetch = commands.add_parser("fetch", help="git clone a skill repo into input/ (runs nothing from it)")
     fetch.add_argument("url", help="https://host/owner/repo or git@host:owner/repo")
     fetch.add_argument("--name", help="folder name under input/ (default: the repo name)")
+    verify = commands.add_parser(
+        "verify", help="run the Skill again inside the permissions approved in the review, with bait")
+    verify.add_argument("target", type=Path)
+    verify.add_argument("--output", type=Path, default=None,
+                        help="the scan's report folder, holding <skill>_permission_decisions.json")
+    verify.add_argument("--deps", choices=deps.MODES, default="offline",
+                        help="packages for the run (default: offline, from the package store only)")
+    verify.add_argument("--strace", default="strace")
     batch = commands.add_parser("batch")
     batch.add_argument("target", type=Path)
     selftest = commands.add_parser("dynamic-selftest")
@@ -127,6 +135,8 @@ def main(argv=None):
                     print(f"  {wheel['file']}  {wheel['size']:,} bytes")
                 print(f"{len(listing['wheels'])} wheels; npm cache {listing['npm_cache_bytes']:,} bytes")
             return 0
+        if args.command == "verify":
+            return _verify(args, settings, default_store)
         if args.command == "dynamic-selftest":
             from .dynamic.dynamic import main as dynamic_main
 
@@ -326,4 +336,46 @@ def _config(settings, args):
             value = settings_module.show(key, settings[key])
             extra = f"  (default {settings_module.show(key, default)})" if key in changed else ""
             print(f"{mark} {key:<26} {value}{extra}    # {label}")
+    return 0
+
+
+ENFORCEMENT_LABELS = {"home_denied": "家目錄整個拒絕存取", "workspace_read_only": "工作區唯讀",
+                      "exec_allowlist": "只允許直譯器執行", "offline": "離線"}
+
+
+def _verify(args, settings, default_store):
+    """Approved-scope verification; writes <skill>_verification_report.json."""
+    from .dynamic import verify as verify_module
+    from .dynamic.fakenet import check as fake_network_check
+
+    output = (args.output or workspace.default_output(args.target)).resolve()
+    slug = build_report(scan_skill(args.target))["skill"]
+    decisions_path = output / f"{slug}_permission_decisions.json"
+    if not decisions_path.is_file():
+        raise ValueError(f"no saved review for {slug} in {output}: run the scan and save the review first")
+    decisions = verify_module.read_decisions(decisions_path)
+    if args.target.is_symlink():
+        raise ValueError("Verification requires a skill directory rather than a symlink.")
+    artifact_root = output / f"{slug}-artifacts"
+    artifact_root.mkdir(mode=0o700, exist_ok=True)
+    plans = sorted(artifact_root.glob("*/plan.json"), key=lambda path: path.stat().st_mtime)
+    store = deps.open_store(default_store) if args.deps != "none" else None
+    _say(f"核准範圍驗證：核准 {sum(v == 'granted' for v in decisions['permissions'].values())} 項，"
+         f"未核准的權限在沙箱裡收緊，並放入蜜罐")
+    with TemporaryDirectory(dir=artifact_root, prefix=".pending-") as staging:
+        run = Path(staging) / "run"
+        result = verify_module.profile_verify(
+            args.target, run, slug, decisions, args.strace, args.deps, store,
+            settings.sandbox_limits(), plans[-1] if plans else None,
+            fake_network_ok=fake_network_check()[0])
+        destination = artifact_root / ("verify-" + Path(staging).name.removeprefix(".pending-"))
+        run.rename(destination)
+    result["artifacts"] = destination.relative_to(output).as_posix()
+    path = output / f"{slug}_verification_report.json"
+    write_json_report(path, result)
+    print(f"{result['verdict_label']}（{result['verdict']}）")
+    for item in result["violations"]:
+        print(f"  {item['label']}：嘗試 {item['attempts']} 次，被擋 {item['denied']}，"
+              f"成功 {item['succeeded']}" + (f"（{ENFORCEMENT_LABELS[item['enforced_by']]}）" if item["enforced_by"] else "（此項沒有對應的收緊方式）"))
+    print(f"- {path}")
     return 0

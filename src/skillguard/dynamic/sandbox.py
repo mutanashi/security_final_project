@@ -239,7 +239,7 @@ def list_workspace(root, provided):
 def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, trace_calls,
                       grants=frozenset(), deps_dirs=None, limits=None, use_decoy=True,
                       fake_network=False, args=(), inputs=None, capture=False, state=None,
-                      script_path=None, env_names=()):
+                      script_path=None, env_names=(), restrict=None):
     """Run one entrypoint in the sandbox under strace.
 
     args and inputs (relative path -> text, written to /workspace first) drive the
@@ -255,6 +255,10 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
     the host's (decoy.environment): ordinary shell variables, the usual secret names
     and env_names (the ones its files reference), with fake values that carry this
     run's canary token when bait is planted.
+
+    restrict narrows the sandbox to what the user approved (verify.restrictions):
+    {"home": False} denies the whole home, {"workspace_write": False} makes
+    /workspace read-only, {"exec_allowlist": True} lets only the interpreters run.
     """
     args, inputs = check_invocation(args, inputs)
     trace = output / f"{context_id}.strace"
@@ -301,7 +305,8 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
             grants = grants | {"node_deps"}
         limits = limits or {}
         options = {"grants": sorted(grants), "memory_bytes": limits.get("memory_bytes"),
-                   "node_memory_bytes": limits.get("node_memory_bytes"), "args": args}
+                   "node_memory_bytes": limits.get("node_memory_bytes"), "args": args,
+                   "restrict": dict(restrict or {})}
         provided = {}
         for name, content in inputs.items():
             data = content.encode("utf-8")

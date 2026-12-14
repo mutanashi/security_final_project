@@ -206,6 +206,7 @@ def build_dynamic_report(profile):
         for code in codes:
             permissions[code].append({
                 "evidence_id": event["evidence_id"], "context_id": event["context_id"],
+                "operation": event["operation"],
                 "target": event["target"], "outcome": event["result"], "errno": event["errno"],
                 "phase": event.get("phase", "during"),
                 **({"stage": event["stage"]} if event.get("stage") else {}),

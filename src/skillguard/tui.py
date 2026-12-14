@@ -1,6 +1,7 @@
 """Interactive terminal menu that builds and runs a `skillguard scan` command line."""
 
 import curses
+import json
 import locale
 import os
 from pathlib import Path
@@ -103,6 +104,7 @@ class State:
         self.authorize = None  # task authorization for the next scan; None = not given
         self.task = ""
         self.fake_network = False  # one rerun on the fake network, asked from the review
+        self.verify = None  # slug to verify inside the approved scope, asked from the review
         self.fetched = []
         self.static_only = False
         self.cursor = 1  # the Skill folder: picking it is the first step
@@ -211,6 +213,10 @@ def edit_line(screen, prompt, initial):
                 return None
             if key in (curses.KEY_BACKSPACE, "\x7f", "\b"):
                 text = text[:-1]
+            elif key == "\x15":  # Ctrl-U clears the line, as in a shell
+                text = ""
+            elif key == "\x17":  # Ctrl-W drops the last path component
+                text = text.rstrip("/").rpartition("/")[0] + "/" if "/" in text.rstrip("/") else ""
             elif key == "\t":
                 text = complete(text)
             elif isinstance(key, str) and key.isprintable():
@@ -618,7 +624,81 @@ def open_review(screen, state, slug=None):
         return f"無法讀取報告：{exc}"
     state.user_mode = review_screen(screen, state.output, review, state.user_mode)
     state.fake_network = review.get("request") == "fake_network"
+    state.verify = slug if review.get("request") == "verify" else None
     return None
+
+
+ENFORCEMENT_LABELS = {"home_denied": "家目錄整個拒絕存取", "workspace_read_only": "工作區唯讀",
+                      "exec_allowlist": "只允許直譯器執行", "offline": "離線"}
+
+
+def analysis_lines(output, slug):
+    """The analysis report: what the scan found, what the user approved, and what
+    the approved-scope verification showed, ending in one conclusion."""
+    review = review_module.load(Path(output), slug)
+    folder = Path(output)
+    try:
+        verification = json.loads((folder / f"{slug}_verification_report.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        verification = None
+    lines = [f"Skill：{slug}", ""]
+    static = {"MALICIOUS_INDICATORS_DETECTED": "有惡意跡象", "SUSPICIOUS": "可疑",
+              "NO_SUSPICIOUS_BEHAVIOR": "未發現可疑行為"}.get(review["status"], review["status"])
+    lines.append(f"① 靜態分析：{static}")
+    behavior = review.get("behavior") or {}
+    lines.append(f"② 動態掃描（含蜜罐）：{behavior.get('verdict_label') or '未執行'}")
+    for item in behavior.get("behaviors", []):
+        lines.append(f"     ■ {item['label']}")
+    authorization = review.get("authorization")
+    overreach = [i["label"] for i in review["normal"] + review["advanced"] if i.get("overreach")]
+    if authorization is not None:
+        lines.append(f"     任務授權外的行為：{'、'.join(overreach) or '無'}")
+    granted = [i["label"] for i in review["normal"] + review["advanced"] if i["granted"]]
+    denied = [i["label"] for i in review["normal"] + review["advanced"] if not i["granted"]]
+    lines += ["", f"③ 你的核准（{review['saved_at'] or '尚未儲存'}）",
+              f"     核准：{'、'.join(granted) or '無'}", f"     未核准：{'、'.join(denied) or '無'}"]
+    lines.append("")
+    if verification is None:
+        lines.append("④ 核准範圍驗證：尚未執行（在權限審查儲存後按 v）")
+        conclusion = "尚未驗證：還不知道只給它核准的權限時會不會越界。"
+    else:
+        lines.append(f"④ 核准範圍驗證：{verification['verdict_label']}")
+        lines.append(f"     執行 {verification['executed']}/{verification['steps']} 個步驟"
+                     f"（{'沿用掃描的凍結計畫' if verification['plan_source'] == 'scan_plan' else '入口與 SKILL.md 範例'}）")
+        for item in verification["violations"]:
+            how = ENFORCEMENT_LABELS.get(item["enforced_by"], "此項沒有對應的收緊方式")
+            lines.append(f"     • {item.get('label', item['display_name'])}：嘗試 {item['attempts']} 次，被擋 {item['denied']}，"
+                         f"成功 {item['succeeded']}（{how}）")
+            if item["targets"]:
+                lines.append(f"         {', '.join(item['targets'][:3])}")
+        for item in (verification.get("decoy") or {}).get("behaviors", []):
+            lines.append(f"     ■ {item['label']}")
+        conclusion = {
+            "within_scope": "在你核准的範圍內正常完成。仍不代表沒有其他未觸發的行為。",
+            "blocked": "它會嘗試做你沒核准的事；在收緊的沙箱裡都被擋下。只建議在同樣的限制下使用。",
+            "exceeded": "它在沒核准的範圍內成功做了事：不要使用，並檢查上方證據。",
+            "exfiltrated": "即使在你核准的範圍內，它仍把誘餌資料送出：不要使用。",
+            "not_run": "驗證時沒有成功執行任何步驟，無法下結論。",
+        }[verification["verdict"]]
+    # The strongest finding decides: a contained Skill is not thereby a safe one.
+    verdict = verification["verdict"] if verification else None
+    if behavior.get("verdict") == "malicious":
+        conclusion = ("不要使用：掃描時已確認惡意行為。"
+                      + ("驗證只說明收緊後的沙箱擋得住它，不代表可以安全使用。" if verdict in ("blocked", "within_scope") else ""))
+    elif verdict not in ("exceeded", "exfiltrated") and review["recommended_action"] == "do_not_use":
+        conclusion = "靜態分析建議不要使用，請人工複核後再決定。" + (f"（驗證：{verification['verdict_label']}）" if verification else "")
+    lines += ["", f"結論：{conclusion}", "",
+              f"報告資料夾：{folder}"]
+    return lines
+
+
+def report_screen(screen, state, slug):
+    init_screen(screen)
+    try:
+        lines = analysis_lines(state.output, slug)
+    except (OSError, ValueError, KeyError) as exc:
+        lines = [f"無法讀取報告：{exc}"]
+    pager(screen, "分析報告", lines, footer="↑↓/PgUp/PgDn 捲動  任意其他鍵回主選單")
 
 
 def confirmed_malicious(review):
@@ -798,7 +878,8 @@ def review_screen(screen, output, review, mode):
             put(screen, height - 2, 0, message, curses.A_BOLD)
         put(screen, height - 1, 0, "↑↓ 移動  空白 勾選  Enter 詳情/展開  a 展開進階  m 普通/進階模式  w 儲存  "
             + ("i 惡意證據  " if danger else "i 假連網紀錄  " if evidence else "")
-            + ("n 假連網重跑  " if mode == "advanced" and wants_network(review) else "") + "Esc 返回", curses.A_DIM)
+            + ("n 假連網重跑  " if mode == "advanced" and wants_network(review) else "")
+            + ("v 核准範圍驗證  " if review["saved_at"] and not dirty else "") + "Esc 返回", curses.A_DIM)
         screen.refresh()
 
         key = screen.get_wch()
@@ -853,10 +934,25 @@ def review_screen(screen, output, review, mode):
                                                   "確定勾選（同意在建議範圍內授權）？ (y/N)"):
                     item["granted"] = True
                     dirty = True
+        elif key == "v":
+            if dirty or not review["saved_at"]:
+                message = "請先按 w 儲存審查決定，驗證會照存下來的決定執行。"
+            elif confirm(screen, [
+                    "核准範圍驗證（下一階段）",
+                    "照你存下的決定收緊沙箱、放入蜜罐，重跑同一份執行步驟：",
+                    "  • 未核准讀取敏感檔案：整個家目錄拒絕存取（蜜罐仍在，嘗試會被記錄）",
+                    "  • 未核准寫入檔案：工作區唯讀",
+                    "  • 未核准執行程式／Shell：只允許直譯器執行",
+                    "  • 網路：未核准就離線；核准也只開假連網，不會開真網路",
+                    "跑完會停在分析報告。"], "開始驗證？ (y/N)"):
+                review["request"] = "verify"
+                return mode
         elif key == "w":
             try:
                 path = review_module.save_decisions(output, review)
-                dirty, message = False, f"已儲存：{path.name}（只是紀錄，不會授予任何權限）　按 Esc 回主選單"
+                review["saved_at"] = json.loads(path.read_text(encoding="utf-8"))["saved_at"]
+                dirty, message = False, (f"已儲存：{path.name}（只是紀錄，不會授予任何權限）"
+                                         "　下一步：按 v 用核准範圍加蜜罐驗證")
             except OSError as exc:
                 message = f"儲存失敗：{exc}"
         elif key in ("\x1b", "q"):
@@ -940,6 +1036,8 @@ def menu(screen, state):
                     state.message = str(exc)
         elif key == "p" or (name == "review" and key in ("\n", "\r", curses.KEY_ENTER)):
             state.message = open_review(screen, state) or ""
+            if state.verify:
+                return "verify"
         elif key == "t" or (name == "stats" and key in ("\n", "\r", curses.KEY_ENTER)):
             state.user_mode = stats_screen(screen, state.user_mode)
         elif name == "mode" and key in ("\n", "\r", curses.KEY_ENTER, " ", curses.KEY_LEFT, curses.KEY_RIGHT):
@@ -1057,9 +1155,25 @@ def main(argv=None):
     settings = settings_module.Settings()
     state = State(settings)
     while True:
-        action = "run" if state.fake_network else curses.wrapper(menu, state)
+        action = ("run" if state.fake_network else "verify" if state.verify else
+                  curses.wrapper(menu, state))
         if action == "quit":
             return 0
+        if action == "verify":
+            slug, state.verify = state.verify, None
+            command = [sys.executable, "-m", "skillguard", "verify", state.target, "--output", state.output]
+            print("$ skillguard " + subprocess.list2cmdline(command[3:]), flush=True)
+            try:
+                code = subprocess.run(command, stdin=subprocess.DEVNULL).returncode
+            except KeyboardInterrupt:
+                code = 130
+            termios.tcflush(sys.stdin, termios.TCIFLUSH)
+            if code != 0:
+                print(f"\n[exit {code}] 驗證失敗。")
+                input("按 Enter 回到選單：")
+                continue
+            curses.wrapper(report_screen, state, slug)  # the flow ends on the analysis report
+            continue
         if action == "fetch":
             fetch_into_input(state)
             continue
