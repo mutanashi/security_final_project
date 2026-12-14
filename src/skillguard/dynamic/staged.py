@@ -536,8 +536,10 @@ def profile_staged(skill, output, slug, hints, strace="strace", grants=frozenset
               "install": None, "task_plan": None, "branches": {}, "bait_only": None, "replay": None}
     planned = 0
 
-    with (tempfile.TemporaryDirectory(prefix="skillguard-deps-") as target,
-          tempfile.TemporaryDirectory(prefix="skillguard-stage-") as base):
+    # On the scan's own disk, not /tmp: an installed tree plus three branch states can
+    # be gigabytes, and /tmp is often a small tmpfs shared with every other scan.
+    with (tempfile.TemporaryDirectory(prefix=".deps-", dir=output) as target,
+          tempfile.TemporaryDirectory(prefix=".stage-", dir=output) as base):
         base = Path(base)
         dependencies = deps.prepare(output / "snapshot", deps_mode if reason is None else "none",
                                     deps_store, bwrap, output, Path(target),
