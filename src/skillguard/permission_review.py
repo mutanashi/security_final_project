@@ -18,6 +18,7 @@ import json
 from pathlib import Path
 import unicodedata
 
+from . import assessment
 from .combined import write_json_report
 from .dynamic.permissions import SPECIAL_GUIDANCE
 
@@ -121,7 +122,9 @@ def report_paths(output, slug):
     output = Path(output)
     return {"static": output / f"{slug}_report.json",
             "dynamic": output / f"{slug}_dynamic_report.json",
-            "decisions": output / f"{slug}_permission_decisions.json"}
+            "decisions": output / f"{slug}_permission_decisions.json",
+            "authorization": output / f"{slug}_task_authorization.json",
+            "model": output / f"{slug}_llm_report.json"}
 
 
 def find_skills(output):
@@ -147,29 +150,40 @@ def load(output, slug):
     static = _read(paths["static"])
     if static is None:
         raise FileNotFoundError(f"找不到靜態報告：{paths['static']}")
-    return build_review(static, _read(paths["dynamic"]), _read(paths["decisions"]))
+    return build_review(static, _read(paths["dynamic"]), _read(paths["decisions"]),
+                        _read(paths["authorization"]), _read(paths["model"]))
 
 
-def build_review(static, dynamic=None, decisions=None):
-    """Join the static and dynamic reports into one list per tier for the UI."""
+def build_review(static, dynamic=None, decisions=None, authorization=None, model=None):
+    """Join the static and dynamic reports into one list per tier for the UI.
+
+    Each permission carries its static source (declared/inferred), dynamic
+    evidence state, the overreach verdict against the task authorization fixed
+    before the run, and its OWASP ASI risk types (see assessment).
+    """
+    binding = assessment.version_binding(static, dynamic)  # ValueError if they disagree
+    if model and model.get("skill") != static["skill"]:
+        model = None  # a model report for another Skill is ignored, never merged
     observed = {item["permission"]: item["observations"]
                 for item in (dynamic or {}).get("permissions", [])}
-    ran = bool(dynamic) and (dynamic.get("status") != "unavailable" or bool(observed))
     chosen = (decisions or {}).get("permissions", {})
     found = {item["permission"]: item for item in static.get("permissions", [])}
     items = []
-    for code in sorted(found.keys() | observed.keys()):
-        info = entry(code)
+    for verdict in assessment.assess(static, dynamic, authorization, (model or {}).get("static")):
+        code = verdict["permission"]
         observations = observed.get(code, [])
-        denied = sum(item.get("outcome") == "denied" for item in observations)
-        if observations:
-            dynamic_status = "denied_attempt" if denied == len(observations) else "observed"
-        else:
-            dynamic_status = "not_observed" if ran else "not_run"
         items.append({
-            **info,
+            **entry(code),
             "static_locations": found.get(code, {}).get("locations", []),
-            "observations": observations, "denied": denied, "dynamic_status": dynamic_status,
+            "observations": observations,
+            "denied": sum(item.get("outcome") == "denied" for item in observations),
+            "dynamic_status": verdict["dynamic"], "static_source": verdict["static_source"],
+            "dynamic_only": verdict["dynamic_only"], "verdict": verdict["authorization"],
+            "overreach": verdict["overreach"], "owasp": verdict["owasp"],
+            "counted": verdict["counted_observations"],
+            "outcomes": verdict["outcomes"], "context_ids": verdict["context_ids"],
+            "unknown_reason": verdict["unknown_reason"],
+            "model_suggested": verdict["model_suggested"], "model_reason": verdict["model_reason"],
             "guidance": SPECIAL_GUIDANCE.get(code),
             "granted": chosen.get(code) == "granted",
         })
@@ -180,9 +194,14 @@ def build_review(static, dynamic=None, decisions=None):
         "malicious_indicators": static.get("malicious_indicators", []),
         "warnings": static.get("warnings", []),
         "dynamic_status": dynamic.get("status") if dynamic else "not_run",
+        "behavior": (dynamic or {}).get("decoy"),
+        "authorization": authorization,
         "normal": sorted((i for i in items if i["tier"] == "normal"), key=key),
         "advanced": sorted((i for i in items if i["tier"] == "advanced"), key=key),
         "saved_at": (decisions or {}).get("saved_at"),
+        "version_binding": binding,
+        "model": model,
+        "unclassified": ((dynamic or {}).get("unclassified_observations") or {}).get("count", 0),
     }
 
 
@@ -220,20 +239,37 @@ def detail_lines(item):
     else:
         lines.append("基準資料沒有此權限的統計，依進階權限審查。")
     if "static_locations" in item:
-        lines += ["", f"靜態佐證（{len(item['static_locations'])} 處）："]
+        source = assessment.STATIC_SOURCE_LABELS[item["static_source"]]
+        lines += ["", f"① 靜態候選：{source}（SKILL.md 等說明檔＝明文宣告；程式碼＝推測），"
+                      f"{len(item['static_locations'])} 處"]
         for loc in item["static_locations"][:50]:
             tag = "惡意跡象" if loc.get("classification") == "malicious_indicator" else "權限審查"
             lines.append(f"  {safe(loc.get('file'))}:{loc.get('line')}  {safe(loc.get('rule'))}  [{tag}]")
-        if not item["static_locations"]:
-            lines.append("  無（只在動態執行時觀察到）")
-        status = {"observed": "有觀察到", "denied_attempt": "嘗試但全被沙箱拒絕",
-                  "not_observed": "動態執行未觀察到", "not_run": "未執行動態分析"}[item["dynamic_status"]]
-        lines += ["", f"動態觀察：{status}（{len(item['observations'])} 次，其中拒絕 {item['denied']} 次）"]
+        if item["dynamic_only"]:
+            lines.append("  靜態清單沒有列出：此項是動態新增的觀測")
+        if item.get("model_suggested"):
+            lines.append(f"  AI 模型推測（建議，不影響判定）：{safe(item.get('model_reason') or '')}")
+        status = assessment.DYNAMIC_LABELS[item["dynamic_status"]]
+        lines += ["", f"② 動態證據：{status}，{len(item['observations'])} 次（拒絕 {item['denied']} 次；"
+                      f"計入任務判定 {item['counted']} 次，其餘是執行環境或 Skill 自身檔案的讀取）"]
+        if len(item.get("outcomes", ())) > 1:
+            lines.append("  同時有不同結果：" + "、".join(safe(o) for o in item["outcomes"])
+                         + "（全部保留，見下方逐筆證據）")
+        if item.get("context_ids"):
+            lines.append("  執行情境：" + "、".join(safe(c) for c in item["context_ids"][:10]))
+        if item.get("unknown_reason"):
+            lines.append("  沒有證據的原因：" + assessment.UNKNOWN_REASONS[item["unknown_reason"]])
         for obs in item["observations"][:20]:
             lines.append(f"  {safe(obs.get('outcome'))}  {safe(obs.get('target'))}  "
                          f"[{safe(obs.get('evidence_id'))}]")
         if len(item["observations"]) > 20:
             lines.append(f"  …另有 {len(item['observations']) - 20} 筆，見動態報告")
+        lines += ["", f"③ 任務授權判定：{assessment.VERDICT_LABELS[item['verdict']]}"]
+    owasp = item.get("owasp") or assessment.asi_for(item["permission"])
+    if owasp:
+        lines += ["", f"風險類型（{assessment.OWASP_SOURCE}，SkillGuard 對照）："]
+        lines += [f"  {code} {assessment.OWASP_ASI[code][0]}：{assessment.OWASP_ASI[code][1]}"
+                  for code in owasp]
     guidance = item.get("guidance") or SPECIAL_GUIDANCE.get(item["permission"])
     if guidance:
         lines += ["", f"為何重要：{guidance['importance']}", "相關攻擊手法（MITRE ATT&CK）："]

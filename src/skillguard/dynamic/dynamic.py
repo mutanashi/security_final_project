@@ -16,10 +16,13 @@ import sys
 import tempfile
 import time
 
+from skillguard.dynamic.decoy import dns_name
 from skillguard.dynamic.ui_report import write_ui_report
 
 TRACE_CALLS = ("open", "openat", "openat2", "socket", "connect", "clone", "clone3", "fork",
-               "vfork", "execve", "execveat", "landlock_restrict_self")
+               "vfork", "execve", "execveat", "landlock_restrict_self",
+               "sendto", "sendmsg", "sendmmsg")
+SOCKET_FD = re.compile(r"^\d+<socket:\[(\d+)\]>")
 LINE = re.compile(r"^(\d+)\s+(\w+)\((.*)\)\s+=\s+(.+)$")
 UNFINISHED = re.compile(r"^(\d+)\s+(\w+)\((.*)\s+<unfinished \.\.\.>$")
 RESUMED = re.compile(r"^(\d+)\s+<\.\.\. (\w+) resumed>(.*)$")
@@ -51,6 +54,18 @@ def decode_string(args, match):
     return raw.decode("utf-8", errors="backslashreplace")
 
 
+def decode_bytes(args, match):
+    """The raw bytes of one strace string argument (truncated strings included)."""
+    try:
+        value = ast.literal_eval(match[0])
+    except (SyntaxError, ValueError):
+        return None
+    try:
+        return value.encode("latin-1") if isinstance(value, str) else None
+    except UnicodeEncodeError:
+        return value.encode("utf-8")
+
+
 def workspace_target(target, workspace):
     """Map an absolute path inside the workspace to /workspace/...; otherwise None.
 
@@ -75,6 +90,7 @@ def normalize(trace, context_id, workspace=None, *, sandboxed=False):
     gaps = []
     active = False
     pending = {}
+    peers = {}  # socket inode -> address it was connected to
     for number, raw in enumerate(trace.splitlines(), 1):
         lines = [number]
         if match := UNFINISHED.match(raw):
@@ -121,8 +137,22 @@ def normalize(trace, context_id, workspace=None, *, sandboxed=False):
                     address = re.search(r'inet_pton\(AF_INET6, "([0-9a-fA-F:.]+)"', args)
                     if port and address:
                         target = f"[{address[1]}]:{port[1]}"
+                if target and (inode := SOCKET_FD.match(args)):
+                    peers[inode[1]] = target
             else:
                 target = args.partition(",")[0]
+        elif name in ("sendto", "sendmsg", "sendmmsg"):
+            # Only DNS queries are kept: the queried name shows where the skill wanted to go.
+            inode = SOCKET_FD.match(args)
+            peer = peers.get(inode[1]) if inode else None
+            if not sandboxed or not ((peer or "").endswith(":53") or "htons(53)" in args):
+                continue
+            match = QUOTED.search(args)
+            payload = decode_bytes(args, match) if match else None
+            target = dns_name(payload) if payload else None
+            if target is None:
+                continue
+            kind, operation = "network", "dns_query"
         elif name in ("execve", "execveat", "clone", "clone3", "fork", "vfork"):
             kind = "process"
             operation = "exec" if name.startswith("execve") else "spawn"

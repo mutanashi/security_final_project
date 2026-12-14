@@ -154,6 +154,14 @@ if status != "observed":
 PY
 ok "Dynamic self-test observed. See ${selftest}."
 
+# Optional, advanced: the fake network stays off and is enabled per scan, with sudo, on request.
+if fakenet=$("$python" -c 'from skillguard.dynamic import fakenet; ok, why = fakenet.check(); print(why or "")' 2>&1) && [ -z "$fakenet" ]; then
+    printf '[info] Fake network is currently ENABLED. It is meant to be on only during a scan;\n'
+    printf '[info] turn it off unless you enabled it on purpose: sudo tools/enable-fake-network.sh remove\n'
+else
+    ok 'Fake network is off (enabled per scan on request: --fake-network, or n in the menu review).'
+fi
+
 if [ -n "$group" ]; then
     chgrp -R -- "$group" .
     chmod -R g+rwX,o-rwx .

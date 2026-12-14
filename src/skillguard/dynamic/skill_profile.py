@@ -36,7 +36,18 @@ def read_static_report(path):
 
 
 def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(),
-                  deps_mode="none", deps_store=None, limits=None):
+                  deps_mode="none", deps_store=None, limits=None, use_decoy=True,
+                  fake_network=False, agent=None):
+    """Run every entrypoint in the sandbox.
+
+    With fake_network each entrypoint runs twice, offline and then on the fake
+    network, so behaviour that depends on reaching the network shows up as a
+    difference between the two runs.
+
+    agent (llm.review.AgentDriver) then drives further offline runs with the
+    arguments and input files a model chooses for the user's task; each is an
+    ordinary traced context named agent-NN.
+    """
     from .dynamic import TRACE_CALLS, normalize, write_event_store
     from .ui_report import write_ui_report
 
@@ -56,6 +67,8 @@ def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(
     reason = ("no_executable_entrypoint" if not entrypoints else
               "tracer_unavailable" if not tracer else "sandbox_unavailable" if not bwrap else None)
     runs, events = [], []
+    modes = ("offline", "fake_network") if fake_network else ("offline",)
+    planned = len(entrypoints) * len(modes)
     with tempfile.TemporaryDirectory(prefix="skillguard-deps-") as target:
         dependencies = deps.prepare(output / "snapshot", deps_mode if reason is None else "none",
                                     deps_store, bwrap, output, Path(target))
@@ -68,23 +81,48 @@ def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(
             elif section.get("status") == "installed" and path.is_dir():
                 deps_dirs[ecosystem] = path
         if reason is None:
+            stop = False
             for index, entrypoint in enumerate(entrypoints, 1):
-                context_id = f"context-{index:03}"
-                run, observed = run_skill_context(str(Path(tracer).resolve()), bwrap, output,
-                                                  context_id, entrypoint, normalize, TRACE_CALLS,
-                                                  grants, deps_dirs, limits)
-                runs.append(run)
-                mark_incidental(observed, entrypoint)
-                events.extend(observed)
-                if run["reason"] in {"ptrace_denied", "sandbox_marker_missing"}:
+                for mode in modes:
+                    context_id = f"context-{index:03}" + ("-net" if mode == "fake_network" else "")
+                    run, observed = run_skill_context(str(Path(tracer).resolve()), bwrap, output,
+                                                      context_id, entrypoint, normalize, TRACE_CALLS,
+                                                      grants, deps_dirs, limits, use_decoy,
+                                                      mode == "fake_network")
+                    runs.append(run)
+                    mark_incidental(observed, entrypoint)
+                    events.extend(observed)
+                    if run["reason"] in {"ptrace_denied", "sandbox_marker_missing"}:
+                        stop = True
+                        break
+                if stop:
                     break
+            if agent is not None and not stop:
+                snapshot_root = output / "snapshot"
+                snapshot_files = {record["path"]: (snapshot_root / record["path"]).read_bytes()
+                                  for record in files}
+
+                def execute(entrypoint, args, inputs):
+                    context_id = f"agent-{len(agent.turns) + 1:02}"
+                    run, observed = run_skill_context(
+                        str(Path(tracer).resolve()), bwrap, output, context_id, entrypoint,
+                        normalize, TRACE_CALLS, grants, deps_dirs, limits, use_decoy, False,
+                        args=args, inputs=inputs, capture=True)
+                    run["driver"] = "llm"
+                    runs.append(run)
+                    mark_incidental(observed, entrypoint)
+                    events.extend(observed)
+                    stdout = (output / run["stdout_file"]).read_bytes()[-8000:]
+                    return run, stdout.decode("utf-8", "replace")
+
+                agent.drive(entrypoints, snapshot_files, execute)
     executed = sum(run["status"] == "Executed" for run in runs)
     if not executed and runs:
         reason = runs[0]["reason"]
-    elif executed < len(entrypoints) and reason is None:
+    elif executed < planned and reason is None:
         reason = "incomplete_contexts"
     status = ("unavailable" if not executed else
-              "partial" if executed < len(entrypoints) or warnings else "observed")
+              "partial" if executed < planned or warnings else "observed")
     if status == "partial" and reason is None:
         reason = "snapshot_incomplete"
     profile = {
@@ -92,10 +130,11 @@ def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(
         "reason": reason, "event_store": "events.sqlite3",
         "runtime": {"trace_source": "strace", "static_hints": [{key: public_target(value) for key, value in hint.items()}
                                            for hint in hints], "hints_applied": False,
-                    "sandbox_grants": sorted(grants), "limits": limits or {}},
+                    "sandbox_grants": sorted(grants), "limits": limits or {},
+                    "decoy": use_decoy, "network_modes": list(modes)},
         "dependencies": dependencies,
         "contexts": runs, "observations": events, "planned_contexts": entrypoints,
-        "coverage": {"contexts_planned": len(entrypoints), "contexts_attempted": len(runs),
+        "coverage": {"contexts_planned": planned, "contexts_attempted": len(runs),
                      "contexts_executed": executed},
         "snapshot": {"files": files, "skipped_directories": skipped}, "warnings": warnings,
         "limitations": {"profiling_complete": False, "untested_behavior": "unknown",

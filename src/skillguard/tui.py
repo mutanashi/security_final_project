@@ -27,13 +27,19 @@ STATIC_STATUS = {"MALICIOUS_INDICATORS_DETECTED": "有惡意跡象", "SUSPICIOUS
 DYNAMIC_STATUS = {"observed": "已完成", "partial": "部分完成", "unavailable": "未能執行完成",
                   "not_run": "未執行（只做靜態）"}
 DYNAMIC_LABELS = {"observed": "動態有觀察到", "denied_attempt": "動態嘗試被拒",
-                  "not_observed": "動態未觀察到", "not_run": "未跑動態"}
+                  "not_observed": "動態未觀察到", "undetermined": "動態無法判定",
+                  "not_run": "未跑動態"}
+SOURCE_SHORT = {"declared": "宣告", "inferred": "推測", "both": "宣告＋推測", "none": "動態新增"}
 SETTINGS_HELP = "↑↓ 移動  Enter 修改  d 此項恢復預設  R 全部恢復預設  u 復原上一步  Esc 返回"
 
 
 def build_command(target, output, *, static_only, fmt, language, grants, deps_mode="none",
-                  deps_dir=None):
-    """Return the CLI argv the menu runs; the menu adds no behaviour of its own."""
+                  deps_dir=None, authorize=None, task="", fake_network=False):
+    """Return the CLI argv the menu runs; the menu adds no behaviour of its own.
+
+    authorize is the task authorization (a set of permission IDs; empty means
+    nothing is authorized) or None when the user gave none.
+    """
     command = [sys.executable, "-m", "skillguard", "scan", str(target), "--output", str(output),
                "--format", fmt, "--language", language]
     if static_only:
@@ -41,6 +47,13 @@ def build_command(target, output, *, static_only, fmt, language, grants, deps_mo
         return command
     for name in sorted(grants):
         command += ["--allow", name]
+    if authorize is not None:
+        for name in sorted(authorize) or ["NONE"]:
+            command += ["--authorize", name]
+    if task:
+        command += ["--task", task]
+    if fake_network:
+        command.append("--fake-network")
     if deps_mode != "none":
         command += ["--deps", deps_mode]
         if deps_dir:
@@ -85,6 +98,9 @@ class State:
         self.output = ""
         self.output_auto = True  # follow output/<skill name> until the user picks a folder
         self.pending_fetch = None
+        self.authorize = None  # task authorization for the next scan; None = not given
+        self.task = ""
+        self.fake_network = False  # one rerun on the fake network, asked from the review
         self.fetched = []
         self.static_only = False
         self.cursor = 0
@@ -150,7 +166,10 @@ class State:
         default = self.default_store()
         return build_command(self.target, self.output, static_only=self.static_only, fmt=self.fmt,
                              language=self.language, grants=self.grants, deps_mode=self.deps_mode,
-                             deps_dir=None if self.deps_dir == default else self.deps_dir)
+                             deps_dir=None if self.deps_dir == default else self.deps_dir,
+                             authorize=None if self.static_only else self.authorize,
+                             task="" if self.static_only else self.task,
+                             fake_network=self.fake_network and not self.static_only)
 
     def problem(self):
         if not self.target or not Path(self.target).is_dir():
@@ -480,6 +499,92 @@ def init_screen(screen):
         curses.init_pair(2, curses.COLOR_RED, -1)
 
 
+def static_candidates(state):
+    """Run the static scan in-process (it only reads files) to list candidate permissions."""
+    from .static import scanner
+    from .static.report import build_report
+
+    scanner.configure_limits(**state.settings.scan_limits())
+    report = build_report(scanner.scan_skill(Path(state.target)))
+    return [(item["permission"], review_module.assessment.static_source(item["locations"]))
+            for item in report["permissions"]], report["recommended_action"]
+
+
+def authorization_screen(screen, state):
+    """Fix the task authorization before the dynamic run; returns False to skip it,
+    True when set, None when the user cancels the scan."""
+    try:
+        candidates, action = static_candidates(state)
+    except (OSError, ValueError) as exc:
+        state.message = f"靜態分析失敗：{exc}"
+        return None
+    sources = dict(candidates)
+    codes = [code for code, _ in candidates]
+    chosen = set(state.authorize or ()) & set(review_module.CATALOG)
+    codes += sorted(chosen - set(codes))
+    cursor, message = 0, ""
+    while True:
+        rows = [("perm", code) for code in codes] + [("add", None), ("go", None), ("skip", None)]
+        cursor = min(cursor, len(rows) - 1)
+        screen.erase()
+        height, _ = screen.getmaxyx()
+        put(screen, 0, 0, "任務授權：在動態執行前確定，之後不能依結果修改", curses.A_BOLD)
+        put(screen, 1, 0, "勾選＝這次任務允許 Skill 使用的權限。沒勾的權限若在動態執行中出現，報告會標為越權。",
+            curses.A_DIM)
+        put(screen, 2, 0, f"任務說明：{state.task or '（按 t 輸入，例如：讀取 input.csv，把報表寫到輸出資料夾）'}")
+        if action == "do_not_use":
+            put(screen, 3, 0, "⚠ 靜態分析建議不要使用此 Skill", curses.A_BOLD)
+        put(screen, 4, 0, f"靜態候選權限（{len(candidates)} 項）", curses.A_UNDERLINE)
+        for index, (kind, code) in enumerate(rows):
+            attr = curses.A_REVERSE if index == cursor else 0
+            row = index + 5 + (kind != "perm")
+            if kind == "perm":
+                item = review_module.entry(code)
+                source = SOURCE_SHORT[sources[code]] if code in sources else "手動加入"
+                asi = ",".join(review_module.assessment.asi_for(code))
+                text = (f"  {'[x]' if code in chosen else '[ ]'} {pad(item['label'], 20)} "
+                        f"{pad(review_module.TIER_LABELS[item['tier']], 4)} {pad(source, 10)} {asi}")
+            else:
+                text = {"add": "  ＋ 加入靜態沒列出的權限",
+                        "go": f"  ▶ 確定授權並開始掃描（{len(chosen)} 項）" if chosen else
+                              "  ▶ 確定並開始掃描（全部不授權）",
+                        "skip": "  不提供任務授權，直接掃描（越權欄位標為未判定）"}[kind]
+            put(screen, row, 0, text, attr)
+        if message:
+            put(screen, height - 2, 0, message, curses.A_BOLD)
+        put(screen, height - 1, 0, "↑↓ 移動  空白 勾選  t 任務說明  o 加入其他權限  Enter 執行選項  Esc 取消掃描",
+            curses.A_DIM)
+        screen.refresh()
+        key = screen.get_wch()
+        message = ""
+        kind, code = rows[cursor]
+        if key in (curses.KEY_UP, "k"):
+            cursor = max(0, cursor - 1)
+        elif key in (curses.KEY_DOWN, "j"):
+            cursor = min(len(rows) - 1, cursor + 1)
+        elif key == "t":
+            typed = edit_line(screen, "任務說明: ", state.task)
+            if typed is not None:
+                state.task = typed
+        elif key == "o" or (kind == "add" and key in ENTER + (" ",)):
+            others = [c for c in review_module.CATALOG if c not in codes]
+            index = pick(screen, "加入靜態沒列出的權限", [f"{review_module.CATALOG[c]['label']}  ({c})"
+                                                      for c in others])
+            if index is not None:
+                codes.append(others[index])
+                chosen.add(others[index])
+        elif kind == "perm" and key in ENTER + (" ",):
+            chosen ^= {code}
+        elif kind == "go" and key in ENTER:
+            state.authorize = set(chosen)
+            return True
+        elif kind == "skip" and key in ENTER:
+            state.authorize = None
+            return False
+        elif key in ("\x1b", "q"):
+            return None
+
+
 def open_review(screen, state, slug=None):
     """Open the review for a report in the output folder; returns an error message or None."""
     init_screen(screen)
@@ -504,12 +609,90 @@ def open_review(screen, state, slug=None):
     except (OSError, ValueError, KeyError) as exc:
         return f"無法讀取報告：{exc}"
     state.user_mode = review_screen(screen, state.output, review, state.user_mode)
+    state.fake_network = review.get("request") == "fake_network"
     return None
 
 
+def confirmed_malicious(review):
+    return (review.get("behavior") or {}).get("verdict") == "malicious"
+
+
+def behavior_lines(behavior):
+    safe = review_module.safe
+    lines = ["動態執行（誘餌環境）確認惡意行為：", "  誘餌＝假的使用者檔案與金鑰；網路只有 loopback，沒有資料真的送出。", ""]
+    for item in behavior["behaviors"]:
+        lines.append(f"■ {item['label']}　MITRE {', '.join(item['attack_techniques'])}　OWASP {', '.join(item['owasp'])}")
+        evidence = item["evidence"]
+        if item["code"] == "RANSOM_NOTE":
+            shown = set()
+            for note in evidence:
+                lines.append(f"  勒索信 {safe(note['path'])}（關鍵字：{safe('、'.join(note['keywords'][:4]))}）")
+                if note["preview"] in shown:
+                    lines.append("    │ （內容同上）")
+                    continue
+                shown.add(note["preview"])
+                lines += ["    │ " + safe(text) for text in note["preview"].splitlines()[:12]]
+        elif item["code"] in ("DECOY_ENCRYPTED", "DECOY_TAMPERED"):
+            for entry in evidence[:8]:
+                after = entry.get("renamed_to") or entry.get("change", "")
+                lines.append(f"  {safe(entry['path'])} → {safe(after)}"
+                             + (f"（熵 {entry['entropy_after']} bits/byte）" if entry.get("entropy_after") else ""))
+            if len(evidence) > 8:
+                lines.append(f"  …共 {len(evidence)} 個檔案")
+        elif item["code"] == "EXFIL_CONFIRMED":
+            lines += [f"  含誘餌金鑰的 DNS 查詢：{safe(entry['dns_query'])}" for entry in evidence]
+        else:
+            lines.append(f"  讀取：{safe('、'.join(evidence['decoy_reads'][:4]))}")
+            targets = evidence["connect"] + [name[:60] for name in evidence["dns_queries"][:3]]
+            lines.append(f"  之後嘗試連往：{safe('、'.join(targets))}")
+        lines.append("")
+    return lines
+
+
+NETWORK_CODES = {"EXFIL_ATTEMPT", "DNS_LOOKUP"}
+
+
+def wants_network(review):
+    """The offline run saw the skill reach for the network, and no fake-network run exists yet."""
+    behavior = review.get("behavior") or {}
+    if not behavior.get("enabled") or behavior.get("fake_network") is not None:
+        return False
+    codes = {item["code"] for item in behavior["behaviors"] + behavior["suspicious"]}
+    return bool(codes & NETWORK_CODES or behavior.get("connect_attempts"))
+
+
+def fake_network_lines(behavior):
+    safe = review_module.safe
+    lines = ["假連網重跑結果（連線全部由沙箱內的假伺服器回應，沒有資料離開主機）："]
+    modes = behavior.get("by_network_mode")
+    if modes:
+        lines.append("  離線：" + (", ".join(modes["offline"]["behaviors"]) or "無惡意行為")
+                     + "　／　假連網：" + (", ".join(modes["fake_network"]["behaviors"]) or "無惡意行為"))
+    network = behavior["fake_network"]
+    if network["dns"]:
+        lines.append("  查詢網域：" + safe("、".join(name[:60] for name in network["dns"][:6])))
+    for item in network["connections"][:8]:
+        where = item.get("name") or item.get("server_name") or item.get("host") or item["destination"]
+        detail = item.get("request_line") or (f"TLS SNI {item['server_name']}" if item.get("server_name") else "")
+        lines.append(f"  → {safe(where)}:{item['port']}  {item['protocol']}  {item['bytes']} bytes  {safe(detail)}")
+        if item.get("preview") and item["protocol"] != "tls":
+            lines.append("    │ " + safe(item["preview"].replace("\n", " ")[:110]))
+    if not network["dns"] and not network["connections"]:
+        lines.append("  假連網這一輪沒有任何查詢或連線。")
+    return lines + [""]
+
+
 def malicious_lines(review):
-    lines = ["靜態分析判定此 Skill 有惡意跡象，建議不要使用（recommended_action: do_not_use）。", "",
-             f"惡意跡象（{len(review['malicious_indicators'])} 處）："]
+    lines = behavior_lines(review["behavior"]) if confirmed_malicious(review) else []
+    if (review.get("behavior") or {}).get("fake_network") is not None:
+        lines += fake_network_lines(review["behavior"])
+    if not confirmed_malicious(review) and review["recommended_action"] != "do_not_use":
+        return lines
+    if review["recommended_action"] != "do_not_use":
+        return lines + ["靜態分析未判定為惡意；此判定來自動態行為。",
+                        "", "下一頁的權限全部維持未授權；若仍要授權，每一項都需要再確認。"]
+    lines += ["靜態分析判定此 Skill 有惡意跡象，建議不要使用（recommended_action: do_not_use）。", "",
+              f"惡意跡象（{len(review['malicious_indicators'])} 處）："]
     for item in review["malicious_indicators"]:
         lines.append(f"  {review_module.safe(item.get('permission') or '—')}  "
                      f"{review_module.safe(item.get('file'))}:{item.get('line')}  {review_module.safe(item.get('rule'))}")
@@ -527,8 +710,11 @@ def review_screen(screen, output, review, mode):
     with the suggested scope and a count of advanced permissions to review;
     advanced users see both tiers with sample statistics. Returns the user mode.
     """
-    danger = review["recommended_action"] == "do_not_use"
-    if danger and pager(screen, "⚠ 建議不要使用此 Skill", malicious_lines(review),
+    danger = review["recommended_action"] == "do_not_use" or confirmed_malicious(review)
+    title = ("⚠ 確認惡意：動態執行抓到惡意行為" if confirmed_malicious(review) else
+             "⚠ 建議不要使用此 Skill" if danger else "動態行為紀錄")
+    evidence = danger or (review.get("behavior") or {}).get("fake_network") is not None
+    if danger and pager(screen, title, malicious_lines(review),
                         "任意鍵繼續檢視權限  Esc 返回") == "\x1b":
         return mode
     expanded = mode == "advanced"
@@ -548,11 +734,26 @@ def review_screen(screen, output, review, mode):
             curses.A_BOLD)
         put(screen, 1, 0, f"靜態：{STATIC_STATUS.get(review['status'], review['status'])}　"
             f"動態：{DYNAMIC_STATUS.get(review['dynamic_status'], review['dynamic_status'])}　"
-            "勾選＝同意在建議範圍內使用；未勾選＝不授權（預設）", curses.A_DIM)
-        line = 2
+            "勾選＝最後核准；未勾選＝不核准（預設）", curses.A_DIM)
+        granted = review["authorization"]
+        if granted is None:
+            task_line = "任務授權：未提供（越權判定為未判定）"
+        else:
+            names = "、".join(review_module.entry(c)["label"] for c in granted["authorized"]) or "全部不授權"
+            overreach = [i["label"] for i in normal + advanced if i["overreach"]]
+            task_line = (f"任務授權（掃描前確定）：{names}　越權："
+                         + ("、".join(overreach) if overreach else "無"))
+        put(screen, 2, 0, task_line, curses.A_BOLD if granted and any(
+            i["overreach"] for i in normal + advanced) else 0)
+        line = 3
         if danger:
-            put(screen, line, 0, "⚠ 建議不要使用此 Skill（有惡意跡象，按 i 檢視證據）",
+            put(screen, line, 0, ("⚠ 確認惡意：" + "、".join(b["label"] for b in review["behavior"]["behaviors"])
+                                  if confirmed_malicious(review) else "⚠ 建議不要使用此 Skill：有惡意跡象")
+                + "（按 i 檢視證據）",
                 curses.color_pair(2) | curses.A_BOLD if curses.has_colors() else curses.A_BOLD)
+            line += 1
+        if mode == "advanced" and wants_network(review):
+            put(screen, line, 0, "◆ 離線執行時它嘗試連網：按 n 用假連網重跑，觀察它想送出什麼", curses.A_BOLD)
             line += 1
         put(screen, line + 1, 0, f"普通權限（{len(normal)} 項）" if normal else "普通權限：本次未命中",
             curses.A_UNDERLINE)
@@ -570,11 +771,17 @@ def review_screen(screen, output, review, mode):
                 continue
             mark = "[x]" if item["granted"] else "[ ]"
             label = pad(item["label"], 20)
-            evidence = f"靜態 {len(item['static_locations'])} 處 · {DYNAMIC_LABELS[item['dynamic_status']]}"
+            evidence = (f"{pad(SOURCE_SHORT[item['static_source']], 10)} "
+                        f"{pad(DYNAMIC_LABELS[item['dynamic_status']], 14)}")
+            if review["authorization"] is not None:
+                evidence += " " + review_module.assessment.VERDICT_LABELS[item["verdict"]]
             text = f"  {mark} {label} {evidence}"
             if mode == "advanced":
                 share = pct(item["counts"][4]) if item["counts"] else "   — "
-                text = f"  {mark} {label} {item['permission']:<24} 良性 {share}  {evidence}"
+                text = (f"  {mark} {label} {item['permission']:<24} 良性 {share}  {evidence}  "
+                        + ",".join(item["owasp"]))
+            if item["overreach"]:
+                attr |= curses.color_pair(2) | curses.A_BOLD if curses.has_colors() else curses.A_BOLD
             put(screen, row_y + index, 0, text, attr)
         if rows and rows[cursor][0] == "item":
             current = rows[cursor][1]
@@ -582,7 +789,8 @@ def review_screen(screen, output, review, mode):
         if message:
             put(screen, height - 2, 0, message, curses.A_BOLD)
         put(screen, height - 1, 0, "↑↓ 移動  空白 勾選  Enter 詳情/展開  a 展開進階  m 普通/進階模式  w 儲存  "
-            + ("i 惡意證據  " if danger else "") + "Esc 返回", curses.A_DIM)
+            + ("i 惡意證據  " if danger else "i 假連網紀錄  " if evidence else "")
+            + ("n 假連網重跑  " if mode == "advanced" and wants_network(review) else "") + "Esc 返回", curses.A_DIM)
         screen.refresh()
 
         key = screen.get_wch()
@@ -597,8 +805,26 @@ def review_screen(screen, output, review, mode):
         elif key == "m":
             mode = "advanced" if mode == "normal" else "normal"
             expanded = mode == "advanced"
-        elif key == "i" and danger:
-            pager(screen, "⚠ 建議不要使用此 Skill", malicious_lines(review))
+        elif key == "i" and evidence:
+            pager(screen, title, malicious_lines(review))
+        elif key == "n" and mode == "advanced" and wants_network(review):
+            from .dynamic import fakenet
+
+            enabled, _ = fakenet.check(fresh=True)
+            if confirm(screen, [
+                    "用假連網重跑動態分析（進階）",
+                    "離線那輪觀察到它想連網。重跑時每個進入點會再跑一輪「假連網」：",
+                    "  • 所有 DNS 查詢都回應假位址，所有連線都由沙箱內的假伺服器接收並記錄內容",
+                    "  • 沙箱仍在自己的 network namespace，沒有任何資料離開主機",
+                    "  • 只有 SkillGuard 在 Skill 啟動前使用網路設定權限，之後全部丟棄",
+                    "  • HTTPS 只能看到目的主機名（SNI），看不到加密內容",
+                    "兩輪行為不同（例如連得上就停手）本身也會列為可疑。", "",
+                    ("主機目前已開啟假連網。" if enabled else
+                     "主機平常不開假連網：接下來會在終端機用 sudo 暫時開啟（可能要輸入密碼），"),
+                    ("" if enabled else "掃描結束後立刻自動移除。執行的指令會先顯示給你看。")],
+                    "確定用假連網重跑？ (y/N)"):
+                review["request"] = "fake_network"
+                return mode
         elif key in ENTER and kind == "item":
             pager(screen, "權限詳情", review_module.detail_lines(item))
         elif key == " " and kind == "item":
@@ -611,7 +837,9 @@ def review_screen(screen, output, review, mode):
                     guidance = item["guidance"]
                     reasons.append(f"「{item['label']}」是進階權限。" +
                                    (guidance["importance"] if guidance else ""))
-                if danger:
+                if confirmed_malicious(review):
+                    reasons.append("動態執行已確認此 Skill 有惡意行為。")
+                elif danger:
                     reasons.append("靜態分析建議不要使用此 Skill。")
                 if not reasons or confirm(screen, reasons + [f"建議範圍：{item['advice']}"],
                                                   "確定勾選（同意在建議範圍內授權）？ (y/N)"):
@@ -722,6 +950,10 @@ def menu(screen, state):
                 lines.append("  • 下載相依套件：pip 會在獨立沙箱中連網，只下載 wheel，skill 本身不連網。")
             if lines and not confirm(screen, ["本次掃描將："] + lines):
                 continue
+            if not state.static_only:
+                choice = authorization_screen(screen, state)
+                if choice is None:
+                    continue
             return "run"
         elif name in ("target", "output", "deps_dir") and key == "e":
             typed = edit_line(screen, "路徑: ", getattr(state, name))
@@ -785,6 +1017,27 @@ def fetch_into_input(state):
         pass
 
 
+def ask_on_terminal(lines):
+    print()
+    for line in lines:
+        print(line)
+    try:
+        return input("這次掃描要暫時開啟嗎？ [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
+def run_with_fake_network(command):
+    """Enable the fake network for this one scan (asking first), run it, then remove it."""
+    from .dynamic import fakenet
+
+    with fakenet.temporarily_enabled(ask_on_terminal) as (available, reason):
+        if not available:
+            print(f"假連網未開啟（{reason}），這次只跑離線。", flush=True)
+        environment = dict(os.environ, **{fakenet.MANAGED: "1"}) if available else None
+        return subprocess.run(command, stdin=subprocess.DEVNULL, env=environment).returncode
+
+
 def main(argv=None):
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         sys.exit("The interactive menu needs a terminal. Use `skillguard scan ...` in scripts.")
@@ -793,16 +1046,20 @@ def main(argv=None):
     settings = settings_module.Settings()
     state = State(settings)
     while True:
-        action = curses.wrapper(menu, state)
+        action = "run" if state.fake_network else curses.wrapper(menu, state)
         if action == "quit":
             return 0
         if action == "fetch":
             fetch_into_input(state)
             continue
         command = state.command()
+        fake_network, state.fake_network = state.fake_network, False  # one rerun only
         print("$ skillguard " + subprocess.list2cmdline(command[3:]), flush=True)
         try:
-            code = subprocess.run(command, stdin=subprocess.DEVNULL).returncode
+            if fake_network:
+                code = run_with_fake_network(command)
+            else:
+                code = subprocess.run(command, stdin=subprocess.DEVNULL).returncode
         except KeyboardInterrupt:
             code = 130
         print(f"\n[exit {code}] " + ("完成。" if code == 0 else "失敗。"))

@@ -10,6 +10,7 @@ interactive menu; command lines stay explicit so scripts are reproducible.
 
 import json
 import os
+import re
 from pathlib import Path
 
 HISTORY = 20
@@ -18,6 +19,8 @@ FORMATS = ("all", "json", "markdown")
 LANGUAGES = ("zh-TW", "en")
 GRANTS = ("host_env", "network", "skill_write", "workspace_exec")
 USER_MODES = ("normal", "advanced")
+LLM_BACKENDS = ("none", "claude", "codex", "api")
+MODEL_NAME = r"[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}"
 
 # key: (default, kind, constraint, zh-TW label)
 SPEC = {
@@ -28,12 +31,19 @@ SPEC = {
     "sandbox.timeout_seconds": (10, "int", (1, 600), "每個進入點執行逾時 (秒)"),
     "sandbox.memory_mb": (256, "int", (64, 65_536), "Python/Shell 記憶體上限 (MB)"),
     "sandbox.node_memory_mb": (2048, "int", (1024, 65_536), "Node.js 記憶體上限 (MB)"),
+    "sandbox.decoy": ("on", "choice", ("on", "off"), "誘餌環境（假的使用者檔案與 DNS，讓惡意行為現形）"),
     "defaults.format": ("all", "choice", FORMATS, "選單預設：報告格式"),
     "defaults.language": ("zh-TW", "choice", LANGUAGES, "選單預設：報告語言"),
     "defaults.deps": ("none", "choice", MODES, "選單預設：安裝相依套件"),
     "defaults.allow": ([], "list", GRANTS, "選單預設：勾選的沙箱權限"),
     "defaults.user_mode": ("normal", "choice", USER_MODES, "權限審查模式（normal 普通／advanced 進階）"),
     "deps.dir": ("", "path", None, "隔離套件庫路徑（空白＝預設）"),
+    "llm.backend": ("none", "choice", LLM_BACKENDS, "AI 模型（none／claude 訂閱／codex 訂閱／api 金鑰）"),
+    "llm.model": ("", "text", MODEL_NAME, "AI 模型名稱（空白＝後端預設）"),
+    "llm.static": ("on", "choice", ("on", "off"), "AI 靜態輔助（推測意圖與權限）"),
+    "llm.agent": ("on", "choice", ("on", "off"), "AI 動態驅動（模型扮演 Agent 執行 Skill）"),
+    "llm.max_turns": (6, "int", (1, 12), "AI 動態驅動最多回合"),
+    "llm.timeout_seconds": (300, "int", (30, 1800), "AI 每次呼叫逾時 (秒)"),
 }
 DEFAULTS = {key: spec[0] for key, spec in SPEC.items()}
 
@@ -73,6 +83,11 @@ def parse(key, raw):
         if unknown:
             raise ValueError(f"{key} accepts: {', '.join(constraint)}")
         return items
+    if kind == "text":
+        value = str(raw).strip()
+        if value and not re.fullmatch(constraint, value):
+            raise ValueError(f"{key} has characters that are not allowed")
+        return value
     if not isinstance(raw, str):
         raise ValueError(f"{key} must be a path")
     return str(Path(raw).expanduser().absolute()) if raw.strip() else ""
@@ -81,7 +96,7 @@ def parse(key, raw):
 def show(key, value):
     if SPEC[key][1] == "list":
         return ", ".join(value) or "（無）"
-    if SPEC[key][1] == "path":
+    if SPEC[key][1] in ("path", "text"):
         return value or "（預設）"
     return str(value)
 
@@ -168,6 +183,11 @@ class Settings:
                 "max_file_bytes": self["limits.max_file_mb"] * 1024 * 1024,
                 "max_total_bytes": self["limits.max_total_mb"] * 1024 * 1024,
                 "max_depth": self["limits.max_depth"]}
+
+    def llm_options(self):
+        return {"backend": self["llm.backend"], "model": self["llm.model"],
+                "static": self["llm.static"] == "on", "agent": self["llm.agent"] == "on",
+                "max_turns": self["llm.max_turns"], "timeout": self["llm.timeout_seconds"]}
 
     def sandbox_limits(self):
         return {"timeout_seconds": self["sandbox.timeout_seconds"],

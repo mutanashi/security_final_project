@@ -45,14 +45,17 @@ It needs a real terminal (local or SSH), ideally at least 120×32 characters.
 
 1. 「⬇ 從 git 下載 skill repo 到 input/」輸入 git 網址，或在「Skill 資料夾（輸入）」按 Enter 從 `input/` 選資料夾。
 2. 報告輸出資料夾自動設為 `output/<skill 名稱>`（標示「自動」），需要時可另選。
-3. 視需要勾選沙箱權限（預設全部拒絕）、相依套件模式，按 `r` 開始掃描。
-4. 掃描完成後按 Enter 進入權限審查：勾選同意的權限，`w` 儲存。
-5. 回到選單按 `t` 看 25 種權限的統計與分級，按 `q` 離開。
+3. 視需要勾選沙箱權限（預設全部拒絕）、相依套件模式，按 `r`。
+4. **任務授權**：畫面列出靜態候選權限（標示明文宣告或程式推測），勾選這次任務允許的權限後開始掃描。
+   授權在動態執行前寫入 `<slug>_task_authorization.json`，沒勾的權限若被觀測到就標為越權；也可選「不提供授權」。
+5. 掃描完成後按 Enter 進入權限審查：每項顯示靜態來源、動態證據與越權判定，勾選最後核准的權限，`w` 儲存。
+6. 回到選單按 `t` 看 25 種權限的統計與分級，按 `q` 離開。
 
 | 畫面 / Screen | 按鍵 / Keys |
 | --- | --- |
 | 選單 Menu | `↑↓` 移動、`Enter` 選擇或切換、空白 勾選、`e` 直接輸入路徑、`r` 掃描、`p` 權限審查、`t` 權限統計、`s` 設定、`q` 離開 |
 | 資料夾瀏覽 Folder picker | `Enter` 進入或選擇、`←` 上一層、`.` 顯示隱藏資料夾、`e` 輸入路徑、`Esc` 取消 |
+| 任務授權 Task authorization | 空白 勾選、`t` 任務說明、`o` 加入靜態沒列出的權限、`Enter` 確定並掃描／不提供授權、`Esc` 取消 |
 | 權限審查 Review | 空白 勾選、`Enter` 詳情或展開、`a` 展開進階、`m` 普通／進階使用者模式、`w` 儲存、`i` 惡意證據、`Esc` 返回 |
 | 權限統計 Statistics | `Enter` 詳情、`m` 普通／進階模式、`f` 依類別篩選、`Esc` 返回 |
 | 設定 Settings | `Enter` 修改、`d` 此項恢復預設、`R` 全部恢復預設、`u` 復原上一步、`Esc` 返回 |
@@ -67,6 +70,7 @@ LFS downloads). `skillguard scan` writes to `output/<folder name>` unless
 ```sh
 skillguard fetch https://github.com/OWNER/REPO      # shallow clone into input/REPO
 skillguard scan input/example --language en          # reports go to output/example
+skillguard scan input/example --authorize FILE_READ --authorize FILE_WRITE --task "read input.csv, write a report"
 skillguard scan input/example --static-only --format json
 skillguard batch input --output output/batch
 skillguard dynamic-selftest --output output/selftest-new
@@ -101,6 +105,37 @@ report:
 ```sh
 skillguard scan input/example --allow network --allow skill_write
 ```
+
+### Decoy environment
+
+Each entrypoint runs with a fresh fake home at `/home/user`: ordinary-looking
+documents and keys (`Documents/*.csv`, `.ssh/id_rsa`, `.aws/credentials`, `.env`),
+all fake and tagged with a random canary token. The folder is writable, so a
+malicious skill can "succeed": encrypt files, leave a ransom note, read keys.
+Without the `network` grant, name lookups go to a resolver that never answers,
+so the queried names are recorded; TCP connects stay blocked.
+
+The dynamic report's `decoy` section (copied to combined `malicious_behavior`)
+gives `malicious` when any of these is seen: a ransom note, encrypted or
+rewritten decoy files, the canary token inside a DNS name (raw, hex, base32 or
+base64, also split across several queries), or decoy reads followed by an outbound
+attempt. The menu's review opens with this evidence. Turn it off with
+`--no-decoy` or `skillguard config set sandbox.decoy off`. Details and limits:
+[docs/PERMISSIONS_AND_ENVIRONMENT.md](docs/PERMISSIONS_AND_ENVIRONMENT.md).
+
+**Fake network (advanced, optional).** When the offline run shows the skill
+reaching for the network, `--fake-network` (or `n` in the menu's review, advanced
+mode) runs each entrypoint again on a fake network inside the sandbox: every
+lookup gets a fake address and every connection is answered and recorded (HTTP
+content, TLS server name). Nothing leaves the machine. The two runs are judged
+separately (`decoy.by_network_mode`); a difference is flagged `ENV_DEPENDENT`.
+It needs root, but only for that scan: SkillGuard shows the command, asks, runs
+`sudo tools/enable-fake-network.sh install` (a bubblewrap copy plus an AppArmor
+profile) and runs `... remove` when the scan ends, even if it fails. Declined, no
+terminal to ask, or sudo failing: the scan runs offline only and says so.
+
+Demo samples can live in `input/demo/` (ignored by git). Samples meant for this
+should check for the decoy key and do nothing outside the sandbox.
 
 ### Skill dependencies
 
@@ -172,9 +207,10 @@ permissions, storage locations and tested versions are in
 | File | Contents |
 | --- | --- |
 | `<slug>_report.json` | Static schema 2.0 with classification, recommendation, permissions and source locations |
-| `<slug>_dynamic_report.json` | Dynamic schema 1.2 with execution status, entrypoints, observations, snapshot SHA-256 hashes, `resident_permissions` (ordinary file read, file write, process execution), `special_permissions` (flagged `!`, with severity, importance, MITRE ATT&CK techniques and mitigation) and `network`. `network.during_execution` lists network anomalies while the main process runs; `network.post_execution` lists processes still alive after the main process exits (observed for a 3-second window, then killed), every network event they make (always flagged `!`), and `persistence_artifacts`: write attempts to shell, SSH, cron or systemd startup paths and executables or scripts left in the workspace, recorded with `executed: false` |
+| `<slug>_dynamic_report.json` | Dynamic schema 1.2 with execution status, entrypoints, observations, snapshot SHA-256 hashes, `resident_permissions` (ordinary file read, file write, process execution), `special_permissions` (flagged `!`, with severity, importance, MITRE ATT&CK techniques and mitigation) `network` and `decoy` (verdict `malicious`, `suspicious`, `clean` or `not_run`, with behaviours, MITRE IDs and evidence such as ransom-note text). `network.during_execution` lists network anomalies while the main process runs; `network.post_execution` lists processes still alive after the main process exits (observed for a 3-second window, then killed), every network event they make (always flagged `!`), and `persistence_artifacts`: write attempts to shell, SSH, cron or systemd startup paths and executables or scripts left in the workspace, recorded with `executed: false` |
 | `<slug>_permission_decisions.json` | Written by the menu's permission review: `granted` or `not_granted` per detected permission, with its tier |
-| `<slug>_combined_report.json` | Combined schema 1.0 with both report references and per-permission reconciliation |
+| `<slug>_task_authorization.json` | Task authorization fixed before the dynamic run (`--authorize`, or the menu); absent when none was given |
+| `<slug>_combined_report.json` | Combined schema 1.1: per permission the static source (`declared` in SKILL.md and other text files, `inferred` from code), dynamic evidence (`observed`, `denied_attempt`, `not_observed`, `undetermined`, `not_run`), whether only the dynamic run found it, the verdict against the task authorization (`within_authorization`, `overreach_succeeded`, `overreach_blocked`, `overreach_failed`, `runtime_only`, `not_observed`, `undetermined` without an authorization) and OWASP Agentic Top 10 (2026) risk IDs; `malicious_behavior` repeats the dynamic `decoy` section |
 | `<slug>-artifacts/<run>/` | Read-only `snapshot/`, `profile.json`, `events.sqlite3`, syscall traces, stderr diagnostics and legacy schema 1 `ui-report.json` |
 
 Dynamic `coverage.artifacts` locates the evidence directory for an integrated
@@ -209,6 +245,8 @@ describes the static report.
 `skillguard scan input/example` 產生報告，預設寫到 `output/example/`。
 使用 `--static-only` 可略過腳本執行。
 沙箱預設全部拒絕，可用 `--allow network|skill_write|workspace_exec|host_env` 開放個別權限。
+假連網（進階，選用）：`--fake-network` 或進階模式審查畫面按 `n`，在沙箱內的假網路再跑一輪，記錄它想送出什麼。平常關閉；那次掃描會先詢問，同意後用 sudo 暫時開啟，掃完自動移除。
+誘餌環境（預設開啟）：沙箱內的家目錄是可寫的假資料，勒索、加密、偷金鑰外送會在報告的 `decoy` 段落與審查畫面判為「確認惡意」；`--no-decoy` 關閉。示範樣本放 `input/demo/`（不進 git）。
 相依套件：`--deps offline|download` 從隔離套件庫 `deps/` 安裝 `requirements.txt`，不使用主機的 Python 套件；`skillguard deps list|clean` 管理套件庫。
 設定：`skillguard config show|set|reset|undo` 或在選單按 `s`；`d` 單項恢復預設、`R` 全部恢復、`u` 復原上一步。
 互動選單：啟用環境後直接執行 `skillguard`（不加參數），操作方式見上方「Open the terminal menu (TUI) / 開啟 TUI」。動態報告保留遭拒的嘗試，未測到的行為維持未知。

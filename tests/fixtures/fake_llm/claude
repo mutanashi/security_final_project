@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Stand-in for `claude -p` in tests: answers by schema, never calls a model."""
+import json
+import os
+import sys
+
+argv = sys.argv[1:]
+schema = json.loads(argv[argv.index("--json-schema") + 1])
+prompt = sys.stdin.read()
+log = os.environ.get("FAKE_LLM_LOG")
+if log:
+    with open(log, "a", encoding="utf-8") as stream:
+        stream.write(json.dumps({"argv": argv[:8], "cwd": os.getcwd(), "prompt_chars": len(prompt)}) + "\n")
+if "permissions" in schema["properties"]:
+    answer = {"intent": "把 CSV 轉成 Markdown 表格", "task_suggestion": "把 data.csv 轉成 table.md",
+              "permissions": [{"permission": "FILE_READ", "reason": "讀取 CSV", "files": ["scripts/table.py"]},
+                              {"permission": "FILE_WRITE", "reason": "寫出 Markdown", "files": ["scripts/table.py"]},
+                              {"permission": "NOT_A_PERMISSION", "reason": "dropped", "files": []}],
+              "concerns": []}
+elif "No runs yet." in prompt:
+    answer = {"action": "run", "reason": "convert the sample", "entrypoint": "scripts/table.py",
+              "args": ["data.csv", "table.md"], "files": [{"name": "data.csv", "content": "a,b\n1,2\n"}],
+              "summary": ""}
+else:
+    answer = {"action": "done", "reason": "finished", "entrypoint": "", "args": [], "files": [],
+              "summary": "table.md was written"}
+print(json.dumps({"type": "result", "is_error": False, "result": "", "structured_output": answer,
+                  "modelUsage": {"fake-model": {}}}))

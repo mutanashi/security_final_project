@@ -58,6 +58,9 @@ def build_report(result: dict[str, Any]) -> dict[str, Any]:
         "permissions": list(by_permission.values()),
         "malicious_indicators": malicious_indicators,
         "warnings": result["warnings"],
+        # Per-file hashes so a dynamic report can be bound to the same Skill content.
+        "skill_files": [{"path": item["path"], "sha256": item["sha256"]}
+                        for item in result.get("files", []) if item.get("sha256")],
     }
 
 

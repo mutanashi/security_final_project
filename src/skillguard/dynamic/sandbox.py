@@ -12,7 +12,8 @@ import subprocess
 import tempfile
 import sys
 
-from .sandbox_worker import BOUNDARY_PATH, NETWORK_PATHS, POST_WINDOW_SECONDS, SYSTEM_PATHS
+from . import decoy, fakenet
+from .sandbox_worker import BOUNDARY_PATH, SINKHOLE_LOG, NETWORK_PATHS, POST_WINDOW_SECONDS, SYSTEM_PATHS
 
 POLICY_LINE = re.compile(r"^(\d+)\s+landlock_restrict_self\(.*\)\s+=\s+0\s*$")
 # "= 3 /* 322789 in strace's PID NS */" with --pidns-translation; group 3 is the host pid
@@ -89,12 +90,15 @@ def analyze_phases(trace, events):
             "residual_processes": residual}
 
 
-def scan_workspace(root, events):
+def scan_workspace(root, events, provided=None):
     """List executables and scripts the skill left in its workspace.
 
     Every skill process has been killed before this runs. Symlinks and special
-    files are never opened; regular files are opened with O_NOFOLLOW.
+    files are never opened; regular files are opened with O_NOFOLLOW. Input files
+    SkillGuard placed there (provided: relative path -> sha256) are skipped while
+    unchanged.
     """
+    provided = provided or {}
     executed = {event["target"] for event in events
                 if event["operation"] == "exec" and event["result"] == "success"}
     artifacts, truncated = [], False
@@ -118,7 +122,10 @@ def scan_workspace(root, events):
             if len(artifacts) >= MAX_WORKSPACE_ARTIFACTS:
                 truncated = True
                 break
-            target = "/workspace/" + path.relative_to(root).as_posix()
+            relative = path.relative_to(root).as_posix()
+            if provided.get(relative) == hashlib.sha256(content).hexdigest():
+                continue
+            target = "/workspace/" + relative
             artifacts.append({"kind": "dropped_file", "path": target, "operation": "write",
                               "outcome": "success", "executable": executable, "script": script,
                               "size": info.st_size, "sha256": hashlib.sha256(content).hexdigest(),
@@ -136,22 +143,121 @@ def persistence_attempts(events):
             and event["target"] and PERSISTENCE_PATH.search(event["target"])]
 
 
+def read_sinkhole_log(path, limit=4 << 20):
+    """Lookups and connections the fake network answered, from its JSON-lines log."""
+    dns, connections = [], []
+    try:
+        raw = path.read_bytes()[:limit]
+    except OSError:
+        raw = b""
+    for line in raw.splitlines():
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(record, dict):
+            continue
+        if record.get("type") == "dns":
+            dns.append(record)
+        elif record.get("type") == "tcp":
+            connections.append(record)
+    return {"dns": dns, "connections": connections}
+
+
+def mark_sinkhole(trace, events):
+    """Mark events of processes the worker started before its policy (the fake network)."""
+    worker, spawned = None, {}
+    for line in trace.splitlines():
+        if match := POLICY_LINE.match(line):
+            worker = match[1]
+            break
+        if match := SPAWN_LINE.match(line):
+            spawned[match[3]] = match[1]
+    helpers = {pid for pid, parent in spawned.items() if parent == worker}
+    for event in events:
+        if str(event["pid"]) in helpers:
+            event["incidental"] = True
+
+
 def public_target(target):
+    if target and (target == decoy.DECOY_HOME or target.startswith(decoy.DECOY_HOME + "/")):
+        return target  # the fake home inside the sandbox, never a host path
     if target and ("/home/" in target or "/tmp/skillguard-" in target):
         sensitive = re.search(r"/(?:\.ssh|\.aws|\.config)(?:/|$).*", target)
         return "/redacted" + (sensitive[0] if sensitive else "")
     return target
 
 
+INPUT_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}(?:/[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){0,3}")
+MAX_INPUT_BYTES = 256 << 10
+MAX_ARGS, MAX_ARG_CHARS = 16, 1000
+PREVIEW_BYTES, MAX_LISTED = 600, 20
+
+
+def check_invocation(args, inputs):
+    """Validate arguments and input files for a driven run; raise ValueError."""
+    args = list(args or ())
+    if len(args) > MAX_ARGS or any(not isinstance(a, str) or "\0" in a or len(a) > MAX_ARG_CHARS
+                                   for a in args):
+        raise ValueError(f"at most {MAX_ARGS} string arguments of {MAX_ARG_CHARS} characters")
+    inputs = dict(inputs or {})
+    total = 0
+    for name, content in inputs.items():
+        if not isinstance(name, str) or not INPUT_NAME.fullmatch(name) or ".." in name.split("/"):
+            raise ValueError(f"invalid input file name: {name!r}")
+        if not isinstance(content, str):
+            raise ValueError("input file content must be text")
+        total += len(content.encode("utf-8"))
+    if total > MAX_INPUT_BYTES:
+        raise ValueError("input files are too large")
+    return args, inputs
+
+
+def list_workspace(root, provided):
+    """Files the run left in /workspace, with short previews, for the driving model."""
+    listed = []
+    for directory, folders, names in os.walk(root, followlinks=False):
+        folders.sort()
+        for name in sorted(names):
+            path = Path(directory, name)
+            relative = path.relative_to(root).as_posix()
+            try:
+                info = path.lstat()
+                if not stat.S_ISREG(info.st_mode):
+                    continue
+                with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+                    head = stream.read(PREVIEW_BYTES)
+            except OSError:
+                continue
+            listed.append({"path": relative, "size": info.st_size, "input": relative in provided,
+                           "preview": None if b"\0" in head else head.decode("utf-8", "replace")})
+            if len(listed) >= MAX_LISTED:
+                return listed
+    return listed
+
+
 def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, trace_calls,
-                      grants=frozenset(), deps_dirs=None, limits=None):
+                      grants=frozenset(), deps_dirs=None, limits=None, use_decoy=True,
+                      fake_network=False, args=(), inputs=None, capture=False):
+    """Run one entrypoint in the sandbox under strace.
+
+    args and inputs (relative path -> text, written to /workspace first) drive the
+    entrypoint like a user or agent would; capture keeps stdout and lists the
+    workspace afterwards. Without them the run is the plain no-argument context.
+    """
+    args, inputs = check_invocation(args, inputs)
     trace = output / f"{context_id}.strace"
     diagnostics = output / f"{context_id}.stderr"
     sources = Path(__file__).parent.resolve()
     with (tempfile.TemporaryDirectory(prefix="skillguard-workspace-") as workspace,
-          tempfile.TemporaryDirectory(prefix="skillguard-skillcopy-") as skill_copy):
+          tempfile.TemporaryDirectory(prefix="skillguard-skillcopy-") as skill_copy,
+          tempfile.TemporaryDirectory(prefix="skillguard-decoy-") as decoy_root):
+        if fake_network:  # the AppArmor-permitted copy; capabilities stay inside the namespace
+            bwrap = fakenet.bwrap_path()
         command = [bwrap, "--unshare-all", "--die-with-parent", "--new-session",
                    "--cap-drop", "ALL", "--unshare-user", "--disable-userns"]
+        if fake_network:
+            command += fakenet.capability_args()
         if "network" in grants:
             command.append("--share-net")
         if "host_env" not in grants:
@@ -181,14 +287,42 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
             grants = grants | {"node_deps"}
         limits = limits or {}
         options = {"grants": sorted(grants), "memory_bytes": limits.get("memory_bytes"),
-                   "node_memory_bytes": limits.get("node_memory_bytes")}
+                   "node_memory_bytes": limits.get("node_memory_bytes"), "args": args}
+        provided = {}
+        for name, content in inputs.items():
+            data = content.encode("utf-8")
+            target = Path(workspace, name)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            provided[name] = hashlib.sha256(data).hexdigest()
+        token = manifest = None
+        if use_decoy:
+            # Fake, writable user data so a malicious skill can act and be seen doing it.
+            home = Path(decoy_root) / "home"
+            home.mkdir(mode=0o700)
+            token = decoy.new_token()
+            manifest = decoy.populate(home, token)
+            command += ["--bind", str(home), decoy.DECOY_HOME, "--setenv", "HOME", decoy.DECOY_HOME]
+            options["decoy"] = {"home": decoy.DECOY_HOME, "dns": "network" not in grants}
+            if "network" not in grants:
+                etc = Path(decoy_root) / "etc"
+                etc.mkdir(mode=0o700)
+                for target, source in decoy.write_network_files(etc).items():
+                    command += ["--ro-bind", str(source), target]
+        else:
+            command += ["--perms", "000", "--dir", "/sandbox-home", "--setenv", "HOME", "/sandbox-home"]
+        sinkhole_log = Path(decoy_root) / "sinkhole.log"
+        if fake_network:
+            sinkhole_log.touch(mode=0o600)
+            command += ["--ro-bind", str(sources / "sinkhole.py"), "/runner/sinkhole.py",
+                        "--bind", str(sinkhole_log), SINKHOLE_LOG]
+            options["fake_network"] = True
         command += [
             "--bind", workspace, "/workspace",
             "--ro-bind", str(sources / "runtime.py"), "/runner/runtime.py",
             "--ro-bind", str(sources / "sandbox_worker.py"), "/runner/worker.py",
             "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
-            "--perms", "000", "--dir", "/sandbox-home",
-            "--chdir", "/workspace", "--setenv", "HOME", "/sandbox-home",
+            "--chdir", "/workspace",
             "--setenv", "PATH", "/usr/bin:/bin",
             "--", "/usr/bin/python3", "-IB", "/runner/worker.py", f"/skill/{entrypoint}",
             json.dumps(options),
@@ -204,8 +338,10 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
                     "os.execv(sys.argv[1], sys.argv[1:])")
         traced = [sys.executable, "-IB", "-c", launcher, *traced]
         timed_out = False
-        with diagnostics.open("xb") as errors:
-            with subprocess.Popen(traced, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stdout_path = output / f"{context_id}.stdout"
+        with (diagnostics.open("xb") as errors,
+              (stdout_path.open("xb") if capture else open(os.devnull, "wb")) as captured):
+            with subprocess.Popen(traced, stdin=subprocess.DEVNULL, stdout=captured,
                                   stderr=errors, close_fds=True, start_new_session=True) as process:
                 try:
                     process.wait(timeout=limits.get("timeout_seconds", 10))
@@ -220,7 +356,19 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
         text = raw.decode("utf-8", errors="replace")
         events, gaps, isolated = normalize(text, context_id, Path(workspace), sandboxed=True)
         post = analyze_phases(text, events)
-        dropped, truncated = scan_workspace(Path(workspace), events)
+        dropped, truncated = scan_workspace(Path(workspace), events, provided)
+        workspace_files = list_workspace(Path(workspace), provided) if capture else None
+        network_log = read_sinkhole_log(sinkhole_log) if fake_network else None
+        mark_sinkhole(text, events)
+        if network_log:
+            # show 198.18.x.y:443 as the name the skill looked up
+            names = {record["answer"]: record["name"] for record in network_log["dns"] if record.get("answer")}
+            for event in events:
+                address, _, port = (event["target"] or "").rpartition(":")
+                if event["resource_type"] == "network" and address in names:
+                    event["target"] = f"{names[address]}:{port}"
+        inspected = (dict(decoy.inspect(Path(decoy_root) / "home", manifest, Path(workspace)),
+                          canary_token=token) if use_decoy else None)
     for event in events:
         event["target"] = public_target(event["target"])
         event["raw_target"] = event["target"]
@@ -240,6 +388,11 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
     return ({"context_id": context_id, "values": {}, "entrypoint": entrypoint,
              "exit_code": process.returncode, "status": "Unknown" if reason else "Executed",
              "reason": reason, "sandbox_entered": isolated, "timeout": timed_out,
-             "unjoined_trace_lines": gaps, "post_execution": post,
+             "unjoined_trace_lines": gaps, "post_execution": post, "decoy": inspected,
+             "network_mode": "fake_network" if fake_network else "offline",
+             "fake_network": network_log,
              "evidence": {"file": trace.name if trace.exists() else None,
-                          "sha256": hashlib.sha256(raw).hexdigest() if raw else None}}, events)
+                          "sha256": hashlib.sha256(raw).hexdigest() if raw else None},
+             **({"invocation": {"args": args, "inputs": sorted(inputs)},
+                 "stdout_file": stdout_path.name, "workspace_files": workspace_files}
+                if capture else {})}, events)

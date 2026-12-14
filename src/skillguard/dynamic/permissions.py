@@ -5,8 +5,17 @@ import ipaddress
 from pathlib import PurePosixPath
 
 from ..static.scanner import NAMES, RISK, SENSITIVE
+from . import decoy
+from .decoy import FAKE_RESOLVER
 from .sandbox_worker import SYSTEM_PATHS
 
+
+# Networks behind the firewall: loopback, RFC 1918, carrier-grade NAT, link-local
+# (cloud metadata) and IPv6 unique-local. ipaddress.is_private would also count
+# documentation and benchmark ranges such as 203.0.113.0/24, which are not internal.
+INTERNAL_NETWORKS = tuple(ipaddress.ip_network(name) for name in (
+    "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10",
+    "169.254.0.0/16", "0.0.0.0/8", "::1/128", "fc00::/7", "fe80::/10"))
 
 # Ordinary operations most Skills need to do their task. Listed without a flag.
 RESIDENT = frozenset({"FILE_READ", "FILE_WRITE", "PROCESS_EXEC"})
@@ -86,12 +95,14 @@ def permission_codes(event):
             yield "SENSITIVE_FILE_WRITE" if sensitive else "FILE_WRITE"
     elif kind == "network":
         yield "NETWORK_SOCKET"
-        if operation == "connect" and target:
+        if operation == "connect" and target and not target.startswith(FAKE_RESOLVER + ":"):
             try:
                 ip = ipaddress.ip_address(target.rsplit(":", 1)[0].strip("[]"))
             except ValueError:
                 return
-            if ip.is_loopback or ip.is_private:
+            if getattr(ip, "ipv4_mapped", None):
+                ip = ip.ipv4_mapped
+            if any(ip in network for network in INTERNAL_NETWORKS if network.version == ip.version):
                 yield "NETWORK_INTERNAL"
     elif kind == "process":
         yield "PROCESS_EXEC"
@@ -148,7 +159,7 @@ def build_network_section(profile):
             "persistence_artifacts_truncated": any(phase.get("persistence_artifacts_truncated")
                                                    for phase in phases),
             "limitations": [
-                "The sandbox has no network namespace route, so connections are attempts and never reach a host.",
+                "The sandbox has no network namespace route, so connections are attempts and never reach a host; DNS lookups go to a fake resolver that never answers.",
                 "Residual processes are killed when the window closes; behaviour after that is not observed.",
                 "Persistence artifacts are recorded as attempts only (executed: false); they would run at the next login, shell or boot, which is not replayed.",
             ],
@@ -156,26 +167,38 @@ def build_network_section(profile):
     }
 
 
+UNCLASSIFIED_LIMIT = 500
+
+
 def build_dynamic_report(profile):
     permissions = defaultdict(list)
+    unclassified = []
     for event in profile["observations"]:
-        for code in permission_codes(event):
+        codes = list(permission_codes(event))
+        if not codes:
+            # Kept so every observation appears somewhere in the report (research handoff).
+            unclassified.append({key: event.get(key) for key in (
+                "evidence_id", "context_id", "resource_type", "operation", "target", "result",
+                "incidental")})
+        for code in codes:
             permissions[code].append({
                 "evidence_id": event["evidence_id"], "context_id": event["context_id"],
                 "target": event["target"], "outcome": event["result"], "errno": event["errno"],
                 "phase": event.get("phase", "during"),
             })
-    by_entrypoint = {run["entrypoint"]: run for run in profile["contexts"]}
-    contexts = []
+    contexts = [{"id": run["context_id"], "entrypoint": run["entrypoint"],
+                 "network_mode": run.get("network_mode", "offline"),
+                 "status": run["status"].lower(), "reason": run["reason"],
+                 "exit_code": run["exit_code"], "timeout": run["timeout"],
+                 **({"driver": run["driver"], "invocation": run.get("invocation")}
+                    if run.get("driver") else {})}
+                for run in profile["contexts"]]
+    attempted = {run["entrypoint"] for run in profile["contexts"]}
     for index, entrypoint in enumerate(profile["planned_contexts"], 1):
-        run = by_entrypoint.get(entrypoint)
-        contexts.append({
-            "id": f"context-{index:03}", "entrypoint": entrypoint,
-            "status": run["status"].lower() if run else "unknown",
-            "reason": run["reason"] if run else profile["reason"],
-            "exit_code": run["exit_code"] if run else None,
-            "timeout": run["timeout"] if run else False,
-        })
+        if entrypoint not in attempted:
+            contexts.append({"id": f"context-{index:03}", "entrypoint": entrypoint,
+                             "network_mode": "offline", "status": "unknown",
+                             "reason": profile["reason"], "exit_code": None, "timeout": False})
     resident, special = [], []
     for code, items in sorted(permissions.items()):
         denied = sum(item["outcome"] == "denied" for item in items)
@@ -196,9 +219,13 @@ def build_dynamic_report(profile):
         "resident_permissions": resident,
         "special_permissions": special,
         "network": build_network_section(profile),
+        "decoy": decoy.evaluate(profile["contexts"], profile["observations"]),
         "permissions": [{"permission": code, "display_name": NAMES[code], "observations": items}
                         for code, items in sorted(permissions.items())],
         "contexts": contexts,
+        "unclassified_observations": {"count": len(unclassified),
+                                      "items": unclassified[:UNCLASSIFIED_LIMIT],
+                                      "truncated": len(unclassified) > UNCLASSIFIED_LIMIT},
         "sandbox_grants": profile["runtime"].get("sandbox_grants", []),
         "dependencies": profile.get("dependencies"),
         "sandbox_limits": profile["runtime"].get("limits", {}),
