@@ -2,8 +2,8 @@
 
 # name -> (zh-TW label, English label, warning shown next to the checkbox)
 PERMISSIONS = {
-    "network": ("允許網路連線", "Allow network access",
-                "共享主機網路並允許 TCP connect；skill 可能外傳資料。"),
+    "network": ("（進階）允許真實網路連線", "(advanced) Allow real network access",
+                "共享主機網路並允許 TCP connect；skill 可能真的外傳資料。要看連網行為建議改用假連網。"),
     "skill_write": ("允許寫入 skill 目錄（隔離副本）", "Allow writes to the skill directory (isolated copy)",
                     "寫入的是每次執行的暫存副本，不影響原始 skill 與快照。"),
     "workspace_exec": ("允許執行 workspace 中產生的檔案", "Allow executing files created in the workspace",

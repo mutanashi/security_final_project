@@ -710,7 +710,7 @@ class MenuCommandTest(unittest.TestCase):
         self.assertIn("--static-only", command)
         self.assertNotIn("--allow", command)
 
-    def test_host_environment_is_advanced_only(self):
+    def test_host_resources_are_advanced_only(self):
         sys.path.insert(0, str(ROOT / "src"))
         from skillguard import settings as settings_module, tui
 
@@ -719,11 +719,13 @@ class MenuCommandTest(unittest.TestCase):
         state.target, state.output = "in", "out"
         state.grants = {"host_env", "network"}
         state.user_mode = "normal"
-        self.assertNotIn("host_env", {key for key, _, _ in state.items()})
-        self.assertNotIn("host_env", state.command())  # a saved default never applies unseen
+        for grant in ("host_env", "network"):
+            self.assertNotIn(grant, {key for key, _, _ in state.items()})
+            self.assertNotIn(grant, state.command())  # a saved default never applies unseen
         state.user_mode = "advanced"
-        self.assertIn("host_env", {key for key, _, _ in state.items()})
-        self.assertIn("host_env", state.command())
+        for grant in ("host_env", "network"):
+            self.assertIn(grant, {key for key, _, _ in state.items()})
+            self.assertIn(grant, state.command())
 
     def test_menu_passes_dependency_options(self):
         sys.path.insert(0, str(ROOT / "src"))

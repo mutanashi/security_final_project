@@ -385,6 +385,12 @@ def _verify(args, settings, default_store):
         destination = artifact_root / ("verify-" + Path(staging).name.removeprefix(".pending-"))
         run.rename(destination)
     result["artifacts"] = destination.relative_to(output).as_posix()
+    # Each round keeps its own copy, so the analysis report can show how the
+    # approvals and the outcome changed from round to round.
+    rounds = sorted(artifact_root.glob("verify-*/verification_report.json"),
+                    key=lambda item: item.stat().st_mtime)
+    result["round"] = len(rounds) + 1
+    write_json_report(destination / "verification_report.json", result)
     path = output / f"{slug}_verification_report.json"
     write_json_report(path, result)
     print(f"{result['verdict_label']}（{result['verdict']}）")

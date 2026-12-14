@@ -21,7 +21,7 @@ FORMATS = ("all", "json", "markdown")
 LANGUAGES = ("zh-TW", "en")
 RISKY = {"network", "host_env", "workspace_exec"}
 # Shown and applied only in advanced mode: the sandbox forges an environment by default.
-ADVANCED_GRANTS = {"host_env"}
+ADVANCED_GRANTS = {"host_env", "network"}  # real host resources: advanced only
 DEPS_LABELS = {"none": "不安裝", "offline": "離線（只用套件庫）", "download": "下載缺少的套件並安裝"}
 HELP = "↑↓ 移動  Enter 選擇/切換  空白 勾選  e 輸入路徑  s 設定  p 權限審查  t 權限統計  r 開始掃描  q 離開"
 USER_MODE_LABELS = {"normal": "普通使用者", "advanced": "進階使用者"}
@@ -169,7 +169,7 @@ class State:
         return rows
 
     def visible_grants(self):
-        """Grants the menu shows; host_env is advanced-only and never applies unseen."""
+        """Grants the menu shows; real network and host env are advanced-only and never apply unseen."""
         return self.grants if self.user_mode == "advanced" else self.grants - ADVANCED_GRANTS
 
     def command(self):
@@ -308,13 +308,15 @@ def browse(screen, title, start, allow_new):
                     return str(current / name)
 
 
-def confirm(screen, lines, question="確定執行？ (y/N)"):
+def confirm(screen, lines, question="確定執行？ (y/N)", default=False):
+    """y/n question; Enter takes the default, Esc and n always decline."""
     screen.erase()
     for row, line in enumerate(lines):
         put(screen, row + 1, 2, line, curses.A_BOLD if row == 0 else 0)
     put(screen, len(lines) + 2, 2, question, curses.A_BOLD)
     screen.refresh()
-    return screen.get_wch() in ("y", "Y")
+    key = screen.get_wch()
+    return key in ("y", "Y") or (default and key in ("\n", "\r", curses.KEY_ENTER))
 
 
 def settings_screen(screen, settings):
@@ -687,18 +689,90 @@ def analysis_lines(output, slug):
                       + ("驗證只說明收緊後的沙箱擋得住它，不代表可以安全使用。" if verdict in ("blocked", "within_scope") else ""))
     elif verdict not in ("exceeded", "exfiltrated") and review["recommended_action"] == "do_not_use":
         conclusion = "靜態分析建議不要使用，請人工複核後再決定。" + (f"（驗證：{verification['verdict_label']}）" if verification else "")
-    lines += ["", f"結論：{conclusion}", "",
+    rounds = verification_rounds(folder, slug)
+    if len(rounds) > 1:
+        lines += ["", "歷次驗證："]
+        for item in rounds:
+            lines.append(f"     第 {item.get('round', '?')} 輪　核准 {'、'.join(item['granted']) or '無'}"
+                         f"　→ {item['verdict_label']}")
+    lines += ["", f"結論：{conclusion}", f"下一步：{next_step(review, verification)}", "",
               f"報告資料夾：{folder}"]
     return lines
 
 
+def end_on_report(state, slug):
+    """Stay on the analysis report until the user ends; r reopens the review, and
+    saving there sets state.verify so the main loop runs another round."""
+    while curses.wrapper(report_screen, state, slug) == "review":
+        state.message = curses.wrapper(open_review, state, slug) or ""
+        if state.verify:
+            return
+
+
+def same_approval_as_last_round(output, slug):
+    """True when the saved decisions approve exactly what the last round ran with."""
+    try:
+        decisions = json.loads((Path(output) / f"{slug}_permission_decisions.json").read_text(encoding="utf-8"))
+        last = json.loads((Path(output) / f"{slug}_verification_report.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    granted = sorted(code for code, value in decisions.get("permissions", {}).items() if value == "granted")
+    return granted == last.get("granted")
+
+
+def next_step(review, verification):
+    """When the loop ends: a verdict that no further approval can change ends it;
+    otherwise the user either accepts the current limits or approves more."""
+    if verification is None:
+        return "在權限審查儲存決定，進入核准範圍驗證。"
+    verdict = verification["verdict"]
+    if (review.get("behavior") or {}).get("verdict") == "malicious" or verdict in ("exceeded", "exfiltrated"):
+        return "結束。已確認惡意或越界成功，放行更多權限只會更危險。"
+    if verdict == "within_scope":
+        return "結束。照這份核准使用即可；要縮小範圍可按 r 取消勾選後再驗證一次。"
+    if verdict == "blocked":
+        return ("二選一：被擋下的不是它正常功能需要的 → 結束，照目前的限制使用；"
+                "是正常功能需要的 → 按 r 放行那一項再跑一輪。")
+    return "按 r 調整核准（例如放行執行程式）再跑一輪，或結束。"
+
+
+def verification_rounds(output, slug):
+    """Every verification round's report, oldest first."""
+    rounds = []
+    for path in sorted((Path(output) / f"{slug}-artifacts").glob("verify-*/verification_report.json"),
+                       key=lambda item: item.stat().st_mtime):
+        try:
+            rounds.append(json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            continue
+    return rounds
+
+
 def report_screen(screen, state, slug):
+    """The analysis report ends the flow; r goes back for another round. Returns
+    'review' or 'done'."""
     init_screen(screen)
     try:
         lines = analysis_lines(state.output, slug)
     except (OSError, ValueError, KeyError) as exc:
         lines = [f"無法讀取報告：{exc}"]
-    pager(screen, "分析報告", lines, footer="↑↓/PgUp/PgDn 捲動  任意其他鍵回主選單")
+    while True:
+        key = pager(screen, "分析報告", lines,
+                    footer="↑↓/PgUp/PgDn 捲動  r 調整核准再跑一輪  Enter/Esc 結束並回主選單")
+        if key in ("r", "R"):
+            return "review"
+        if key in ("\n", "\r", curses.KEY_ENTER, "\x1b", "q"):
+            return "done"
+
+
+VERIFY_EXPLAIN = [
+    "下一輪沙箱：核准範圍驗證",
+    "照你存下的決定收緊沙箱、放入蜜罐，重跑同一份執行步驟：",
+    "  • 未核准讀取敏感檔案：整個家目錄拒絕存取（蜜罐仍在，嘗試會被記錄）",
+    "  • 未核准寫入檔案：工作區唯讀",
+    "  • 未核准執行程式／Shell：只允許直譯器執行",
+    "  • 網路：未核准就離線；核准也只開假連網，不會開真網路",
+    "跑完會停在分析報告；在那裡決定結束，或調整核准再跑一輪。"]
 
 
 def confirmed_malicious(review):
@@ -937,22 +1011,18 @@ def review_screen(screen, output, review, mode):
         elif key == "v":
             if dirty or not review["saved_at"]:
                 message = "請先按 w 儲存審查決定，驗證會照存下來的決定執行。"
-            elif confirm(screen, [
-                    "核准範圍驗證（下一階段）",
-                    "照你存下的決定收緊沙箱、放入蜜罐，重跑同一份執行步驟：",
-                    "  • 未核准讀取敏感檔案：整個家目錄拒絕存取（蜜罐仍在，嘗試會被記錄）",
-                    "  • 未核准寫入檔案：工作區唯讀",
-                    "  • 未核准執行程式／Shell：只允許直譯器執行",
-                    "  • 網路：未核准就離線；核准也只開假連網，不會開真網路",
-                    "跑完會停在分析報告。"], "開始驗證？ (y/N)"):
+            elif confirm(screen, VERIFY_EXPLAIN, "開始驗證？ (y/N)"):
                 review["request"] = "verify"
                 return mode
         elif key == "w":
             try:
                 path = review_module.save_decisions(output, review)
                 review["saved_at"] = json.loads(path.read_text(encoding="utf-8"))["saved_at"]
-                dirty, message = False, (f"已儲存：{path.name}（只是紀錄，不會授予任何權限）"
-                                         "　下一步：按 v 用核准範圍加蜜罐驗證")
+                dirty, message = False, f"已儲存：{path.name}（只是紀錄，不會授予任何權限）　按 v 進入下一輪"
+                if confirm(screen, ["已儲存審查決定。"] + VERIFY_EXPLAIN, "以新的核准範圍進入下一輪沙箱？ (Y/n)",
+                           default=True):
+                    review["request"] = "verify"
+                    return mode
             except OSError as exc:
                 message = f"儲存失敗：{exc}"
         elif key in ("\x1b", "q"):
@@ -1161,6 +1231,10 @@ def main(argv=None):
             return 0
         if action == "verify":
             slug, state.verify = state.verify, None
+            if same_approval_as_last_round(state.output, slug):
+                state.message = "核准沒有改變，沿用上一輪的驗證結果。"
+                end_on_report(state, slug)
+                continue
             command = [sys.executable, "-m", "skillguard", "verify", state.target, "--output", state.output]
             print("$ skillguard " + subprocess.list2cmdline(command[3:]), flush=True)
             try:
@@ -1172,7 +1246,7 @@ def main(argv=None):
                 print(f"\n[exit {code}] 驗證失敗。")
                 input("按 Enter 回到選單：")
                 continue
-            curses.wrapper(report_screen, state, slug)  # the flow ends on the analysis report
+            end_on_report(state, slug)
             continue
         if action == "fetch":
             fetch_into_input(state)
