@@ -58,14 +58,16 @@ def main(argv=None):
                            "(offline: store only; download: fetch missing wheels first)")
     scan.add_argument("--deps-dir", type=Path, default=None,
                       help="SkillGuard package store (default: setting deps.dir, SKILLGUARD_DEPS_DIR or ./deps)")
-    scan.add_argument("--llm", choices=llm.BACKENDS, default=None,
+    scan.add_argument("--llm", choices=(*llm.BACKENDS, "none"), default=None,
                       help="model assistance: claude (claude -p, subscription), codex (codex exec, "
-                           "subscription) or api (Anthropic API, host credentials); advice only")
+                           "subscription), api (Anthropic API, host credentials) or none; advice "
+                           "only (default: setting llm.backend)")
     scan.add_argument("--llm-model", default="", help="model name for the backend (default: its own)")
-    scan.add_argument("--llm-use", default="static,agent",
+    scan.add_argument("--llm-use", default=None,
                       help="comma list: static (intent and permission review), agent (model drives "
                            "extra sandbox runs with arguments and input files)")
-    scan.add_argument("--llm-turns", type=int, default=6, help="agent runs at most (1-12)")
+    scan.add_argument("--llm-turns", type=int, default=None,
+                      help="agent runs at most (1-12; default: setting llm.max_turns)")
     scan.add_argument("--llm-static-from", type=Path, default=None,
                       help="reuse a static model review written earlier for this Skill (the menu does this)")
     config = commands.add_parser("config", help="show or change saved settings (with undo)")
@@ -146,6 +148,18 @@ def main(argv=None):
         output = (args.output or workspace.default_output(args.target)).resolve()
         if output.is_relative_to(args.target.resolve()):
             raise ValueError("Output must be outside the skill directory.")
+        # Unset flags fall back to the saved settings, so the menu (which passes none of
+        # them) uses the backend chosen in its settings screen.
+        if args.llm is None and settings["llm.backend"] != "none":
+            args.llm = settings["llm.backend"]
+        if args.llm == "none":
+            args.llm = None
+        if args.llm_use is None:
+            args.llm_use = ",".join(use for use in ("static", "agent") if settings[f"llm.{use}"] == "on")
+        if args.llm_turns is None:
+            args.llm_turns = settings["llm.max_turns"]
+        if not args.llm_model:
+            args.llm_model = settings["llm.model"]
         llm_uses = {item.strip() for item in args.llm_use.split(",") if item.strip()}
         if llm_uses - {"static", "agent"}:
             raise ValueError("--llm-use accepts static and agent")
