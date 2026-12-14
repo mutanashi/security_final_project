@@ -122,6 +122,8 @@ def main():
         rules.extend((Path(name), READ_FILE) for name in DECOY_NETWORK_FILES)
     if "deps" in grants:
         rules.append((Path("/deps"), READ_FILE | READ_DIR | run))
+    if "stdenv" in grants:
+        rules.append((Path("/opt/skillguard-std"), READ_FILE | READ_DIR | run))
     if "node_deps" in grants:
         rules.append((Path("/node_modules"), READ_FILE | READ_DIR | run))
     fake_network = bool(options.get("fake_network"))
@@ -154,7 +156,7 @@ def main():
 
     resource.setrlimit(resource.RLIMIT_FSIZE, (16 << 20, 16 << 20))
 
-    python = ["/usr/bin/python3", "-sB" if "deps" in grants else "-EsB"]
+    python = ["/usr/bin/python3", "-sB" if {"deps", "stdenv"} & set(grants) else "-EsB"]
     command = (python if entrypoint.suffix == ".py" else ["/usr/bin/node"] if node
                else [shell_for(entrypoint)])
     libc = ctypes.CDLL(None, use_errno=True)

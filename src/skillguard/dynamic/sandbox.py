@@ -294,10 +294,25 @@ def run_skill_context(tracer, bwrap, output, context_id, entrypoint, normalize, 
         else:
             command += ["--ro-bind", str(output / "snapshot"), "/skill"]
         deps_dirs = deps_dirs or {}
+        python_path = []
         if deps_dirs.get("python"):
             # Requirements installed by deps.prepare; the worker drops -E to honour PYTHONPATH.
-            command += ["--ro-bind", str(deps_dirs["python"]), "/deps", "--setenv", "PYTHONPATH", "/deps"]
+            command += ["--ro-bind", str(deps_dirs["python"]), "/deps"]
+            python_path.append("/deps")
             grants = grants | {"deps"}
+        if deps_dirs.get("stdenv"):
+            # The optional standard environment, read-only and after what the Skill declared,
+            # so a declared version wins over SkillGuard's.
+            from .stdenv import MOUNT
+
+            command += ["--ro-bind", str(deps_dirs["stdenv"]), MOUNT]
+            python_path.append(MOUNT)
+            grants = grants | {"stdenv"}
+        if python_path:
+            command += ["--setenv", "PYTHONPATH", ":".join(python_path)]
+        # One BLAS thread: OpenBLAS sizes per-thread buffers that otherwise exceed the
+        # address-space limit before the Skill does anything.
+        command += ["--setenv", "OPENBLAS_NUM_THREADS", "1", "--setenv", "OMP_NUM_THREADS", "1"]
         if deps_dirs.get("node"):
             # Node resolves bare imports by walking up from /skill, so /node_modules is found
             # for both require() and ESM import; a bundled /skill/node_modules still wins.

@@ -52,6 +52,9 @@ def main(argv=None):
     scan.add_argument("--repeat", action="store_true",
                       help="advanced, with --staged: run every entrypoint again on the bait state, "
                            "then replay ~/.bashrc, ~/.profile and Claude Code hooks like a next login")
+    scan.add_argument("--standard-env", choices=("on", "off"), default=None,
+                      help="mount SkillGuard's read-only standard packages at /opt/skillguard-std "
+                           "(default: setting sandbox.standard_env; build it with `skillguard deps stdenv`)")
     scan.add_argument("--task", default="", help="what the Skill is allowed to do in this task (recorded)")
     scan.add_argument("--deps", choices=deps.MODES, default=None,
                       help="install requirements.txt from SkillGuard's package store before running "
@@ -82,7 +85,8 @@ def main(argv=None):
     resetter.add_argument("key", nargs="?", choices=sorted(settings_module.SPEC))
     config_actions.add_parser("undo", help="restore the settings before the last change")
     store = commands.add_parser("deps", help="manage SkillGuard's isolated package store")
-    store.add_argument("action", choices=("list", "clean"))
+    store.add_argument("action", choices=("list", "clean", "stdenv"),
+                       help="stdenv: download and build the standard environment (the only online step)")
     store.add_argument("--deps-dir", type=Path, default=None)
     fetch = commands.add_parser("fetch", help="git clone a skill repo into input/ (runs nothing from it)")
     fetch.add_argument("url", help="https://host/owner/repo or git@host:owner/repo")
@@ -127,6 +131,17 @@ def main(argv=None):
             return _batch(args.target, args.output.resolve())
         if args.command == "deps":
             path = deps.open_store(args.deps_dir or default_store)
+            if args.action == "stdenv":
+                import shutil
+
+                from .dynamic import stdenv
+
+                print("下載並離線安裝 SkillGuard 標準環境（只有下載器會連網）…", flush=True)
+                lock = stdenv.build(path, shutil.which("bwrap"), path)
+                for package in lock["packages"]:
+                    print(f"  {package['name']} {package['version']}  {package['origin']}")
+                print(f"{len(lock['packages'])} packages; tree {lock['tree']} sha256 {lock['tree_sha256'][:16]}")
+                return 0
             if args.action == "clean":
                 print(f"removed {deps.clean_store(path)} wheels from {path}")
             else:
@@ -192,6 +207,9 @@ def main(argv=None):
         if args.fake_network and not use_decoy:
             raise ValueError("--fake-network needs the decoy environment (drop --no-decoy).")
         deps_store = None
+        standard_env = None
+        if not args.static_only and (args.standard_env or settings["sandbox.standard_env"]) == "on":
+            standard_env = _standard_env(args.deps_dir or default_store)
         if args.deps != "none":
             deps_store = deps.open_store(args.deps_dir or default_store)
             if deps_store.resolve().is_relative_to(args.target.resolve()):
@@ -271,12 +289,12 @@ def main(argv=None):
                         profile = profile_staged(args.target, run, slug, intake["hints"], args.strace,
                                                  frozenset(args.allow), args.deps, deps_store,
                                                  settings.sandbox_limits(), fake_network, agent,
-                                                 args.repeat)
+                                                 args.repeat, stdenv=standard_env)
                     else:
                         profile = profile_skill(args.target, run, slug, intake["hints"], args.strace,
                                                 frozenset(args.allow), args.deps, deps_store,
                                                 settings.sandbox_limits(), use_decoy, fake_network,
-                                                agent)
+                                                agent, stdenv=standard_env)
                     if agent is not None and agent.error:
                         model_errors.append(f"agent: {agent.error}")
                         _say(f"warning: AI 動態驅動中止：{agent.error}")
@@ -381,7 +399,7 @@ def _verify(args, settings, default_store):
         result = verify_module.profile_verify(
             args.target, run, slug, decisions, args.strace, args.deps, store,
             settings.sandbox_limits(), plans[-1] if plans else None,
-            fake_network_ok=fake_network_check()[0])
+            fake_network_ok=fake_network_check()[0], stdenv=_scan_standard_env(output, slug, default_store))
         destination = artifact_root / ("verify-" + Path(staging).name.removeprefix(".pending-"))
         run.rename(destination)
     result["artifacts"] = destination.relative_to(output).as_posix()
@@ -399,3 +417,31 @@ def _verify(args, settings, default_store):
               f"成功 {item['succeeded']}" + (f"（{ENFORCEMENT_LABELS[item['enforced_by']]}）" if item["enforced_by"] else "（此項沒有對應的收緊方式）"))
     print(f"- {path}")
     return 0
+
+
+def _standard_env(store):
+    """The built standard environment (tree, lock), checked against its lock."""
+    from .dynamic import stdenv
+
+    built = stdenv.current(deps.open_store(store))
+    if built is None:
+        raise ValueError("the standard environment is not built: run `skillguard deps stdenv` first")
+    if not stdenv.verify_tree(*built):
+        raise ValueError("the standard environment no longer matches its lock: rebuild with "
+                         "`skillguard deps stdenv`")
+    return built
+
+
+def _scan_standard_env(output, slug, store):
+    """Verification mounts the standard environment exactly when the scan did."""
+    try:
+        report = json.loads((output / f"{slug}_dynamic_report.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    used = report.get("standard_env")
+    if not used:
+        return None
+    built = _standard_env(store)
+    if built[1]["tree_sha256"] != used.get("tree_sha256"):
+        raise ValueError("the standard environment changed since the scan; rescan before verifying")
+    return built

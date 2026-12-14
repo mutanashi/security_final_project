@@ -257,6 +257,7 @@ def build_dynamic_report(profile):
         "dependencies": profile.get("dependencies"),
         "stages": profile.get("stages"),
         "forged_environment": profile.get("forged_environment"),
+        "standard_env": profile.get("standard_env"),
         "sandbox_limits": profile["runtime"].get("limits", {}),
         "coverage": profile["coverage"], "snapshot": profile["snapshot"],
         "limitations": {"profiling_complete": False, "untested_behavior": "unknown"},

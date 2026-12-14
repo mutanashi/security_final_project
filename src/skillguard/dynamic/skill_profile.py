@@ -5,6 +5,7 @@ from pathlib import Path, PurePosixPath
 import shutil
 import tempfile
 
+from .stdenv import declared_requirements as _declared, module_sources
 from . import deps
 from .permissions import mark_incidental
 from .sandbox import public_target, run_skill_context
@@ -37,7 +38,7 @@ def read_static_report(path):
 
 def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(),
                   deps_mode="none", deps_store=None, limits=None, use_decoy=True,
-                  fake_network=False, agent=None):
+                  fake_network=False, agent=None, stdenv=None):
     """Run every entrypoint in the sandbox.
 
     With fake_network each entrypoint runs twice, offline and then on the fake
@@ -83,6 +84,8 @@ def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(
                 warnings.append(f"{ecosystem} dependency installation failed: {section['reason']}")
             elif section.get("status") == "installed" and path.is_dir():
                 deps_dirs[ecosystem] = path
+        if stdenv:
+            deps_dirs["stdenv"] = stdenv[0]
         if reason is None:
             stop = False
             for index, entrypoint in enumerate(entrypoints, 1):
@@ -136,6 +139,7 @@ def profile_skill(skill, output, slug, hints, strace="strace", grants=frozenset(
                     "sandbox_grants": sorted(grants), "limits": limits or {},
                     "decoy": use_decoy, "network_modes": list(modes)},
         "dependencies": dependencies,
+        "standard_env": (module_sources(events, stdenv[1], _declared(dependencies)) if stdenv else None),
         "forged_environment": env_names,
         "contexts": runs, "observations": events, "planned_contexts": entrypoints,
         "coverage": {"contexts_planned": planned, "contexts_attempted": len(runs),

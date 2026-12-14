@@ -36,6 +36,7 @@ import shutil
 import stat
 import tempfile
 
+from .stdenv import declared_requirements as _declared, module_sources
 from . import decoy, deps
 from .permissions import mark_incidental
 from .sandbox import PERSISTENCE_PATH, public_target, run_skill_context
@@ -509,7 +510,7 @@ def replay_script(home):
 
 def profile_staged(skill, output, slug, hints, strace="strace", grants=frozenset(),
                    deps_mode="download", deps_store=None, limits=None, fake_network=False,
-                   agent=None, repeat=False):
+                   agent=None, repeat=False, stdenv=None):
     """fake_network is accepted for symmetry with profile_skill; v1 runs every stage offline."""
     from .dynamic import TRACE_CALLS, normalize, write_event_store
     from .ui_report import write_ui_report
@@ -559,6 +560,8 @@ def profile_staged(skill, output, slug, hints, strace="strace", grants=frozenset
                 warnings.append(f"{ecosystem} dependency installation failed: {section['reason']}")
             elif section.get("status") == "installed" and path.is_dir():
                 deps_dirs[ecosystem] = path
+        if stdenv:
+            deps_dirs["stdenv"] = stdenv[0]
         freeze(Path(target))
         archived = tree_digest(Path(target))
         stages["install"] = {"archive_sha256": archived, "mounted_read_only": sorted(deps_dirs),
@@ -670,6 +673,7 @@ def profile_staged(skill, output, slug, hints, strace="strace", grants=frozenset
                     "hints_applied": False, "sandbox_grants": sorted(grants), "limits": limits or {},
                     "decoy": True, "staged": True, "network_modes": ["offline"]},
         "dependencies": dependencies,
+        "standard_env": (module_sources(events, stdenv[1], _declared(dependencies)) if stdenv else None),
         "forged_environment": env_names,
         "stages": stages,
         "contexts": runs, "observations": events, "planned_contexts": uses,

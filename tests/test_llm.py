@@ -249,3 +249,30 @@ class ExampleStepTest(unittest.TestCase):
             ("scripts/conv.js", ["/skill/examples/in.json"], "SKILL.md:4")])
         self.assertEqual(sorted(steps[0]["inputs"]), ["data.csv"])  # outputs are not created
         self.assertTrue(steps[0]["inputs"]["data.csv"].startswith("name,value"))
+
+
+class StandardEnvSourceTest(unittest.TestCase):
+    LOCK = {"tree_sha256": "0" * 64, "packages": [
+        {"name": "requests", "version": "2", "sha256": "a", "origin": "skillguard_addition",
+         "requested": True, "modules": ["requests"]},
+        {"name": "urllib3", "version": "2", "sha256": "b", "origin": "dependency",
+         "requested": False, "modules": ["urllib3"]}]}
+
+    @staticmethod
+    def opened(path, result="success"):
+        return {"resource_type": "filesystem", "result": result, "raw_target": path, "evidence_id": path}
+
+    def test_roots_are_kept_apart_and_only_successful_opens_count(self):
+        from skillguard.dynamic.stdenv import module_sources
+
+        events = [self.opened("/opt/skillguard-std/requests/__init__.py"),
+                  self.opened("/deps/requests/api.py"),
+                  self.opened("/skill/helper.py"),  # the Skill's own module, no shared name
+                  self.opened("/skill/scripts/urllib3.py", result="error")]
+        report = module_sources(events, self.LOCK, ["Requests>=2.0"])
+        modules = {item["module"]: item for item in report["modules"]}
+        self.assertEqual(modules["requests"]["observed_opened_from"], ["declared_deps", "standard_env"])
+        self.assertTrue(modules["requests"]["declared_by_skill"])
+        self.assertNotIn("helper", modules)
+        self.assertNotIn("urllib3", modules)  # failed open, unrequested dependency
+        self.assertEqual(report["same_name_shadowing"], [])

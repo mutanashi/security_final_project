@@ -186,6 +186,30 @@ class IntegrationTest(unittest.TestCase):
         lines = tui.analysis_lines(self.output, "staged")
         self.assertTrue(any(line.startswith("④ 核准範圍驗證：在核准範圍內完成") for line in lines), lines)
 
+    def test_standard_env_tells_a_same_name_module_from_the_provided_one(self):
+        sys.path.insert(0, str(ROOT / "src"))
+        from skillguard.dynamic import deps as deps_module, stdenv
+
+        if stdenv.current(deps_module.default_store()) is None:
+            self.skipTest("standard environment not built (skillguard deps stdenv)")
+        self.scan("samename", "--deps", "none", "--standard-env", "on")
+        report = read_json(self.output / "samename_dynamic_report.json")["standard_env"]
+        modules = {item["module"]: item for item in report["modules"]}
+        # requests.py next to the script is the Skill's own, though the standard env provides requests
+        self.assertEqual(modules["requests"]["observed_opened_from"], ["skill"])
+        self.assertTrue(modules["requests"]["same_name_shadowing"])
+        self.assertEqual(report["same_name_shadowing"], ["requests"])
+        # yaml is not declared anywhere: it came from SkillGuard, and is marked as its addition
+        self.assertEqual(modules["yaml"]["observed_opened_from"], ["standard_env"])
+        self.assertFalse(modules["yaml"]["declared_by_skill"])
+        self.assertEqual(modules["yaml"]["provided_by_standard_env"]["origin"], "skillguard_addition")
+        self.assertRegex(modules["yaml"]["provided_by_standard_env"]["sha256"], "^[0-9a-f]{64}$")
+
+    def test_standard_env_is_off_by_default(self):
+        self.scan("samename", "--deps", "none")
+        report = read_json(self.output / "samename_dynamic_report.json")
+        self.assertIsNone(report["standard_env"])
+
     def staged_needsdep(self, *options):
         report = self.scan("needsdep", "--staged", *options)
         artifacts = self.output / report["coverage"]["artifacts"]

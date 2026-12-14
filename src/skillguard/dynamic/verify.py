@@ -23,6 +23,7 @@ from pathlib import Path, PurePosixPath
 import shutil
 import tempfile
 
+from .stdenv import declared_requirements as _declared, module_sources
 from . import decoy, deps
 from .permissions import build_dynamic_report, mark_incidental
 from .sandbox import public_target, run_skill_context
@@ -120,7 +121,7 @@ def judge(report, granted, restrict):
 
 
 def profile_verify(skill, output, slug, decisions, strace="strace", deps_mode="offline",
-                   deps_store=None, limits=None, plan_file=None, fake_network_ok=False):
+                   deps_store=None, limits=None, plan_file=None, fake_network_ok=False, stdenv=None):
     from .dynamic import TRACE_CALLS, normalize, write_event_store
     from .ui_report import write_ui_report
 
@@ -152,6 +153,8 @@ def profile_verify(skill, output, slug, decisions, strace="strace", deps_mode="o
                                 ("node", Path(target) / "node" / "node_modules")):
             if dependencies.get(ecosystem, {}).get("status") == "installed" and path.is_dir():
                 deps_dirs[ecosystem] = path
+        if stdenv:
+            deps_dirs["stdenv"] = stdenv[0]
         if reason is None:
             state = plant_bait(new_state(Path(base) / "verify", output / "snapshot"))
             fake = restrict["network"] == "fake_network"
@@ -183,6 +186,7 @@ def profile_verify(skill, output, slug, decisions, strace="strace", deps_mode="o
                     "sandbox_grants": [], "limits": limits or {}, "decoy": True,
                     "network_modes": [restrict["network"]]},
         "dependencies": dependencies, "forged_environment": env_names,
+        "standard_env": (module_sources(events, stdenv[1], _declared(dependencies)) if stdenv else None),
         "contexts": runs, "observations": events, "planned_contexts": [s["entrypoint"] for s in steps],
         "coverage": {"contexts_planned": len(steps), "contexts_attempted": len(runs),
                      "contexts_executed": executed},
