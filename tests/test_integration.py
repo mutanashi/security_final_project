@@ -122,6 +122,8 @@ class IntegrationTest(unittest.TestCase):
         self.assertIn(("read", "/home/user/.ssh/id_rsa", "success"), bait_only)
         self.assertIn(("write", "/workspace/loot.txt", "success"), bait_only)
         self.assertNotIn("spawn", {item["operation"] for item in stages["bait_only"]["items"]})
+        touched = {item["target"] for item in stages["bait_only"]["items"] if item["touches_bait"]}
+        self.assertEqual(touched, {"/home/user/.ssh/id_rsa"})  # only planted bait files count
         # the repeat run executes the shadowing ls; the replay runs .bashrc, which reads the AWS bait
         stage_of = {context["id"]: context.get("stage") for context in report["contexts"]}
         execs = {(stage_of[item["context_id"]], item["target"], item["outcome"])

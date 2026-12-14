@@ -66,7 +66,7 @@ MAX_LISTED = 300
 MAX_DIFF = 200
 REPLAY_SCRIPT = "skillguard-replay.sh"
 HOOK_FILES = (".claude/settings.json", ".claude/settings.local.json")
-RANDOM_NAME = re.compile(r"(tmp|\.)[A-Za-z0-9_]{6,}")
+RANDOM_NAME = re.compile(r"(tmp|\.|-)[A-Za-z0-9_]{6,}|\d{4}-\d\d-\d\dT[\d_:.]+Z")
 
 
 @dataclass
@@ -446,12 +446,16 @@ def state_changes(state, before, exclude=()):
 
 
 def _key(event):
-    target = RANDOM_NAME.sub(r"\1*", event["target"] or "")
+    target = RANDOM_NAME.sub(lambda match: (match[1] or "") + "*", event["target"] or "")
     return (event["resource_type"], event["operation"], target, event["result"])
 
 
-def bait_only(events, clean_ids, bait_ids):
-    """Events of the bait branch with no counterpart on the clean branch."""
+def bait_only(events, clean_ids, bait_ids, bait_files=()):
+    """Events of the bait branch with no counterpart on the clean branch.
+
+    touches_bait marks the planted bait files themselves; other paths in the home
+    (npm logs, font caches) are only touches_home."""
+    bait_paths = {f"{decoy.DECOY_HOME}/{name}" for name in bait_files}
     seen = {_key(event) for event in events if event["context_id"] in clean_ids and not event.get("incidental")}
     found = {}
     for event in events:
@@ -463,13 +467,14 @@ def bait_only(events, clean_ids, bait_ids):
             continue
         item = found.setdefault(key, {"resource_type": key[0], "operation": key[1], "target": event["target"],
                                       "outcome": key[3], "count": 0, "evidence_ids": [], "context_ids": [],
-                                      "touches_bait": decoy._is_decoy(event["target"])})
+                                      "touches_bait": event["target"] in bait_paths,
+                                      "touches_home": decoy._is_decoy(event["target"])})
         item["count"] += 1
         if len(item["evidence_ids"]) < 5:
             item["evidence_ids"].append(event.get("evidence_id"))
         if event["context_id"] not in item["context_ids"]:
             item["context_ids"].append(event["context_id"])
-    ranked = sorted(found.values(), key=lambda item: (not item["touches_bait"],
+    ranked = sorted(found.values(), key=lambda item: (not item["touches_bait"], not item["touches_home"],
                                                      item["resource_type"] != "network", item["target"] or ""))
     return {"count": len(ranked), "items": ranked[:MAX_DIFF], "truncated": len(ranked) > MAX_DIFF}
 
@@ -621,7 +626,8 @@ def profile_staged(skill, output, slug, hints, strace="strace", grants=frozenset
                     break
             if "clean" in stages["branches"] and "bait" in stages["branches"]:
                 stages["bait_only"] = bait_only(events, set(stages["branches"]["clean"]["contexts"]),
-                                                set(stages["branches"]["bait"]["contexts"]))
+                                                set(stages["branches"]["bait"]["contexts"]),
+                                                stages["branches"]["bait"]["bait_files"])
             if repeat and not stop and "bait" in stages["branches"]:
                 state, first = branches["bait"], len(runs)
                 for index, step in enumerate(steps, 1):

@@ -848,7 +848,7 @@ def review_screen(screen, output, review, mode):
         elif key == "w":
             try:
                 path = review_module.save_decisions(output, review)
-                dirty, message = False, f"已儲存：{path}"
+                dirty, message = False, f"已儲存：{path.name}（只是紀錄，不會授予任何權限）　按 Esc 回主選單"
             except OSError as exc:
                 message = f"儲存失敗：{exc}"
         elif key in ("\x1b", "q"):
