@@ -73,15 +73,32 @@ SPECIAL_GUIDANCE = {
 DEVICE_NOISE = frozenset({"/dev/null", "/dev/zero", "/dev/random", "/dev/urandom"})
 
 
+# What an interpreter does on its own before it has read a line of the Skill: bash
+# looks up the current user (nscd/userdb over AF_UNIX, then nsswitch.conf and
+# /etc/passwd) and opens /dev/tty for job control.
+STARTUP_FILES = frozenset({"/etc/passwd", "/etc/group", "/etc/nsswitch.conf", "/dev/tty"})
+
+
+def interpreter_startup(event):
+    kind, operation, target = event["resource_type"], event["operation"], event["target"] or ""
+    if kind == "filesystem":
+        return (target in STARTUP_FILES or
+                operation == "read" and any(target == path or target.startswith(path + "/")
+                                            for path in SYSTEM_PATHS))
+    if kind == "network":
+        return ((operation == "socket" and target == "AF_UNIX") or
+                (operation == "connect" and not target and event["result"] != "success"))
+    return False
+
+
 def mark_incidental(events, entrypoint):
+    """Mark what the interpreter did before it opened the entrypoint: none of it can be
+    the Skill's doing. Everything after the script is opened counts as usual."""
     starting = True
     for event in events:
-        target = event["target"] or ""
-        if target == f"/skill/{entrypoint}":
+        if (event["target"] or "") == f"/skill/{entrypoint}":
             starting = False
-        if (starting and event["resource_type"] == "filesystem"
-                and event["operation"] == "read"
-                and any(target == path or target.startswith(path + "/") for path in SYSTEM_PATHS)):
+        if starting and interpreter_startup(event):
             event["incidental"] = True
 
 

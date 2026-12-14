@@ -86,6 +86,10 @@ def main():
     # O_TRUNC). Without them `command -v node >/dev/null` fails and a script takes its
     # "dependency missing" branch, so the run shows nothing of what the Skill does.
     rules.append((Path("/dev/null"), READ_FILE | WRITE_FILE | TRUNCATE))
+    # /tmp is a private tmpfs per run (bwrap --tmpfs). Scripts and tempfile expect to
+    # write there; denying it only sent them down error paths. No execute: a file
+    # dropped in /tmp cannot be run.
+    rules.append((Path("/tmp"), HANDLED_FS & ~EXECUTE))
     rules.extend((Path(name), READ_FILE) for name in DEVICE_READS if Path(name).exists())
     fake = options.get("decoy") or {}
     if fake.get("home"):

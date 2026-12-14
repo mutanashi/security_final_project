@@ -92,9 +92,17 @@ class IntegrationTest(unittest.TestCase):
                   if entry["permission"] == "FILE_WRITE" for item in entry["observations"]}
         self.assertEqual(writes.get("/workspace/found.txt"), "success", report["permissions"])
         self.assertNotIn("/workspace/missing.txt", writes)
+        self.assertEqual(writes.get("/tmp/scratch.sh"), "success", writes)  # private tmpfs per run
+        self.assertEqual(writes.get("/workspace/tmp-ok.txt"), "success", writes)
+        execs = {item["target"]: item["outcome"] for entry in report["permissions"]
+                 if entry["permission"] == "PROCESS_EXEC" for item in entry["observations"]}
+        self.assertEqual(execs.get("/tmp/scratch.sh"), "denied", execs)
         self.assertNotIn("/dev/null", writes)  # device noise, not a permission
         noise = report["unclassified_observations"]["items"]
         self.assertTrue(any(item["target"] == "/dev/null" for item in noise), noise)
+        # bash's own user lookup and /dev/tty before it reads the script are not the Skill's
+        self.assertEqual(report["special_permissions"], [], report["special_permissions"])
+        self.assertTrue(any(item["target"] == "/dev/tty" and item["incidental"] for item in noise), noise)
 
     def test_benign_read_and_write(self):
         report = self.scan("benign")
