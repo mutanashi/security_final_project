@@ -213,3 +213,7 @@ describes the static report.
 設定：`skillguard config show|set|reset|undo` 或在選單按 `s`；`d` 單項恢復預設、`R` 全部恢復、`u` 復原上一步。
 互動選單：啟用環境後直接執行 `skillguard`（不加參數），操作方式見上方「Open the terminal menu (TUI) / 開啟 TUI」。動態報告保留遭拒的嘗試，未測到的行為維持未知。
 權限審查：掃描完成後會開啟權限審查（普通／進階使用者模式，按 `m` 切換），按 `t` 看 25 種權限的統計與分級。權限、存放位置與版本說明見 `docs/PERMISSIONS_AND_ENVIRONMENT.md`。
+
+## 使用者審查報表
+
+掃描後按 p 審查，w 儲存並預覽，v 查看已儲存摘要。可用 `skillguard report output/example` 離線重建繁中 Markdown 與唯讀 JSON。勾選類別不授予任何執行權限。詳見[操作與資料契約](docs/POLICY_REPORT.md)及[混合權限範例](docs/examples/policy/partial/synthetic-demo_user_report.md)。

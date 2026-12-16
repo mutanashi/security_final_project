@@ -520,6 +520,19 @@ def malicious_lines(review):
     return lines + ["", "下一頁的權限全部維持未授權；若仍要授權，每一項都需要再確認。"]
 
 
+def show_summary(screen, output, review):
+    from .policy_adapter import adapt
+    from .user_report import summary, DECISION
+    try:
+        data = adapt(output, review["skill"])
+        lines = summary(data) + ["", "以下為已儲存的決定，未儲存的變更不列入。"]
+        lines.extend(f"{item['label']}　{DECISION[item['decision']]}"
+                     for item in data["permissions"] if item["detected"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        lines = ["來源無法驗證，請檢查掃描結果。"]
+    pager(screen, "使用者報表 · 唯讀", lines)
+
+
 def review_screen(screen, output, review, mode):
     """Review the permissions this scan found, split into normal and advanced tiers.
 
@@ -532,7 +545,8 @@ def review_screen(screen, output, review, mode):
                         "任意鍵繼續檢視權限  Esc 返回") == "\x1b":
         return mode
     expanded = mode == "advanced"
-    cursor, top, dirty, message = 0, 0, False, ""
+    cursor, top, dirty = 0, 0, False
+    message = "舊決策來源不符，請重新審查" if review.get("_previous") else ""
     while True:
         normal, advanced = review["normal"], review["advanced"]
         rows = [("item", item) for item in normal]
@@ -548,7 +562,7 @@ def review_screen(screen, output, review, mode):
             curses.A_BOLD)
         put(screen, 1, 0, f"靜態：{STATIC_STATUS.get(review['status'], review['status'])}　"
             f"動態：{DYNAMIC_STATUS.get(review['dynamic_status'], review['dynamic_status'])}　"
-            "勾選＝同意在建議範圍內使用；未勾選＝不授權（預設）", curses.A_DIM)
+            "勾選＝同意類別，範圍待確認；未勾選＝不授權（預設）", curses.A_DIM)
         line = 2
         if danger:
             put(screen, line, 0, "⚠ 建議不要使用此 Skill（有惡意跡象，按 i 檢視證據）",
@@ -581,7 +595,7 @@ def review_screen(screen, output, review, mode):
             put(screen, height - 3, 0, f"建議：{current['advice']}", curses.A_DIM)
         if message:
             put(screen, height - 2, 0, message, curses.A_BOLD)
-        put(screen, height - 1, 0, "↑↓ 移動  空白 勾選  Enter 詳情/展開  a 展開進階  m 普通/進階模式  w 儲存  "
+        put(screen, height - 1, 0, "↑↓ 移動  空白 勾選  Enter 詳情/展開  a 展開進階  m 普通/進階模式  w 儲存  v 報表  "
             + ("i 惡意證據  " if danger else "") + "Esc 返回", curses.A_DIM)
         screen.refresh()
 
@@ -614,14 +628,17 @@ def review_screen(screen, output, review, mode):
                 if danger:
                     reasons.append("靜態分析建議不要使用此 Skill。")
                 if not reasons or confirm(screen, reasons + [f"建議範圍：{item['advice']}"],
-                                                  "確定勾選（同意在建議範圍內授權）？ (y/N)"):
+                                                  "確定勾選（同意類別，範圍待確認）？ (y/N)"):
                     item["granted"] = True
                     dirty = True
+        elif key == "v":
+            show_summary(screen, output, review)
         elif key == "w":
             try:
                 path = review_module.save_decisions(output, review)
                 dirty, message = False, f"已儲存：{path}"
-            except OSError as exc:
+                show_summary(screen, output, review)
+            except (OSError, ValueError) as exc:
                 message = f"儲存失敗：{exc}"
         elif key in ("\x1b", "q"):
             if dirty:
@@ -632,7 +649,7 @@ def review_screen(screen, output, review, mode):
                 if answer in ("y", "Y"):
                     try:
                         review_module.save_decisions(output, review)
-                    except OSError as exc:
+                    except (OSError, ValueError) as exc:
                         message = f"儲存失敗：{exc}"
                         continue
                 elif answer not in ("n", "N"):

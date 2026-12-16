@@ -64,9 +64,21 @@ def main(argv=None):
         command.add_argument("--output", type=Path, required=True)
     for command in (scan, selftest):
         command.add_argument("--strace", default="strace")
+    report = commands.add_parser("report", help="rebuild a read-only review offline")
+    report.add_argument("output", type=Path)
+    report.add_argument("--skill")
     args = parser.parse_args(argv)
 
     try:
+        from . import policy_adapter as adapter
+        if args.command == "report":
+            from .permission_review import find_skills
+            names = [args.skill] if args.skill else find_skills(args.output)
+            if not names:
+                raise ValueError("找不到靜態報告")
+            for name in names:
+                print(adapter.generate(args.output, name))
+            return 0
         settings = settings_module.Settings()
         for problem in settings.problems:
             print(f"warning: {problem}", file=sys.stderr)
@@ -119,6 +131,7 @@ def main(argv=None):
         static = build_report(result)
         slug = static["skill"]
         output.mkdir(parents=True, exist_ok=True)
+        adapter.start_scan(output, slug)
         language = None if args.format == "json" else args.language
         with TemporaryDirectory(dir=output) as staging:
             paths = [path.replace(output / path.name)
@@ -150,7 +163,10 @@ def main(argv=None):
             paths.append(path)
 
         path = output / f"{slug}_combined_report.json"
-        write_json_report(path, build_combined_report(static, dynamic))
+        combined = build_combined_report(static, dynamic)
+        write_json_report(path, combined)
+        adapter.finish_scan(output, static, dynamic, combined)
+        paths.append(adapter.generate(output, slug))
         paths.append(path)
         print(f"SkillGuard Static Analysis — {result['status']}")
         for path in paths:
