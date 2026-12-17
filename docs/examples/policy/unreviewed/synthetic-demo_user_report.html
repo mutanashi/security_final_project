@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>synthetic-demo · 權限風險檢測報告</title><style>
+<title>synthetic-demo · SkillGuard 安全檢測報告</title><style>
 *{box-sizing:border-box}body{margin:0;background:#eef2f5;color:#192f42;font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
 main{max-width:1150px;margin:32px auto;background:white;box-shadow:0 8px 32px #18344813}
 header{background:#112d40;color:white;padding:30px 5%;border-top:5px solid #27beac}
@@ -23,54 +23,67 @@ code{font-size:13px;color:#38556c}footer{border-top:1px solid #aac1cb;color:#496
 .verdict{border-left:5px solid var(--ink);padding:12px 18px;background:#f4f7fa;margin-bottom:24px}
 .verdict em{font-size:24px;display:block}summary{cursor:pointer;padding:12px;background:#eef4f8;font-weight:bold}
 tr:target{outline:2px solid #167169}p{color:#465f72}a{color:#00695e}
-@media print{body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
+details{margin:12px 0}article>aside{margin-bottom:18px}
+.chart{margin:22px 0}article>section td:first-child{width:9%}article>section td:nth-child(2){width:21%}
+article>section td:nth-child(3){width:31%}article>section td:last-child{color:#145d54}
+@media print{details:not([open]){display:none}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
 section{overflow:visible}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
 @media(max-width:680px){main{margin:0}.chart{grid-template-columns:1fr}table{min-width:700px}}
 </style>
-<main><header><small>SKILLGUARD　 /　 PERMISSION REVIEW</small>
-<h1>synthetic-demo　權限風險檢測報告</h1></header><article>
-<div class="verdict medium"><em>有風險</em>執行 Shell 指令屬高風險。先查看完整命令和參數，無法確認用途就拒絕。主程序退出後仍有網路活動，請先查明連線用途。動態檢測未完整涵蓋執行入口與退出後活動。靜態掃描結果需要複核。需核對退出後殘留的程序或持久化跡象。</div>
+<main><header><small>SKILLGUARD　 /　 安全檢測報告</small>
+<h1>synthetic-demo</h1></header><article>
+<div class="verdict medium"><em>有風險</em>建議先關閉網路權限。開放網路前，請向開發者確認工作結束後仍需連線的原因。</div>
+<aside>部分行為尚未完成測試。請暫緩使用，待檢測完成後再決定。</aside>
 <div class="chart"><div><strong>5</strong>偵測到的操作種類</div><div>
 <div class="bar critical"><em>極高風險</em><div class="track"><b style="width:0.000%"></b></div><span>0 類</span></div>
 <div class="bar high"><em>高風險</em><div class="track"><b style="width:20.000%"></b></div><span>1 類</span></div>
 <div class="bar medium"><em>中風險</em><div class="track"><b style="width:80.000%"></b></div><span>4 類</span></div>
 <div class="bar low"><em>低風險</em><div class="track"><b style="width:0.000%"></b></div><span>0 類</span></div>
 </div></div>
-<section><h2><i>01</i>風險摘要與防護建議</h2>
-<table class="risk"><thead><tr><th>編號</th><th>風險</th><th>操作</th><th>開放後的影響</th><th>建議處置</th></tr></thead><tbody>
-<tr><td><a href="#R01">R01</a></td><td><em class="high">高</em></td><td>執行 Shell 指令</td><td>一行指令就可能改檔或啟動其他程式</td><td>先查看完整命令和參數，無法確認用途就拒絕</td></tr>
-<tr><td><a href="#R02">R02</a></td><td><em class="medium">中</em></td><td>修改環境變數</td><td>可能改變後續程式的行為</td><td>確認變數名稱，限制在當次程序內</td></tr>
-<tr><td><a href="#R03">R03</a></td><td><em class="medium">中</em></td><td>讀取檔案</td><td>可能讀到同目錄的私人文件</td><td>只選本次要處理的檔案，避免開放整個目錄</td></tr>
-<tr><td><a href="#R04">R04</a></td><td><em class="medium">中</em></td><td>寫入檔案</td><td>可能覆蓋原始文件</td><td>指定空白輸出目錄，保留原檔並另行確認覆寫</td></tr>
-<tr><td><a href="#R05">R05</a></td><td><em class="medium">中</em></td><td>HTTP 或 HTTPS 連網</td><td>可能將文件內容傳到外部網站</td><td>先核對收件網域和送出欄位，只選必要的 HTTPS 服務</td></tr>
+<section>
+<h2>開放權限的影響與建議</h2>
+<table><thead><tr><th>風險</th><th>操作</th><th>可能影響</th><th>建議做法</th></tr></thead><tbody>
+<tr><td><em class="high">高</em></td><td><a href="#R01">執行 Shell 指令</a></td><td>一行指令就可能改檔或啟動其他程式</td><td>先查看完整命令和參數，無法確認用途就拒絕</td></tr>
+<tr><td><em class="medium">中</em></td><td><a href="#R02">修改環境變數</a></td><td>可能改變後續程式的行為</td><td>確認變數名稱，限制在當次程序內</td></tr>
+<tr><td><em class="medium">中</em></td><td><a href="#R03">讀取檔案</a></td><td>可能讀到同目錄的私人文件</td><td>只選本次要處理的檔案，避免開放整個目錄</td></tr>
+<tr><td><em class="medium">中</em></td><td><a href="#R04">寫入檔案</a></td><td>可能覆蓋原始文件</td><td>指定空白輸出目錄，保留原檔並另行確認覆寫</td></tr>
+<tr><td><em class="medium">中</em></td><td><a href="#R05">HTTP 或 HTTPS 連網</a></td><td>可能將文件內容傳到外部網站</td><td>先核對收件網域和送出欄位，只選必要的 HTTPS 服務</td></tr>
 </tbody></table>
 </section>
-<section><h2><i>02</i>各項操作的檢測證據</h2>
-<p>成功代表測試環境允許該次操作，受阻代表該次嘗試遭拒。同一類操作可嘗試多次，紀錄未必能判定結果不同的原因。</p>
-<table class="detail"><thead><tr><th>編號</th><th>操作</th><th>程式位置（檔案與行號）</th><th>測試階段</th><th>沙箱測試結果</th><th>事件編號</th></tr></thead><tbody>
-<tr id="R05"><td>R05</td><td>HTTP 或 HTTPS 連網</td><td>未命中</td><td>主程序退出後</td><td>1 次（受阻 1）</td><td><code>context-001:4</code></td></tr>
-<tr id="R01"><td>R01</td><td>執行 Shell 指令</td><td>scripts/example.py:4</td><td>—</td><td>未觀察到</td><td><code>—</code></td></tr>
-<tr id="R02"><td>R02</td><td>修改環境變數</td><td>scripts/example.py:3</td><td>—</td><td>未觀察到</td><td><code>—</code></td></tr>
-<tr id="R03"><td>R03</td><td>讀取檔案</td><td>scripts/example.py:1</td><td>執行期間</td><td>2 次（成功 1、受阻 1）</td><td><code>context-001:1、context-001:2</code></td></tr>
-<tr id="R04"><td>R04</td><td>寫入檔案</td><td>scripts/example.py:2</td><td>—</td><td>未觀察到</td><td><code>—</code></td></tr>
-</tbody></table>
-</section>
-<details><summary>使用者儲存的權限選擇</summary><section>
+<h2>測試中發現的異常行為</h2>
+<aside>主程序退出後，記錄到 1 次異常網路活動。</aside>
+<details><summary>我的權限選擇　·　已勾選 0 項</summary>
 <p>勾選只表示同意該類操作。尚未指定可存取的檔案、網域或其他資源，沒有生效的授權。</p>
-<table class="detail"><thead><tr><th>編號</th><th>操作</th><th>勾選狀態</th></tr></thead><tbody>
+<section>
+<table><thead><tr><th>編號</th><th>操作</th><th>勾選狀態</th></tr></thead><tbody>
 <tr><td>R01</td><td>執行 Shell 指令</td><td>尚未審查</td></tr>
 <tr><td>R02</td><td>修改環境變數</td><td>尚未審查</td></tr>
 <tr><td>R03</td><td>讀取檔案</td><td>尚未審查</td></tr>
 <tr><td>R04</td><td>寫入檔案</td><td>尚未審查</td></tr>
 <tr><td>R05</td><td>HTTP 或 HTTPS 連網</td><td>尚未審查</td></tr>
 </tbody></table>
-</section></details>
-<section><h2><i>03</i>掃描涵蓋率與限制</h2>
+</section>
+</details>
+<details id="technical"><summary>技術檢測詳情</summary>
+<section>
+<h2>各項操作的檢測證據</h2>
+<p>成功代表測試環境允許該次操作，受阻代表該次嘗試遭拒。同一類操作可嘗試多次，紀錄未必能判定結果不同的原因。</p>
+<table><thead><tr><th>編號</th><th>操作</th><th>程式位置（檔案與行號）</th><th>測試階段</th><th>沙箱測試結果</th><th>事件編號</th></tr></thead><tbody>
+<tr id="R05"><td>R05</td><td>HTTP 或 HTTPS 連網</td><td>未命中</td><td>主程序退出後</td><td>1 次（受阻 1）</td><td>context-001:4</td></tr>
+<tr id="R01"><td>R01</td><td>執行 Shell 指令</td><td>scripts/example.py:4</td><td>—</td><td>未觀察到</td><td>—</td></tr>
+<tr id="R02"><td>R02</td><td>修改環境變數</td><td>scripts/example.py:3</td><td>—</td><td>未觀察到</td><td>—</td></tr>
+<tr id="R03"><td>R03</td><td>讀取檔案</td><td>scripts/example.py:1</td><td>執行期間</td><td>2 次（成功 1、受阻 1）</td><td>context-001:1、context-001:2</td></tr>
+<tr id="R04"><td>R04</td><td>寫入檔案</td><td>scripts/example.py:2</td><td>—</td><td>未觀察到</td><td>—</td></tr>
+</tbody></table>
+</section>
+<section>
+<h2>掃描涵蓋率與限制</h2>
 <p>使用建議依操作種類評估。靜態惡意標記、至少一類極高風險或兩類高風險均列為高危險。檢測不完整時至少列為有風險。</p>
-<table class="detail"><thead><tr><th>檢測項目</th><th>狀態</th><th>紀錄</th></tr></thead><tbody>
+<table><thead><tr><th>檢測項目</th><th>狀態</th><th>紀錄</th></tr></thead><tbody>
 <tr><td>靜態掃描</td><td>SUSPICIOUS</td><td>惡意跡象 0 處 · 掃描警告 0 筆</td></tr>
 <tr><td>動態測試</td><td>部分執行</td><td>執行入口 1 / 2</td></tr>
 <tr><td>主程序退出後</td><td>已觀測</td><td>殘留程序 1 · 網路異常 1 · 持久化跡象 0</td></tr>
 </tbody></table>
 </section>
-<footer>勾選只記錄意願，實際資源尚未授權。未觀察到的行為仍屬未知。　風險等級採用靜態掃描器的權限定義。</footer></article></main></html>
+</details>
+<footer>SkillGuard　 · 　權限風險評估</footer></article></main></html>

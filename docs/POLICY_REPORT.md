@@ -53,3 +53,7 @@ PYTHONPATH=src python3 -B -m unittest discover -s tests -p test_dynamic_normaliz
 ## 風險排序與離線 HTML
 
 掃描、儲存與 report 重建會一併輸出 *_user_report.html。用瀏覽器開啟，點選 R01 等編號定位程式碼，按 Ctrl+P 列印。編號只在同一份報告中有效。風險採用既有 RISK，各操作只計一次。相同風險優先列出已勾選的項目，事件表優先列出主程序退出後的活動。
+
+## PhotoSort 相片整理工具（合成案例）
+
+[開啟 HTML](examples/policy/photo-sort/PhotoSort_user_report.html) · [檢視 JSON](examples/policy/photo-sort/PhotoSort_policy_review.json)。此案例以進階檢視可選的權限模擬儲存，勾選列舉目錄、讀取及寫入，未勾選刪除與 HTTP。模擬背景連線遭阻擋。報表以本機規則和繁中範本產生，無須模型或 API。決策檔不保存操作者的檢視模式。
