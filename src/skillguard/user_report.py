@@ -2,8 +2,8 @@
 from collections import Counter
 
 DECISION = {"unverified": "舊決策待重審", "unreviewed": "尚未審查",
-            "not_granted": "未勾選，未授權", "needs_scope": "同意類別，範圍待確認"}
-RISK = {"low": "低", "medium": "中", "high": "高", "critical": "極高"}
+            "not_granted": "未勾選，未授權", "needs_scope": "已勾選，尚未授權"}
+RISK = {"critical": "極高", "high": "高", "medium": "中", "low": "低"}
 STATUS = {"not_run": "未執行", "unavailable": "無法執行", "partial": "部分執行",
           "observed": "已執行", "not_observed": "未觀察到", "denied_attempt": "嘗試受阻"}
 RESULT = {"success": "成功", "denied": "受阻", "attempted": "嘗試", "failed": "失敗",
@@ -17,72 +17,103 @@ def activity(item):
     return "、".join(f"{RESULT[k]} {n}" for k, n in sorted(counts.items()))
 
 
-def summary(data):
-    found = [x for x in data["permissions"] if x["detected"]]
-    pending = [x for x in found if x["decision"] == "needs_scope"]
-    high = [x["label"] for x in found if x["risk"] in ("high", "critical")]
-    recommendation = {"do_not_use": "建議不要使用", "review_permissions": "逐項審查權限"}.get(
-        data["recommendation"], data["recommendation"])
-    lines = [f"偵測 {len(found)} 類　同意 {len(pending)} 類　可執行授權 0",
-             f"靜態分類 {data['static']}　掃描建議 {recommendation}　動態檢查 {STATUS.get(data['dynamic'], '未知')}",
-             f"惡意跡象 {data['indicators']} 處，掃描警告 {data['warnings']} 筆。未觀察到的行為仍屬未知。"]
+
+def ranked(data):
+    return sorted((x for x in data["permissions"] if x["detected"]),
+                  key=lambda x: (list(RISK).index(x["risk"]), x["decision"] != "needs_scope",
+                                 x["permission"]))
+
+
+def chart(found):
+    counts = Counter(x["risk"] for x in found)
+    return [f"{label}風險　{'█' * counts[key]}　{counts[key]} 類"
+            for key, label in RISK.items()]
+
+
+def alerts(data, found):
     if data["recommendation"] == "do_not_use":
-        lines.insert(0, "⚠ 掃描器建議不要使用。請先核對惡意跡象。")
-    if data["recommendation"] == "do_not_use" and not data["indicators"]:
-        lines.append("掃描器未提供可定位的惡意跡象，請人工核對分類。")
-    if data["source"]["scan"] is None:
-        lines.append("來源缺少掃描識別，無法驗證 Skill 版本及跨報告關聯。")
-    if data["gap"]:
-        lines.append("涵蓋缺口：" + data["gap"])
-    if high:
-        lines.append("優先檢查高風險項目：" + "、".join(high))
+        yield "掃描器建議暫停使用。請先核對下方的靜態檢查結果。"
+    if not found:
+        yield "未偵測到權限操作。請確認哪些入口實際跑過，未觀察到的行為仍屬未知。"
+    if data["post"]["anomalies"]:
+        yield "主程序退出後仍有網路活動，請先查明背景程序為何連線。連線紀錄無法證明資料已外傳。"
+    if data["dynamic"] != "observed":
+        yield "動態檢查" + STATUS.get(data["dynamic"], "狀態未知") + "，未測行為仍屬未知。"
     if data["review_state"] == "unverified":
-        lines.append("舊選擇與本次報告無法核對，請按 p 重新審查。")
-    elif any(x["decision"] == "unreviewed" for x in found) or data["review_state"] == "missing":
-        lines.append("尚有未審查項目。請在選單按 p 審查，按空白勾選，按 w 儲存。")
-    if pending:
-        lines.append("同意類別，範圍待確認：" + "、".join(x["label"] for x in pending))
+        yield "舊決策無法對應本次掃描，請重新審查。"
+
+
+def summary(data):
+    found = ranked(data)
+    lines = [*alerts(data, found), "", "開放風險由高到低", *chart(found), ""]
+    for x in found:
+        lines.extend([f"【{RISK[x['risk']]}風險】{x['label']}　{DECISION[x['decision']]}",
+                      f"  {x['impact']}。{x['advice']}。"])
+    lines.extend(["", "各操作的程式位置與執行結果"])
+    for x in found:
+        lines.append(f"{x['label']}　動態檢查：{activity(x)}")
+        lines.extend(f"  {loc['file']} 第 {loc['line'] or '未知'} 行" for loc in x["locations"])
+        lines.extend("  " + observation(o) for o in x["observations"])
     return lines
 
 
+def observation(o):
+    phase = {"post": "主程序退出後", "during": "執行期間"}.get(o["phase"], "時段未知")
+    return f"{phase} · {RESULT[o['outcome']]} · 動態事件編號 {o['evidence']}"
+
+
 def render(data):
-    found = [x for x in data["permissions"] if x["detected"]]
+    found = ranked(data)
     cov, post = data["coverage"], data["post"]
-    lines = [f"# SkillGuard　／　{data['skill']}", "", "## 01　權限審查摘要", ""]
-    lines += ["- " + x for x in summary(data)]
-    lines += ["", "## 02　檢查範圍", "",
-              f"- 實際執行入口 {cov.get('contexts_executed', '未知')} ／ 規劃 {cov.get('contexts_planned', '未知')}。",
-              "- 靜態命中代表程式可能執行該操作。動態結果只反映測試環境，連線紀錄無法證明資料已外傳。",
+    lines = [f"# {data['skill']} ｜ 開放這些權限有什麼風險？", ""]
+    if found:
+        top = found[0]
+        lines += [f"> **優先檢查：{top['label']}（{RISK[top['risk']]}風險）**",
+                  f"> {top['impact']}。{top['advice']}。", ""]
+    lines.extend(f"- {note}" for note in alerts(data, found))
+    if found:
+        lines += ["", "| 開放風險 | 偵測到的操作 | 允許後可能發生什麼 | 建議做法 | 你的決定 |",
+                  "|---|---|---|---|---|"]
+        for x in found:
+            lines.append(f"| **{RISK[x['risk']]}** | {x['label']} | {x['impact']} | {x['advice']} | "
+                         f"{DECISION[x['decision']]} |")
+    lines += ["", f"## {len(found)} 類操作的風險分布", "", "每個 █ 代表一類操作。重複執行只計一次，未授權的操作也列入。", "",
+              "```text", *chart(found), "```", "",
+              "風險等級沿用掃描器對操作的評估。勾選只記錄你的意願，不開放任何資源。"]
+    ids = {x["permission"] for x in found}
+    if {"FILE_READ", "NETWORK_HTTP"} <= ids:
+        lines += ["", "**讀檔與連網同時出現**　請核對送出的欄位是否含檔案內容。未確認前，先不要開放連網。"]
+    lines += ["", "## 哪些程式碼命中規則？測試時實際做了什麼？", "",
+              f"- 靜態分類 `{data['static']}`，惡意跡象 {data['indicators']} 處，掃描警告 {data['warnings']} 筆。",
+              f"- 動態檢查{STATUS.get(data['dynamic'], '狀態未知')}。規劃測試 {cov.get('contexts_planned', '未知')} 個入口，"
+              f"實際執行 {cov.get('contexts_executed', '未知')} 個。未觀察到不代表安全。",
               "- **主程序退出後**　" + ("已觀測" if data["post_observed"] else "觀測不完整或未執行") +
-              f"。已記錄殘留程序 {post['residual_processes']}、網路異常 {post['anomalies']}、持久化跡象 {post['persistence_artifacts']}。",
-              "- 測試開關和觀察目標均不授權。報表沒有執行效力。",
-              "", "## 03　偵測與使用者決定", "",
-              "| 權限 | 分級 | 風險 | 靜態 | 動態 | 決定 | 下一步 |",
-              "|---|---|---|---|---|---|---|"]
-    for x in found:
-        tier = "普通" if x["tier"] == "normal" else "進階"
-        hit = "命中" if x["static"] else "未命中"
-        lines.append(f"| {x['label']} | {tier} | {RISK[x['risk']]} | {hit} | {activity(x)} | "
-                     f"{DECISION[x['decision']]} | {x['advice']} |")
-    if not found:
-        lines.append("| 未偵測到權限 | — | 未知 | — | — | 未授權 | 檢查涵蓋範圍 |")
-    lines += ["", "## 04　確認範圍前", "",
-              "- 讀取只限選定檔案或目錄，另行確認能否列舉。寫入需指定輸出目錄，覆寫、刪除及 chmod 都未預先同意。",
-              "- HTTP 需確認必要網域，另行檢查上傳和內網存取。啟動程序不代表允許任意 Shell 指令。",
-              "- 環境變數可能含金鑰。不要把掃描位置、暫存區或整個專案當成核准範圍。",
-              "", "## 05　證據索引", "",
-              "可在同目錄原始報告的 permissions 欄位依 ID 查找。分享時請保留原始紀錄於本機。", ""]
+              f"。已記錄殘留程序 {post['residual_processes']}、網路異常 {post['anomalies']}、持久化跡象 {post['persistence_artifacts']}。"]
+    if data["gap"]:
+        lines.append("- 動態檢查未完成的原因：" + data["gap"])
+    if data["recommendation"] == "do_not_use" and not data["indicators"]:
+        lines.append("- 掃描器建議不要使用，但未提供可定位的惡意跡象，請人工核對。")
+    if not data["source"]["scan"]:
+        lines.append("- 缺少掃描識別，無法驗證報告是否來自同一份 Skill。")
     for loc in data["indicators_index"]:
         lines.append(f"- 惡意跡象 · `{loc['file']}` 第 {loc['line'] or '未知'} 行")
     for x in found:
-        lines.append(f"### {x['label']} · `{x['permission']}`")
-        lines.append("")
+        lines += ["", f"### {x['label']} · {RISK[x['risk']]}風險 · `{x['permission']}`", "",
+                  "- 靜態檢查：" + ("程式碼命中規則" if x["static"] else "未命中規則")]
         for loc in x["locations"]:
-            lines.append(f"- 靜態 · `{loc['file']}` 第 {loc['line'] or '未知'} 行")
-        for o in x["observations"]:
-            phase = {"post": "**主程序退出後**", "during": "執行期間"}.get(o["phase"], "時段未知")
-            lines.append(f"- 動態 · {phase} · {RESULT[o['outcome']]} · `{o['evidence']}`（索引 {o['index']}）")
-        lines.append("")
+            lines.append(f"  - `{loc['file']}` 第 {loc['line'] or '未知'} 行")
+        lines.append("- 動態檢查：" + activity(x))
+        lines.extend("  - " + observation(o) for o in x["observations"])
+        if x["permission"].startswith("NETWORK_"):
+            lines.append("- 連線嘗試無法證明資料已外傳。")
+    lines += ["", "## 還有哪些權限需要你確認？", ""]
+    pending = [x for x in found if x["decision"] == "needs_scope"]
+    for x in pending:
+        lines.append(f"- **{x['label']}**　{x['advice']}。")
+    if any(x["decision"] in ("unreviewed", "unverified") for x in found):
+        lines.append("- 請在主選單按 p 審查尚未確認的操作，按空白勾選，按 w 儲存。")
+    elif not pending:
+        lines.append("沒有待確認的授權。未勾選的操作維持未授權。")
     if data["skill"] != "已遮蔽":
-        lines.append(f"[查看完整 25 類審查資料](./{data['skill']}_policy_review.json)")
+        lines += ["", f"[查看 25 類權限的完整決策與檢測資料（JSON）](./{data['skill']}_policy_review.json)"]
     return "\n".join(lines) + "\n"

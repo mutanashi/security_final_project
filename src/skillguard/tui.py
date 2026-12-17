@@ -522,15 +522,13 @@ def malicious_lines(review):
 
 def show_summary(screen, output, review):
     from .policy_adapter import adapt
-    from .user_report import summary, DECISION
+    from .user_report import summary
     try:
         data = adapt(output, review["skill"])
-        lines = summary(data) + ["", "以下為已儲存的決定，未儲存的變更不列入。"]
-        lines.extend(f"{item['label']}　{DECISION[item['decision']]}"
-                     for item in data["permissions"] if item["detected"])
+        lines = summary(data)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         lines = ["來源無法驗證，請檢查掃描結果。"]
-    pager(screen, "使用者報表 · 唯讀", lines)
+    pager(screen, "開放權限的風險 · 已儲存的決定", lines)
 
 
 def review_screen(screen, output, review, mode):

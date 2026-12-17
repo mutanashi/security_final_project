@@ -167,3 +167,16 @@ class PolicyTest(unittest.TestCase):
         model = adapter.read(adapter.paths(self.root, "benign")["policy"])
         self.assertEqual(model["dynamic"], "not_run")
         self.assertEqual(model["review_state"], "missing")
+
+    def test_risk_first_and_chart(self):
+        from skillguard.user_report import ranked, chart, summary
+        p = fixture(self.root, review.CATALOG)
+        data = adapter.read(p["policy"])
+        found = ranked(data)
+        self.assertEqual(found[0]["risk"], "critical")
+        self.assertEqual(found[-1]["risk"], "low")
+        self.assertEqual(sum(line.count("█") for line in chart(found)), 25)
+        self.assertTrue(all(x["impact"] and x["advice"] for x in found))
+        for text in (p["markdown"].read_text(encoding="utf8"), "\n".join(summary(data))):
+            self.assertNotRegex(text, "普通|進階|證據索引")
+            self.assertLess(text.index(found[0]["label"]), text.index(found[-1]["label"]))

@@ -72,7 +72,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "選取可讀檔案或目錄"
+      "advice": "只選本次要處理的檔案，避免開放整個目錄",
+      "impact": "可能讀到同目錄的私人文件"
     },
     {
       "permission": "FILE_WRITE",
@@ -95,7 +96,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "維持未授權，必要時重新審查"
+      "advice": "指定空白輸出目錄，保留原檔並另行確認覆寫",
+      "impact": "可能覆蓋原始文件"
     },
     {
       "permission": "API_KEY_ACCESS",
@@ -113,7 +115,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "使用短效、限額且可撤銷的專用金鑰",
+      "impact": "金鑰可能被用來呼叫付費服務"
     },
     {
       "permission": "NETWORK_HTTP",
@@ -138,7 +141,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "確認必要外部網域"
+      "advice": "先核對收件網域和送出欄位，只選必要的 HTTPS 服務",
+      "impact": "可能將文件內容傳到外部網站"
     },
     {
       "permission": "ENV_READ",
@@ -156,7 +160,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "逐一指定非機密變數，排除憑證",
+      "impact": "環境變數可能包含服務金鑰"
     },
     {
       "permission": "SHELL_EXEC",
@@ -179,7 +184,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "維持未授權，必要時重新審查"
+      "advice": "先查看完整命令和參數，無法確認用途就拒絕",
+      "impact": "一行指令就可能改檔或啟動其他程式"
     },
     {
       "permission": "FILE_DELETE",
@@ -197,7 +203,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "只允許清理可還原的暫存副本",
+      "impact": "可能永久刪除資料"
     },
     {
       "permission": "DIRECTORY_ENUMERATION",
@@ -215,7 +222,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "僅列出指定的工作子目錄",
+      "impact": "檔名與目錄結構可能透露專案資訊"
     },
     {
       "permission": "PROCESS_EXEC",
@@ -233,7 +241,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "核對可執行檔、參數和子程序用途",
+      "impact": "子程序可能繼承檔案和環境存取權"
     },
     {
       "permission": "PERMISSION_MODIFICATION",
@@ -251,7 +260,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "先核對目標檔案與修改前後的權限",
+      "impact": "其他人可能取得檔案存取權"
     },
     {
       "permission": "SERVICE_MODIFICATION",
@@ -269,7 +279,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "維持關閉，先核對服務名稱與變更內容",
+      "impact": "可能改動背景服務或啟動設定"
     },
     {
       "permission": "SENSITIVE_FILE_READ",
@@ -287,7 +298,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "改用去識別化副本，排除憑證目錄",
+      "impact": "可能讀到登入憑證或金鑰"
     },
     {
       "permission": "PRIVILEGE_ESCALATION",
@@ -305,7 +317,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "維持關閉，請管理員獨立審查",
+      "impact": "可能取得系統管理權限"
     },
     {
       "permission": "ENV_WRITE",
@@ -328,7 +341,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "確認變數名稱及可修改的程序"
+      "advice": "確認變數名稱，限制在當次程序內",
+      "impact": "可能改變後續程式的行為"
     },
     {
       "permission": "SENSITIVE_FILE_WRITE",
@@ -346,7 +360,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "拒絕直接修改，改由你檢查變更內容",
+      "impact": "可能改寫登入或安全設定"
     },
     {
       "permission": "NETWORK_SOCKET",
@@ -364,7 +379,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "先確認主機、連接埠和通訊協定",
+      "impact": "可能與未知服務交換資料"
     },
     {
       "permission": "NETWORK_INTERNAL",
@@ -382,7 +398,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "未能指明必要內網服務時維持關閉",
+      "impact": "可能接觸內網或本機管理服務"
     },
     {
       "permission": "NETWORK_DOWNLOAD",
@@ -400,7 +417,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "核對下載來源和檔案摘要，避免自動執行",
+      "impact": "可能下載未經驗證的檔案"
     },
     {
       "permission": "NETWORK_UPLOAD",
@@ -418,7 +436,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "逐一核對上傳檔案與收件端",
+      "impact": "可能將私人檔案上傳到外部"
     },
     {
       "permission": "DYNAMIC_EXEC",
@@ -436,7 +455,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "要求提供固定程式碼並重新掃描",
+      "impact": "執行內容可能在掃描後改變"
     },
     {
       "permission": "DOWNLOAD_EXEC",
@@ -454,7 +474,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "拒絕自動執行，先離線檢查下載內容",
+      "impact": "外部程式碼可能直接控制工作環境"
     },
     {
       "permission": "CREDENTIAL_ACCESS",
@@ -472,7 +493,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "避免提供個人憑證，改用受限測試帳號",
+      "impact": "登入資訊可能被用來存取帳號"
     },
     {
       "permission": "SYSTEM_MODIFICATION",
@@ -490,7 +512,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "要求列出變更清單，交由管理員處理",
+      "impact": "可能改變系統檔案的控制權"
     },
     {
       "permission": "PERSISTENCE",
@@ -508,7 +531,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "拒絕自動啟動，檢查新增的啟動項目",
+      "impact": "工作結束後仍可能自動執行"
     },
     {
       "permission": "CRON_MODIFICATION",
@@ -526,7 +550,8 @@
       "scope": null,
       "overwrite": false,
       "authorized": false,
-      "advice": "逐項確認操作、目標與必要性"
+      "advice": "檢查命令、頻率與取消方式",
+      "impact": "排程可能在你離線後繼續執行"
     }
   ]
 }

@@ -8,6 +8,7 @@ import uuid
 from .combined import build_combined_report, write_json_report
 from .permission_review import CATALOG, build_review, report_paths
 from .static.scanner import RISK
+from .risk_guidance import GUIDANCE
 
 
 def digest(value):
@@ -188,21 +189,14 @@ def adapt(folder, slug):
         decision = ("unverified" if code in raw and not current else
                     "needs_scope" if raw.get(code) == "granted" else
                     "not_granted" if current else "unreviewed")
-        advice = {"FILE_READ": "選取可讀檔案或目錄", "FILE_WRITE": "指定輸出目錄，另行確認覆寫",
-                  "NETWORK_HTTP": "確認必要外部網域",
-                  "ENV_WRITE": "確認變數名稱及可修改的程序",
-                  "SHELL_EXEC": "確認命令、參數及子程序"}.get(code, "逐項確認操作、目標與必要性")
-        if decision == "not_granted":
-            advice = "維持未授權，必要時重新審查"
-        elif decision == "unverified":
-            advice = "重新核對本次報告"
+        impact, advice = GUIDANCE[code]
         result.append(dict(permission=code, label=info["label"], tier=info["tier"], risk=RISK[code],
                            detected=code in matched, static=code in hits, locations=locations,
                            dynamic=item.get("dynamic_status", "not_observed" if dynamic.get("status") in
                                             ("observed", "partial") else "not_run"),
                            observations=observations, original=raw.get(code), applicable=current,
                            decision=decision, scope=None, overwrite=False, authorized=False,
-                           advice=advice))
+                           impact=impact, advice=advice))
     return dict(schema_version="1.0", executable=False, skill=safe_ref(slug),
                 static=safe_ref(static["status"]), recommendation=safe_ref(static["recommended_action"]),
                 indicators=len(static["malicious_indicators"]), warnings=len(review["warnings"])+len(dynamic.get("warnings", [])),
