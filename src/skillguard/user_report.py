@@ -108,10 +108,6 @@ def notices(data, found):
         yield "掃描建議：暫停使用。" + ("未定位到具體惡意程式碼，需人工複核。" if not data["indicators"] else "核對靜態規則命中位置。")
     if not found:
         yield "未偵測到權限操作。未測行為仍屬未知。"
-    if data["post"]["anomalies"]:
-        yield "連線嘗試無法證明資料已外傳。"
-    if {"FILE_READ", "NETWORK_HTTP"} <= {x["permission"] for x in found}:
-        yield "讀檔與連網同時出現。開放連網前，核對送出欄位是否包含檔案內容。"
     if data["review_state"] == "unverified" or not data["source"]["scan"]:
         yield "掃描來源或舊決策無法完整核對，請重新審查。"
 
