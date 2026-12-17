@@ -29,7 +29,7 @@ def observed():
     return dict(schema_version="1.2", skill="synthetic-demo", status="partial", warnings=[],
                 coverage=dict(contexts_planned=2, contexts_executed=1),
                 network=dict(post_execution=dict(observed=True, residual_processes=[{}], anomalies=[{}])),
-                permissions=[dict(permission="NETWORK_HTTP", observations=[
+                permissions=[dict(permission="NETWORK_SOCKET", observations=[
                     dict(outcome="denied", evidence_id="context-001:4", phase="post", target="secret")]),
                     dict(permission="FILE_READ", observations=[
                         dict(outcome="success", evidence_id="context-001:1", phase="during"),
@@ -43,52 +43,30 @@ class PolicyTest(unittest.TestCase):
         self.root = Path(temp.name)
         self.slug = "synthetic-demo"
 
-    def save(self, granted):
-        view = review.load(self.root, self.slug)
-        for item in view["normal"] + view["advanced"]:
-            item["granted"] = item["permission"] in granted
-        review.save_decisions(self.root, view)
-
     def test_all_ids(self):
         p = fixture(self.root, review.CATALOG)
-        self.assertEqual(len(review.CATALOG), 25)
-        self.assertEqual({k for k,v in review.CATALOG.items() if v["tier"] == "normal"},
-                         {"FILE_READ", "FILE_WRITE", "NETWORK_HTTP"})
-        self.assertEqual(adapter.read(p["policy"])["review_state"], "missing")
-        for choice in (True, False):
-            self.save(review.CATALOG if choice else [])
-            data = adapter.read(p["policy"])
-            self.assertFalse(data["executable"])
-            self.assertEqual(len(data["permissions"]), 25)
-            for item in data["permissions"]:
-                with self.subTest(code=item["permission"], granted=choice):
-                    self.assertEqual(item["decision"], "needs_scope" if choice else "not_granted")
-                    self.assertFalse(item["authorized"] or item["overwrite"])
-                    self.assertIsNone(item["scope"])
+        data = adapter.read(p["policy"])
+        self.assertEqual(len(data["permissions"]), 25)
+        self.assertEqual({x["permission"] for x in data["permissions"]}, set(review.CATALOG))
+        for item in data["permissions"]:
+            self.assertFalse({"decision", "authorized", "scope", "overwrite"} & item.keys())
         self.assertIn("高風險", p["markdown"].read_text())
 
-    def test_stale_and_revocation(self):
+    def test_old_choices_cannot_change_assessment(self):
         p = fixture(self.root, ["ENV_WRITE"])
-        self.save({"ENV_WRITE"})
-        view = review.load(self.root, self.slug)
-        self.assertTrue(view["advanced"][0]["granted"])
-        fixture(self.root, ["ENV_WRITE"])
-        with self.assertRaises(ValueError):
-            review.save_decisions(self.root, view)
-        self.assertFalse(review.load(self.root, self.slug)["advanced"][0]["granted"])
-        self.assertEqual(adapter.read(p["policy"])["review_state"], "unverified")
-        self.save([])
-        self.assertFalse(review.load(self.root, self.slug)["advanced"][0]["granted"])
-        p["binding"].unlink()
-        self.assertEqual(adapter.adapt(self.root, self.slug)["review_state"], "unverified")
+        before = p["policy"].read_bytes()
+        for key in ("_permission_decisions.json", "_review_binding.json"):
+            (self.root / (self.slug + key)).write_text("invalid old authorization")
+        adapter.generate(self.root, self.slug)
+        self.assertEqual(before, p["policy"].read_bytes())
+        self.assertNotIn("我的權限選擇", p["html"].read_text())
 
     def test_dynamic(self):
         p = fixture(self.root, ["FILE_READ", "ENV_WRITE"], observed())
-        self.save({"FILE_READ", "ENV_WRITE"})
         items = {x["permission"]: x for x in adapter.read(p["policy"])["permissions"]}
         self.assertEqual(items["ENV_WRITE"]["dynamic"], "not_observed")
-        self.assertFalse(items["NETWORK_HTTP"]["static"])
-        self.assertEqual(items["NETWORK_HTTP"]["dynamic"], "denied_attempt")
+        self.assertFalse(items["NETWORK_SOCKET"]["static"])
+        self.assertEqual(items["NETWORK_SOCKET"]["dynamic"], "denied_attempt")
         self.assertEqual(len(items["FILE_READ"]["observations"]), 2)
         text = p["markdown"].read_text()
         self.assertIn("主程序退出後", text)
@@ -108,10 +86,8 @@ class PolicyTest(unittest.TestCase):
                 adapter.generate(self.root, self.slug)
             self.assertFalse(p["markdown"].exists())
         write_json_report(p["static"], original)
-        self.save([])
-        raw = p["decisions"].read_text()
-        for bad in ("{", '{"x":1,"x":2}', raw.replace("not_granted", "allow")):
-            p["decisions"].write_text(bad)
+        for bad in ("{", '{"x":1,"x":2}'):
+            p["static"].write_text(bad)
             with self.assertRaises(ValueError):
                 adapter.generate(self.root, self.slug)
 
@@ -140,19 +116,16 @@ class PolicyTest(unittest.TestCase):
         p = fixture(self.root, ["ENV_READ"], dyn)
         self.assertIn("無法執行", p["markdown"].read_text())
 
-    def test_tui_save_view_and_revoke(self):
+    def test_tui_report_only(self):
         from unittest.mock import MagicMock
         from skillguard import tui
         p = fixture(self.root, ["FILE_READ", "ENV_WRITE"])
-        screen = MagicMock()
-        screen.getmaxyx.return_value = (35, 120)
-        with patch.object(tui.curses, "has_colors", return_value=False), patch.object(tui, "pager") as pager:
-            for mode in ("normal", "advanced"):
-                screen.get_wch.side_effect = [" ", "w", "v", "q"]
-                tui.review_screen(screen, self.root, review.load(self.root, self.slug), mode)
-                self.assertEqual(adapter.read(p["decisions"])["permissions"]["FILE_READ"],
-                                 "granted" if mode == "normal" else "not_granted")
-            self.assertEqual(pager.call_count, 4)
+        state = MagicMock(output=self.root)
+        with patch.object(tui, "init_screen"), patch.object(tui, "pager") as pager:
+            self.assertIsNone(tui.open_report(MagicMock(), state, self.slug))
+            self.assertEqual(pager.call_count, 1)
+            self.assertIn(adapter.read(p["policy"])["assessment"]["label"], pager.call_args.args[2])
+        self.assertFalse((self.root / (self.slug + "_permission_decisions.json")).exists())
 
     def test_mixed_sources_and_static_only_cli(self):
         p = fixture(self.root, ["FILE_READ"], observed())
@@ -166,7 +139,7 @@ class PolicyTest(unittest.TestCase):
                                "--output", str(self.root)]), 0)
         model = adapter.read(adapter.paths(self.root, "benign")["policy"])
         self.assertEqual(model["dynamic"], "not_run")
-        self.assertEqual(model["review_state"], "missing")
+        self.assertNotIn("review_state", model)
 
     def test_risk_first_and_chart(self):
         from skillguard.user_report import ranked, chart, summary
@@ -184,7 +157,7 @@ class PolicyTest(unittest.TestCase):
     def test_report_cross_references(self):
         p = fixture(self.root, ["FILE_READ", "SHELL_EXEC"], observed())
         html = p["html"].read_text(encoding="utf8")
-        self.assertEqual(html.count("<table"), 4)
+        self.assertEqual(html.count("<table"), 3)
         for ref in ("R01", "R02", "R03"):
             self.assertEqual(html.count(f'href="#{ref}"'), 1)
             self.assertEqual(html.count(f'id="{ref}"'), 1)
@@ -196,11 +169,12 @@ class PolicyTest(unittest.TestCase):
         self.assertFalse(p["html"].exists())
 
     def test_overall_recommendation(self):
-        from skillguard.user_report import ranked, verdict
+        from skillguard.user_report import ranked
+        from skillguard.policy_adapter import verdict
         p = fixture(self.root, ["FILE_READ"], observed())
         data = adapter.read(p["policy"])
         self.assertEqual(verdict(data, ranked(data))[0], "medium")
-        data.update(static="NO_SUSPICIOUS_BEHAVIOR", dynamic="observed",
+        data.update(uncertain=False, static="NO_SUSPICIOUS_BEHAVIOR", dynamic="observed",
                     coverage=dict(contexts_executed=1, contexts_planned=1),
                     post=dict(anomalies=0, residual_processes=0, persistence_artifacts=0))
         self.assertEqual(verdict(data, [])[0], "low")
@@ -208,3 +182,41 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(verdict(data, [{"risk":"high"}]*2)[0], "critical")
         data["dynamic"] = "unavailable"
         self.assertEqual(verdict(data, [])[0], "medium")
+
+    def test_real_contract_dynamic_changes_verdict(self):
+        dyn = observed()
+        dyn.update(status="observed", permissions=[], contexts=[dict(status="executed", exit_code=0)],
+                   coverage=dict(contexts_planned=1, contexts_executed=1),
+                   network=dict(post_execution=dict(observed=True)),
+                   sandbox_grants=["network", "skill_write", "workspace_exec", "host_env"])
+        p = fixture(self.root, [], dyn)
+        static = adapter.read(p["static"])
+        static["status"] = "NO_SUSPICIOUS_BEHAVIOR"
+        write_json_report(p["static"], static)
+
+        def run():
+            combined = build_combined_report(static, dyn)
+            write_json_report(p["dynamic"], dyn)
+            write_json_report(p["combined"], combined)
+            adapter.finish_scan(self.root, static, dyn, combined)
+            return adapter.adapt(self.root, self.slug)
+
+        clean = run()
+        self.assertEqual(clean["assessment"]["level"], "low")
+        self.assertFalse(any(i["detected"] for i in clean["permissions"]))
+        dyn["network"]["post_execution"]["anomalies"] = [{}]
+        self.assertEqual(run()["assessment"]["level"], "medium")
+        dyn["permissions"] = [dict(permission=k, observations=[dict(
+            evidence_id="context-001:1", outcome="denied", phase="post")])
+            for k in ("NETWORK_SOCKET", "NETWORK_INTERNAL")]
+        self.assertEqual(run()["assessment"]["level"], "critical")
+
+    def test_unbound_main_reports(self):
+        p = fixture(self.root, ["ENV_WRITE"], observed())
+        p["scan"].unlink()
+        original = {key: p[key].read_bytes() for key in ("static", "dynamic", "combined")}
+        adapter.generate(self.root, self.slug)
+        self.assertIsNone(adapter.read(p["policy"])["source"]["scan"])
+        self.assertEqual(original, {k: p[k].read_bytes() for k in original})
+        for k in ("html", "markdown", "policy"):
+            self.assertNotRegex(p[k].read_text(), "我的權限選擇|needs_scope|authorized|review_state")

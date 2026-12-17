@@ -9,7 +9,7 @@
 | `input/` | 放要檢查的 skill，一個 skill 一個資料夾；可複製進來或用 `skillguard fetch <git 網址>` 下載（TUI 也可選其他資料夾） | bootstrap 建立為 `0700`，只有擁有者可讀寫；內容不進 git |
 | `output/` | 報告預設位置：`output/<skill 名稱>/`（TUI 與 `--output` 可另選） | `0700`；輸出資料夾不可放在 skill 資料夾內；內容不進 git |
 | `<輸出>/<slug>-artifacts/` | 動態分析證據：唯讀 snapshot、strace、profile | snapshot 設為唯讀；刪除前要先恢復擁有者寫入權限 |
-| `<輸出>/<slug>_permission_decisions.json` | TUI 權限審查的勾選結果 | 只是紀錄，本身不授予任何權限 |
+| `<輸出>/<slug>_assessment.json` | 檢測結果與使用建議 | 唯讀，無須勾選 |
 | `deps/` | 隔離套件庫（pip wheel、npm 快取） | `0700`，會檢查擁有者；不使用主機的 Python／npm 套件 |
 | `settings.json`、`settings.history.json` | 已儲存設定與復原紀錄 | 與 checkout 同權限；已列入 `.gitignore` |
 
@@ -41,14 +41,12 @@
 
 ## 4. 權限分級（普通使用者／進階使用者）
 
-TUI 的「權限統計與分級」與「權限審查」使用靜態分析組以大量 skill 統計的結果
+TUI 的「權限統計與分級」使用靜態分析組以大量 skill 統計的結果
 （`static_analysis/權限比例與UI分級.md`：SkillTrustBench 556 筆＋MalSkillBench 留出 300 筆，
 良性合計 316 筆）。良性命中率至少 5% 且可限定範圍的權限列為**普通**
 （讀取檔案、寫入檔案、HTTP 連網），其餘 22 種列為**進階**。
 
-- 普通使用者模式：只列普通權限和建議範圍，並提示還有幾項進階權限待審查，可展開。
-- 進階使用者模式：兩級全部展開，並顯示權限 ID 與基準資料命中率。
-- 所有權限預設未授權；勾選進階權限或在「建議不要使用」的 skill 上勾選，都要逐項確認。
+按 t 查看統計，m 切換統計顯示模式。掃描後直接顯示報表。原本的決策檔不參與評估。
 
 ## 5. 目前驗證過的環境（2026-12-13）
 

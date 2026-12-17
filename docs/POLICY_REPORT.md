@@ -1,46 +1,39 @@
-# SkillGuard 使用者審查報表
+# SkillGuard 安全檢測報表
 
-先看 [未審查](examples/policy/unreviewed/synthetic-demo_user_report.md) 和 [部分同意](examples/policy/partial/synthetic-demo_user_report.md)。兩份使用合成掃描資料，部分同意包含普通讀取、HTTP 及進階 ENV_WRITE。未勾選 Shell 仍會顯示高風險提示。
+從 Skill 來源直接產生唯讀報表。在 Linux 或 WSL 的專案根目錄執行下列指令。
 
-## 操作
+```bash
+export PYTHONPATH=src
+python3 -B -m skillguard menu
+```
 
-在專案根目錄，用 WSL 或 Linux 執行以下命令。請使用獨立的測試輸出目錄。
+選擇 Skill 後按 r。預設不額外開放四個沙箱選項。成功後自動顯示摘要，Esc 返回，p 重新開啟報表，t 查看分類統計。在輸出資料夾開啟 HTML，使用 Ctrl+P 另存 PDF。列印時若需要技術細節，先展開該區塊。
+
+## CLI 與離線重建
 
 ```bash
 export PYTHONPATH=src
 python3 -B -m skillguard scan tests/fixtures/skills/benign --output output/benign
-python3 -B -m skillguard menu
+python3 -B -m skillguard scan evaluation/skills/copy-report --output output/copy-report
+python3 -B -m skillguard scan tests/fixtures/skills/word-count --output output/word-count
 python3 -B -m skillguard report output/benign --skill benign
 ```
 
-掃描完成便寫出繁中 Markdown 與 JSON。僅做靜態掃描時加上 `--static-only`。原有格式和語言參數繼續控制掃描器報告。報表命令可省略 --skill 處理該目錄內所有靜態報告，離線重建不執行 Skill。batch 保留原行為。
+只檢查程式碼時加上 --static-only。report 讀取既有 JSON，無須執行 Skill。可省略 --skill 處理同目錄的所有靜態報告。原版 main 的輸出也能離線處理。缺少來源綁定時附上版本提示。舊版授權示範只保留作歷史參考。
 
-TUI 選擇報告資料夾後按 p。空白勾選或取消，m 切換檢視，進階項目沿用逐項確認。按 w 儲存並預覽，按 v 查看已儲存摘要。未儲存變更不計入。離開時選擇儲存也會更新報表。
+## 檢測實例
 
-## 資料契約
+| 樣本 | 動態結果 | 報表 |
+|---|---|---|
+| benign | 執行 1/1，讀取 45 筆、寫入 1 筆 | [HTML](examples/detection/benign/benign_user_report.html) |
+| copy-report | 沒有可執行入口 | [HTML](examples/detection/copy-report/copy-report_user_report.html) |
+| word-count | 最新執行 0/1，退出碼 137 | [HTML](examples/detection/word-count/word-count_user_report.html) |
 
-原始 static 2.0、dynamic 1.2、combined 1.0、permission_decisions 1.0 保留各自格式。Adapter 重新計算 combined 並核對來源。只有靜態檔也能產生報表。若 combined 指明沒有動態報告，同名的殘留動態檔不參與審查。動態資料存在卻缺少 combined 時拒絕合併。
+上述為受控樣本的實際掃描。benign、copy-report 被原版靜態模型標記為惡意，未找到對應的惡意規則位置。需由模型維護者複核。word-count 只輸出合成字串的字數，測試中的檔案讀取也可能來自直譯器。動態結果依照組員的分類呈現。
 
-| 每個 Skill 的輸出後綴 | 用途 |
-|---|---|
-| _scan_binding.json | 每次掃描的 UUID 及來源 JSON 正規化 SHA-256。未完成的掃描不可重建 |
-| _review_binding.json | 使用者儲存時的來源與決策摘要。保留在本機 |
-| _policy_review.json | 唯讀 Schema 1.0。executable 永遠為 false |
-| _user_report.md | 可閱讀的繁體中文摘要、權限表及證據索引 |
+## 驗收環境
 
-source 記錄各來源摘要，snapshot_hash 是動態快照檔案清單的摘要。decisions_hash 用於核對決策。這些摘要只檢查一致性，無法驗證來源簽章或目前磁碟上的 Skill。舊資料若缺少掃描識別，只能對照報告內容。無法分辨外部工具以完全相同資料重建的掃描。缺少審查綁定的舊決策不得自動勾選。
-
-permissions 包含 CATALOG 全部 25 類。tier 控制顯示，risk 取自既有靜態掃描器。static、locations、dynamic、observations 分開保存。索引從 0 起算，對應原始動態報告相同 permission 的 observations。coverage 與 post 記錄檢查範圍和退出後的紀錄。目標、命令、環境、原始警告、stderr 與 trace 不列入分享報表。分享前仍請核對 Skill 名稱和相對檔名是否含有內部識別資訊。
-
-original 保留 granted、not_granted 或 null。applicable 表示選擇符合報告綁定。decision 區分未審查 unreviewed、未勾選 not_granted、來源不符 unverified、同意類別但缺少範圍 needs_scope。scope 固定為 null，overwrite 和 authorized 固定為 false。四個沙箱開關只影響檢測。未觀察到的行為仍屬未知。
-
-重建前移除前次衍生摘要，驗證失敗時保留原始證據。可依錯誤檢查 JSON 版本、Skill、重複鍵、ID 和來源。請勿手動調整摘要來對齊不同次掃描。相同輸出目錄應由單一寫入者使用。
-
-## 待組員確認
-
-建議日後新增可選的 scan_id、Skill 內容摘要及每個權限的 scope。需指定由哪個流程收集選取的檔案、目錄、必要外部網域，以及獨立的覆寫同意。這一版不推導任何範圍。
-
-## 驗收
+本機 WSL 6.6.87.2 提供 Landlock ABI 3，動態工作程序需要至少 ABI 4。原始失敗為 sandbox_marker_missing。以 QEMU TCG 執行無網路、無共享目錄的 Ubuntu 6.8.0-31 核心，實測 ABI 4，UID/GID 1000:1000。初次使用 initramfs 時 bwrap pivot_root 失敗，改用獨立 tmpfs 根檔案系統後完成掃描。沒有修改沙箱或系統設定。建議在具備 ABI 4 以上、bwrap、strace 及可用 user namespace 的 Linux 執行。
 
 ```bash
 PYTHONPATH=src python3 -B -m unittest discover -s tests -p 'test_p*.py'
@@ -48,12 +41,11 @@ PYTHONPATH=src python3 -B -m unittest discover -s tests -p test_workspace.py
 PYTHONPATH=src python3 -B -m unittest discover -s tests -p test_dynamic_normalize.py
 ```
 
-2026-12-17 在 WSL 以 benign 實跑 scan。靜態模型回報 MALICIOUS_INDICATORS_DETECTED、do_not_use，規則沒有定位到惡意跡象。動態掃描器回報 unavailable、sandbox_marker_missing，診斷顯示 Landlock ABI 3 低於所需的 4。動態實際執行 0/1，降級報表可讀。成功、受阻與退出後事件以合成資料驗證。TUI 使用模擬按鍵測試。
+欄位及綜合判斷規則詳見[資料契約](REPORT_DATA_CONTRACT.md)。
 
-## 風險排序與離線 HTML
+## 整合驗收紀錄
 
-掃描、儲存與 report 重建會一併輸出 *_user_report.html。用瀏覽器開啟，點選 R01 等編號定位程式碼，按 Ctrl+P 列印。編號只在同一份報告中有效。風險採用既有 RISK，各操作只計一次。相同風險優先列出已勾選的項目，事件表優先列出主程序退出後的活動。
-
-## PhotoSort 相片整理工具（合成案例）
-
-[開啟 HTML](examples/policy/photo-sort/PhotoSort_user_report.html) · [檢視 JSON](examples/policy/photo-sort/PhotoSort_policy_review.json)。此案例以進階檢視可選的權限模擬儲存，勾選列舉目錄、讀取及寫入，未勾選刪除與 HTTP。模擬背景連線遭阻擋。報表以本機規則和繁中範本產生，無須模型或 API。決策檔不保存操作者的檢視模式。
+- 原版 main 3454f25 的 benign、copy-report 掃描資料經 Adapter 離線處理，與本分支重新掃描的風險類別數和綜合等級一致。三份範例的 JSON、Markdown、HTML 均能從各自的原始掃描結果逐位元組重建。
+- word-count 初次執行成功，整合重跑為 worker_failed，單獨再跑為 sandbox_marker_missing。後兩次退出碼均為 137，原因待查。範例使用最後一次結果，不能據此聲稱動態驗證成功。
+- TUI 首次因終端環境編碼失敗。在 UTF-8 的 Linux PTY 選擇 benign 並執行掃描，觀察到主選單、檢測報告、返回選單，程序退出碼 0。此為自動化終端測試。
+- 三組回歸共 29 項通過。Edge 將 benign HTML 列印成一頁 PDF，僅驗證輸出檔案與頁數。

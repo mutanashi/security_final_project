@@ -64,7 +64,7 @@ def main(argv=None):
         command.add_argument("--output", type=Path, required=True)
     for command in (scan, selftest):
         command.add_argument("--strace", default="strace")
-    report = commands.add_parser("report", help="rebuild a read-only review offline")
+    report = commands.add_parser("report", help="rebuild detection reports offline")
     report.add_argument("output", type=Path)
     report.add_argument("--skill")
     args = parser.parse_args(argv)
@@ -78,6 +78,8 @@ def main(argv=None):
                 raise ValueError("找不到靜態報告")
             for name in names:
                 print(adapter.generate(args.output, name))
+                for key in ("html", "policy"):
+                    print(adapter.paths(args.output, name)[key])
             return 0
         settings = settings_module.Settings()
         for problem in settings.problems:
@@ -167,6 +169,7 @@ def main(argv=None):
         write_json_report(path, combined)
         adapter.finish_scan(output, static, dynamic, combined)
         paths.append(adapter.generate(output, slug))
+        paths.extend(adapter.paths(output, slug)[k] for k in ("html", "policy"))
         paths.append(path)
         print(f"SkillGuard Static Analysis — {result['status']}")
         for path in paths:

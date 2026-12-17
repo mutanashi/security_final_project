@@ -14,9 +14,11 @@ choice in this file grants anything to the sandbox by itself.
 """
 
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 import unicodedata
 
+from .combined import write_json_report
 from .dynamic.permissions import SPECIAL_GUIDANCE
 
 COMMON_THRESHOLD = 0.05
@@ -133,9 +135,19 @@ def find_skills(output):
             if not path.name.endswith(("_dynamic_report.json", "_combined_report.json"))]
 
 
+def _read(path):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+
+
 def load(output, slug):
-    from .policy_adapter import load_review
-    return load_review(output, slug)
+    paths = report_paths(output, slug)
+    static = _read(paths["static"])
+    if static is None:
+        raise FileNotFoundError(f"找不到靜態報告：{paths['static']}")
+    return build_review(static, _read(paths["dynamic"]), _read(paths["decisions"]))
 
 
 def build_review(static, dynamic=None, decisions=None):
@@ -188,9 +200,7 @@ def save_decisions(output, review):
         "tiers": {item["permission"]: item["tier"]
                   for tier in ("normal", "advanced") for item in review[tier]},
     }
-    from .policy_adapter import bind_save
-    bind_save(output, review, payload)
-    review["_previous"] = False
+    write_json_report(path, payload)
     review["saved_at"] = now
     return path
 

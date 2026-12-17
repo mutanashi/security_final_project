@@ -46,14 +46,13 @@ It needs a real terminal (local or SSH), ideally at least 120×32 characters.
 1. 「⬇ 從 git 下載 skill repo 到 input/」輸入 git 網址，或在「Skill 資料夾（輸入）」按 Enter 從 `input/` 選資料夾。
 2. 報告輸出資料夾自動設為 `output/<skill 名稱>`（標示「自動」），需要時可另選。
 3. 視需要勾選沙箱權限（預設全部拒絕）、相依套件模式，按 `r` 開始掃描。
-4. 掃描完成後按 Enter 進入權限審查：勾選同意的權限，`w` 儲存。
+4. 掃描成功後自動顯示安全摘要，按 Esc 返回。用瀏覽器開啟輸出目錄內的 HTML，按 Ctrl+P 可另存 PDF。
 5. 回到選單按 `t` 看 25 種權限的統計與分級，按 `q` 離開。
 
 | 畫面 / Screen | 按鍵 / Keys |
 | --- | --- |
-| 選單 Menu | `↑↓` 移動、`Enter` 選擇或切換、空白 勾選、`e` 直接輸入路徑、`r` 掃描、`p` 權限審查、`t` 權限統計、`s` 設定、`q` 離開 |
+| 選單 Menu | `↑↓` 移動、`Enter` 選擇或切換、空白 勾選、`e` 直接輸入路徑、`r` 掃描、`p` 安全報表、`t` 權限統計、`s` 設定、`q` 離開 |
 | 資料夾瀏覽 Folder picker | `Enter` 進入或選擇、`←` 上一層、`.` 顯示隱藏資料夾、`e` 輸入路徑、`Esc` 取消 |
-| 權限審查 Review | 空白 勾選、`Enter` 詳情或展開、`a` 展開進階、`m` 普通／進階使用者模式、`w` 儲存、`i` 惡意證據、`Esc` 返回 |
 | 權限統計 Statistics | `Enter` 詳情、`m` 普通／進階模式、`f` 依類別篩選、`Esc` 返回 |
 | 設定 Settings | `Enter` 修改、`d` 此項恢復預設、`R` 全部恢復預設、`u` 復原上一步、`Esc` 返回 |
 
@@ -154,17 +153,10 @@ tick sandbox grants with the space bar. The menu shows and then runs the
 equivalent `skillguard scan` command line in the same terminal, so the menu and
 the CLI behave the same.
 
-After a scan the menu opens the **permission review** for that report (or press
-`p` to open any report in the output folder). Permissions are split into the
-normal and advanced tiers measured by the static-analysis team on 556
-SkillTrustBench and 300 MalSkillBench Skills (`t` shows the full statistics).
-The normal-user mode lists normal permissions with a suggested scope and how many
-advanced ones wait for review; the advanced-user mode (`m`) shows both tiers with
-permission IDs and benchmark hit rates. Every permission starts not granted;
-advanced ones, and any on a `do_not_use` Skill, need a confirmation each. `w`
-saves the choices to `<slug>_permission_decisions.json`, a record for the
-integration to enforce: it grants nothing to the sandbox by itself. Host
-permissions, storage locations and tested versions are in
+After a scan the menu opens a read-only assessment. Press `p` to reopen
+the selected report or `t` to inspect the 25 permission categories. The four
+sandbox options only configure dynamic testing. See
+[the data contract](docs/REPORT_DATA_CONTRACT.md) and
 [docs/PERMISSIONS_AND_ENVIRONMENT.md](docs/PERMISSIONS_AND_ENVIRONMENT.md).
 
 ## Outputs
@@ -173,8 +165,9 @@ permissions, storage locations and tested versions are in
 | --- | --- |
 | `<slug>_report.json` | Static schema 2.0 with classification, recommendation, permissions and source locations |
 | `<slug>_dynamic_report.json` | Dynamic schema 1.2 with execution status, entrypoints, observations, snapshot SHA-256 hashes, `resident_permissions` (ordinary file read, file write, process execution), `special_permissions` (flagged `!`, with severity, importance, MITRE ATT&CK techniques and mitigation) and `network`. `network.during_execution` lists network anomalies while the main process runs; `network.post_execution` lists processes still alive after the main process exits (observed for a 3-second window, then killed), every network event they make (always flagged `!`), and `persistence_artifacts`: write attempts to shell, SSH, cron or systemd startup paths and executables or scripts left in the workspace, recorded with `executed: false` |
-| `<slug>_permission_decisions.json` | Written by the menu's permission review: `granted` or `not_granted` per detected permission, with its tier |
-| `<slug>_combined_report.json` | Combined schema 1.0 with both report references and per-permission reconciliation |
+| `<slug>_assessment.json` | Combined assessment, evidence and rule version |
+| `<slug>_user_report.html`, `<slug>_user_report.md` | Offline Traditional Chinese reports |
+| `<slug>_scan_binding.json` | Scan ID and hashes for source consistency |
 | `<slug>-artifacts/<run>/` | Read-only `snapshot/`, `profile.json`, `events.sqlite3`, syscall traces, stderr diagnostics and legacy schema 1 `ui-report.json` |
 
 Dynamic `coverage.artifacts` locates the evidence directory for an integrated
@@ -212,8 +205,4 @@ describes the static report.
 相依套件：`--deps offline|download` 從隔離套件庫 `deps/` 安裝 `requirements.txt`，不使用主機的 Python 套件；`skillguard deps list|clean` 管理套件庫。
 設定：`skillguard config show|set|reset|undo` 或在選單按 `s`；`d` 單項恢復預設、`R` 全部恢復、`u` 復原上一步。
 互動選單：啟用環境後直接執行 `skillguard`（不加參數），操作方式見上方「Open the terminal menu (TUI) / 開啟 TUI」。動態報告保留遭拒的嘗試，未測到的行為維持未知。
-權限審查：掃描完成後會開啟權限審查（普通／進階使用者模式，按 `m` 切換），按 `t` 看 25 種權限的統計與分級。權限、存放位置與版本說明見 `docs/PERMISSIONS_AND_ENVIRONMENT.md`。
-
-## 使用者審查報表
-
-掃描後按 p 審查，w 儲存並預覽，v 查看已儲存摘要。可用 `skillguard report output/example` 離線重建繁中 Markdown 與唯讀 JSON。勾選類別不授予任何執行權限。詳見[操作與資料契約](docs/POLICY_REPORT.md)及[混合權限範例](docs/examples/policy/partial/synthetic-demo_user_report.md)。
+檢測結果：掃描後自動顯示風險判斷，按 `p` 重看。以 `skillguard report output/example` 離線重建報表，詳見[使用說明](docs/POLICY_REPORT.md)。

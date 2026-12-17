@@ -20,7 +20,7 @@ FORMATS = ("all", "json", "markdown")
 LANGUAGES = ("zh-TW", "en")
 RISKY = {"network", "host_env", "workspace_exec"}
 DEPS_LABELS = {"none": "不安裝", "offline": "離線（只用套件庫）", "download": "下載缺少的套件並安裝"}
-HELP = "↑↓ 移動  Enter 選擇/切換  空白 勾選  e 輸入路徑  s 設定  p 權限審查  t 權限統計  r 開始掃描  q 離開"
+HELP = "↑↓ 移動  Enter 選擇/切換  空白 勾選  e 輸入路徑  s 設定  p 安全報表  t 權限統計  r 開始掃描  q 離開"
 USER_MODE_LABELS = {"normal": "普通使用者", "advanced": "進階使用者"}
 STATIC_STATUS = {"MALICIOUS_INDICATORS_DETECTED": "有惡意跡象", "SUSPICIOUS": "可疑，需審查權限",
                  "NO_SUSPICIOUS_BEHAVIOR": "未發現可疑行為"}
@@ -139,9 +139,9 @@ class State:
         rows.append(("deps_mode", "安裝相依套件", "（只做靜態時不適用）" if self.static_only
                      else f"< {DEPS_LABELS[self.deps_mode]} >"))
         rows.append(("deps_dir", "隔離套件庫", self.deps_dir))
-        rows += [("review", "🔍 權限審查（讀取輸出資料夾裡的報告）", ""),
+        rows += [("review", "🔍 安全報表（讀取輸出資料夾裡的報告）", ""),
                  ("stats", "📊 權限統計與分級（25 種權限）", ""),
-                 ("mode", "審查模式", f"< {USER_MODE_LABELS[self.user_mode]} >"),
+                 ("mode", "統計顯示模式", f"< {USER_MODE_LABELS[self.user_mode]} >"),
                  ("settings", "⚙ 設定（檔案上限、逾時、記憶體、選單預設值）", ""),
                  ("run", "▶ 開始掃描", ""), ("quit", "離開", "")]
         return rows
@@ -480,8 +480,8 @@ def init_screen(screen):
         curses.init_pair(2, curses.COLOR_RED, -1)
 
 
-def open_review(screen, state, slug=None):
-    """Open the review for a report in the output folder; returns an error message or None."""
+def open_report(screen, state, slug=None):
+    """Open the assessment for a report in the output folder; returns an error message or None."""
     init_screen(screen)
     if not state.output or not Path(state.output).is_dir():
         return "請先選擇有報告的輸出資料夾。"
@@ -495,164 +495,20 @@ def open_review(screen, state, slug=None):
         elif len(found) == 1:
             slug = found[0]
         else:
-            choice = pick(screen, "選擇要審查的 Skill 報告", found)
+            choice = pick(screen, "選擇要查看的 Skill 報告", found)
             if choice is None:
                 return None
             slug = found[choice]
-    try:
-        review = review_module.load(state.output, slug)
-    except (OSError, ValueError, KeyError) as exc:
-        return f"無法讀取報告：{exc}"
-    state.user_mode = review_screen(screen, state.output, review, state.user_mode)
-    return None
-
-
-def malicious_lines(review):
-    lines = ["靜態分析判定此 Skill 有惡意跡象，建議不要使用（recommended_action: do_not_use）。", "",
-             f"惡意跡象（{len(review['malicious_indicators'])} 處）："]
-    for item in review["malicious_indicators"]:
-        lines.append(f"  {review_module.safe(item.get('permission') or '—')}  "
-                     f"{review_module.safe(item.get('file'))}:{item.get('line')}  {review_module.safe(item.get('rule'))}")
-    if not review["malicious_indicators"]:
-        lines.append("  無可定位的規則證據（判定來自模型，請人工審查）")
-    if review.get("warnings"):
-        lines += ["", "掃描警告："] + [f"  {review_module.safe(w)}" for w in review["warnings"]]
-    return lines + ["", "下一頁的權限全部維持未授權；若仍要授權，每一項都需要再確認。"]
-
-
-def show_summary(screen, output, review):
     from .policy_adapter import adapt
     from .user_report import summary
     try:
-        data = adapt(output, review["skill"])
+        data = adapt(state.output, slug)
         lines = summary(data)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        lines = ["來源無法驗證，請檢查掃描結果。"]
-    pager(screen, "開放權限的風險 · 已儲存的決定", lines)
-
-
-def review_screen(screen, output, review, mode):
-    """Review the permissions this scan found, split into normal and advanced tiers.
-
-    Every permission starts not granted. Normal users see normal permissions
-    with the suggested scope and a count of advanced permissions to review;
-    advanced users see both tiers with sample statistics. Returns the user mode.
-    """
-    danger = review["recommended_action"] == "do_not_use"
-    if danger and pager(screen, "⚠ 建議不要使用此 Skill", malicious_lines(review),
-                        "任意鍵繼續檢視權限  Esc 返回") == "\x1b":
-        return mode
-    expanded = mode == "advanced"
-    cursor, top, dirty = 0, 0, False
-    message = "舊決策來源不符，請重新審查" if review.get("_previous") else ""
-    while True:
-        normal, advanced = review["normal"], review["advanced"]
-        rows = [("item", item) for item in normal]
-        if advanced:
-            rows.append(("toggle", None))
-            if expanded:
-                rows += [("item", item) for item in advanced]
-        cursor = min(cursor, max(0, len(rows) - 1))
-        screen.erase()
-        height, _ = screen.getmaxyx()
-        saved = "未儲存" if dirty else (f"已儲存 {review['saved_at']}" if review["saved_at"] else "尚未儲存決定")
-        put(screen, 0, 0, f"權限審查 — {review_module.safe(review['skill'])}　{USER_MODE_LABELS[mode]}模式　（{saved}）",
-            curses.A_BOLD)
-        put(screen, 1, 0, f"靜態：{STATIC_STATUS.get(review['status'], review['status'])}　"
-            f"動態：{DYNAMIC_STATUS.get(review['dynamic_status'], review['dynamic_status'])}　"
-            "勾選＝同意類別，範圍待確認；未勾選＝不授權（預設）", curses.A_DIM)
-        line = 2
-        if danger:
-            put(screen, line, 0, "⚠ 建議不要使用此 Skill（有惡意跡象，按 i 檢視證據）",
-                curses.color_pair(2) | curses.A_BOLD if curses.has_colors() else curses.A_BOLD)
-            line += 1
-        put(screen, line + 1, 0, f"普通權限（{len(normal)} 項）" if normal else "普通權限：本次未命中",
-            curses.A_UNDERLINE)
-        visible = max(1, height - line - 7)
-        top = min(max(top, cursor - visible + 1), cursor)
-        row_y = line + 2
-        for index, (kind, item) in enumerate(rows[top:top + visible]):
-            attr = curses.A_REVERSE if top + index == cursor else 0
-            if kind == "toggle":
-                arrow = "▾" if expanded else "▸"
-                text = (f"{arrow} 進階權限（{len(advanced)} 項，預設未授權，勾選需逐項確認）" if expanded else
-                        f"{arrow} 還有 {len(advanced)} 項進階權限待審查：" +
-                        "、".join(i["label"] for i in advanced) + "（Enter 展開）")
-                put(screen, row_y + index, 0, text, attr | curses.A_BOLD)
-                continue
-            mark = "[x]" if item["granted"] else "[ ]"
-            label = pad(item["label"], 20)
-            evidence = f"靜態 {len(item['static_locations'])} 處 · {DYNAMIC_LABELS[item['dynamic_status']]}"
-            text = f"  {mark} {label} {evidence}"
-            if mode == "advanced":
-                share = pct(item["counts"][4]) if item["counts"] else "   — "
-                text = f"  {mark} {label} {item['permission']:<24} 良性 {share}  {evidence}"
-            put(screen, row_y + index, 0, text, attr)
-        if rows and rows[cursor][0] == "item":
-            current = rows[cursor][1]
-            put(screen, height - 3, 0, f"建議：{current['advice']}", curses.A_DIM)
-        if message:
-            put(screen, height - 2, 0, message, curses.A_BOLD)
-        put(screen, height - 1, 0, "↑↓ 移動  空白 勾選  Enter 詳情/展開  a 展開進階  m 普通/進階模式  w 儲存  v 報表  "
-            + ("i 惡意證據  " if danger else "") + "Esc 返回", curses.A_DIM)
-        screen.refresh()
-
-        key = screen.get_wch()
-        message = ""
-        kind, item = rows[cursor] if rows else (None, None)
-        if key in (curses.KEY_UP, "k"):
-            cursor = max(0, cursor - 1)
-        elif key in (curses.KEY_DOWN, "j"):
-            cursor = min(len(rows) - 1, cursor + 1)
-        elif key == "a" or (kind == "toggle" and key in ENTER + (" ",)):
-            expanded = not expanded
-        elif key == "m":
-            mode = "advanced" if mode == "normal" else "normal"
-            expanded = mode == "advanced"
-        elif key == "i" and danger:
-            pager(screen, "⚠ 建議不要使用此 Skill", malicious_lines(review))
-        elif key in ENTER and kind == "item":
-            pager(screen, "權限詳情", review_module.detail_lines(item))
-        elif key == " " and kind == "item":
-            if item["granted"]:
-                item["granted"] = False
-                dirty = True
-            else:
-                reasons = []
-                if item["tier"] == "advanced":
-                    guidance = item["guidance"]
-                    reasons.append(f"「{item['label']}」是進階權限。" +
-                                   (guidance["importance"] if guidance else ""))
-                if danger:
-                    reasons.append("靜態分析建議不要使用此 Skill。")
-                if not reasons or confirm(screen, reasons + [f"建議範圍：{item['advice']}"],
-                                                  "確定勾選（同意類別，範圍待確認）？ (y/N)"):
-                    item["granted"] = True
-                    dirty = True
-        elif key == "v":
-            show_summary(screen, output, review)
-        elif key == "w":
-            try:
-                path = review_module.save_decisions(output, review)
-                dirty, message = False, f"已儲存：{path}"
-                show_summary(screen, output, review)
-            except (OSError, ValueError) as exc:
-                message = f"儲存失敗：{exc}"
-        elif key in ("\x1b", "q"):
-            if dirty:
-                screen.erase()
-                put(screen, 1, 2, "審查決定尚未儲存。y 儲存後返回　n 不儲存返回　其他鍵繼續審查", curses.A_BOLD)
-                screen.refresh()
-                answer = screen.get_wch()
-                if answer in ("y", "Y"):
-                    try:
-                        review_module.save_decisions(output, review)
-                    except (OSError, ValueError) as exc:
-                        message = f"儲存失敗：{exc}"
-                        continue
-                elif answer not in ("n", "N"):
-                    continue
-            return mode
+    except (OSError, ValueError) as exc:
+        return f"無法讀取報告：{review_module.safe(str(exc))}"
+    pager(screen, f"安全檢測報告 · {data['skill']}", lines,
+          "↑↓ 捲動  HTML 報表位於輸出資料夾  Esc 返回選單")
+    return None
 
 
 def menu(screen, state):
@@ -715,7 +571,7 @@ def menu(screen, state):
                 except ValueError as exc:
                     state.message = str(exc)
         elif key == "p" or (name == "review" and key in ("\n", "\r", curses.KEY_ENTER)):
-            state.message = open_review(screen, state) or ""
+            state.message = open_report(screen, state) or ""
         elif key == "t" or (name == "stats" and key in ("\n", "\r", curses.KEY_ENTER)):
             state.user_mode = stats_screen(screen, state.user_mode)
         elif name == "mode" and key in ("\n", "\r", curses.KEY_ENTER, " ", curses.KEY_LEFT, curses.KEY_RIGHT):
@@ -822,16 +678,14 @@ def main(argv=None):
             code = 130
         print(f"\n[exit {code}] " + ("完成。" if code == 0 else "失敗。"))
         termios.tcflush(sys.stdin, termios.TCIFLUSH)  # drop keys typed during the scan
-        prompt = ("按 Enter 開啟權限審查，輸入 b 回到選單，q 離開：" if code == 0 else
-                  "按 Enter 回到選單，輸入 q 離開：")
+        if code == 0:
+            state.message = curses.wrapper(open_report, state, state.slug()) or ""
+            continue
         try:
-            answer = input(prompt).strip().lower()
+            if input("按 Enter 回到選單，輸入 q 離開：").strip().lower() == "q":
+                return code
         except (EOFError, KeyboardInterrupt):
             return code
-        if answer == "q":
-            return code
-        if code == 0 and answer != "b":
-            state.message = curses.wrapper(open_review, state, state.slug()) or ""
 
 
 if __name__ == "__main__":

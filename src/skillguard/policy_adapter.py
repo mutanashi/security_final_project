@@ -6,9 +6,14 @@ import re
 import uuid
 
 from .combined import build_combined_report, write_json_report
-from .permission_review import CATALOG, build_review, report_paths
+from .permission_review import CATALOG, build_review
+from .dynamic.policy import PERMISSIONS
 from .static.scanner import RISK
 from .risk_guidance import GUIDANCE
+
+
+SEVERITY = {"critical":"極高", "high":"高", "medium":"中", "low":"低"}
+ORDER = tuple(SEVERITY)
 
 
 def digest(value):
@@ -38,11 +43,12 @@ def paths(folder, slug):
     if not re.fullmatch(r"[\w-]+", slug):
         raise ValueError("無效的 Skill ID")
     base = Path(folder) / slug
-    return {**report_paths(folder, slug), **{
+    return {
         key: base.with_name(slug + suffix) for key, suffix in (
+            ("static", "_report.json"), ("dynamic", "_dynamic_report.json"),
             ("combined", "_combined_report.json"), ("scan", "_scan_binding.json"),
-            ("binding", "_review_binding.json"), ("policy", "_policy_review.json"),
-            ("html", "_user_report.html"), ("markdown", "_user_report.md"))}}
+            ("policy", "_assessment.json"),
+            ("html", "_user_report.html"), ("markdown", "_user_report.md"))}
 
 
 def invalidate(p):
@@ -80,7 +86,6 @@ def inputs(folder, slug):
         dynamic = read(p["dynamic"])
     if dynamic is not None:
         validate(dynamic, "1.2", slug)
-    if dynamic is not None:
         if dynamic["status"] not in ("observed", "partial", "unavailable"):
             raise ValueError("未知動態狀態")
         hashes = dynamic.get("snapshot", {}).get("files", [])
@@ -111,47 +116,9 @@ def inputs(folder, slug):
                              or scan.get("sources") != sources):
         raise ValueError("掃描未完成或摘要不符")
     binding = {"scan": scan, "sources": sources}
-    decisions = read(p["decisions"])
-    saved = read(p["binding"])
-    active = False
-    if decisions is not None:
-        validate(decisions, "1.0", slug)
-        choices = decisions["permissions"]
-        if not isinstance(choices, dict) or any(
-                k not in CATALOG or v not in ("granted", "not_granted") for k, v in choices.items()):
-            raise ValueError("未知權限或決策值")
-        if decisions.get("tiers") != {k: CATALOG[k]["tier"] for k in choices}:
-            raise ValueError("權限分級不符")
-        if not isinstance(decisions.get("saved_at"), str):
-            raise ValueError("缺少審查時間")
-        active = saved == {"source": binding, "decision": digest(decisions)}
-    review = build_review(static, dynamic, decisions if active else None)
+    review = build_review(static, dynamic)
     review["_source"] = binding
-    review["_previous"] = decisions is not None and not active
-    if active and set(choices) - {i["permission"] for i in review["normal"] + review["advanced"]}:
-        raise ValueError("決策含未偵測權限")
-    return review, static, dynamic or {}, decisions, active
-
-
-def load_review(folder, slug):
-    try:
-        return inputs(folder, slug)[0]
-    except (TypeError, KeyError, AttributeError) as exc:
-        raise ValueError("報告欄位不完整") from exc
-
-
-def bind_save(folder, review, payload):
-    p = paths(folder, review["skill"])
-    source = review["_source"]
-    current = load_review(folder, review["skill"])
-    if current["_source"] != source:
-        raise ValueError("掃描已變更，請重新審查")
-    if set(payload["permissions"]) != {i["permission"] for i in current["normal"] + current["advanced"]}:
-        raise ValueError("審查清單與偵測結果不符")
-    invalidate(p)
-    write_json_report(p["decisions"], payload)
-    write_json_report(p["binding"], {"source": source, "decision": digest(payload)})
-    generate(folder, review["skill"])
+    return review, static, dynamic or {}
 
 
 def safe_ref(value, path=False):
@@ -167,37 +134,42 @@ def safe_ref(value, path=False):
     return value if all(re.fullmatch(r"[\w-][\w.-]*", x) for x in pieces) else "已遮蔽"
 
 
-def adapt(folder, slug):
-    review, static, dynamic, decisions, active = inputs(folder, slug)
+def normalize(folder, slug):
+    review, static, dynamic = inputs(folder, slug)
     matched = {i["permission"]: i for i in review["normal"] + review["advanced"]}
     hits = {i["permission"] for i in static["permissions"]}
-    raw = (decisions or {}).get("permissions", {})
+    grants = dynamic.get("sandbox_grants")
+    if grants is not None and (not isinstance(grants, list) or any(
+            not isinstance(g, str) or g not in PERMISSIONS for g in grants)):
+        raise ValueError("未知的動態測試環境設定")
     post = dynamic.get("network", {}).get("post_execution", {})
+    contexts = dynamic.get("contexts", [])
+    coverage = dynamic.get("coverage", {})
+    uncertain = (len(contexts) != coverage.get("contexts_planned", 0)
+                 or any(c.get("timeout") or c.get("status") != "executed"
+                        or c.get("exit_code") != 0 for c in contexts))
     result = []
     for code, info in CATALOG.items():
         item = matched.get(code, {})
         observations = []
         for i, obs in enumerate(item.get("observations", [])):
             outcome = obs.get("outcome")
+            if outcome not in ("success", "error", "denied") or obs.get("phase") not in ("during", "post"):
+                uncertain = True
             observations.append(dict(index=i, evidence=safe_ref(obs.get("evidence_id")),
                                      outcome=outcome if outcome in ("success", "denied", "failed", "attempted", "error") else "unknown",
                                      phase=obs.get("phase") if obs.get("phase") in ("during", "post") else "unknown"))
         locations = [{"file": safe_ref(loc.get("file"), True),
                       "line": loc.get("line") if type(loc.get("line")) is int else None}
                      for loc in item.get("static_locations", [])]
-        current = active and code in raw and code in matched
-        decision = ("unverified" if code in raw and not current else
-                    "needs_scope" if raw.get(code) == "granted" else
-                    "not_granted" if current else "unreviewed")
         impact, advice = GUIDANCE[code]
-        result.append(dict(permission=code, label=info["label"], tier=info["tier"], risk=RISK[code],
+        result.append(dict(permission=code, label=info["label"], risk=RISK[code],
                            detected=code in matched, static=code in hits, locations=locations,
                            dynamic=item.get("dynamic_status", "not_observed" if dynamic.get("status") in
                                             ("observed", "partial") else "not_run"),
-                           observations=observations, original=raw.get(code), applicable=current,
-                           decision=decision, scope=None, overwrite=False, authorized=False,
+                           observations=observations,
                            impact=impact, advice=advice))
-    return dict(schema_version="1.0", executable=False, skill=safe_ref(slug),
+    return dict(schema_version="2.0", sandbox_grants=grants, uncertain=uncertain, skill=safe_ref(slug),
                 static=safe_ref(static["status"]), recommendation=safe_ref(static["recommended_action"]),
                 indicators=len(static["malicious_indicators"]), warnings=len(review["warnings"])+len(dynamic.get("warnings", [])),
                 dynamic=safe_ref(dynamic.get("status", "not_run")),
@@ -211,9 +183,63 @@ def adapt(folder, slug):
                 post={k: len(post.get(k, [])) for k in ("residual_processes", "anomalies", "persistence_artifacts")},
                 post_observed=post.get("observed") is True,
                 snapshot_hash=digest(dynamic["snapshot"]["files"]) if dynamic.get("snapshot", {}).get("files") else None,
-                source=review["_source"], decisions_hash=digest(decisions) if decisions else None,
-                review_state="missing" if decisions is None else "matched" if active else "unverified",
-                permissions=result)
+                source=review["_source"], permissions=result)
+
+
+def verdict(data, found):
+    from collections import Counter
+    counts = Counter(x["risk"] for x in found)
+    reasons = []
+    if data["recommendation"] == "do_not_use" or data["static"] == "MALICIOUS_INDICATORS_DETECTED" or data["indicators"]:
+        reasons.append("靜態掃描發現惡意跡象，建議暫停使用" if data["indicators"] else
+                       "靜態模型標記為惡意，但沒有可定位的惡意規則命中。建議暫停使用並人工複核")
+    if counts["critical"]:
+        reasons.append(f"偵測到 {counts['critical']} 類極高風險操作")
+    if counts["high"] >= 2:
+        reasons.append(f"偵測到 {counts['high']} 類高風險操作")
+    severe = bool(reasons)
+    if not severe and found and found[0]["risk"] != "low":
+        top = found[0]
+        reasons.append(f"{top['label']}屬{SEVERITY[top['risk']]}風險。{top['advice']}")
+    if data["post"]["anomalies"]:
+        reasons.append("主程序退出後仍有網路活動，請先查明連線用途")
+    cov = data["coverage"]
+    if data["dynamic"] == "not_run":
+        reasons.append("僅完成靜態掃描，實際行為未驗證")
+    elif (data["dynamic"] != "observed" or cov.get("contexts_planned", 0) <= 0
+            or cov.get("contexts_executed") != cov.get("contexts_planned") or not data["post_observed"]):
+        reasons.append("動態檢測未完整涵蓋執行入口與退出後活動")
+    if data["static"] != "NO_SUSPICIOUS_BEHAVIOR" and not severe:
+        reasons.append("靜態掃描結果需要複核")
+    if data["post"]["residual_processes"] or data["post"]["persistence_artifacts"]:
+        reasons.append("需核對退出後殘留的程序或持久化跡象")
+    if data.get("uncertain"):
+        reasons.append("部分入口逾時、失敗或缺少執行證據")
+    if not data["source"]["scan"]:
+        reasons.append("缺少掃描識別，無法確認來源是否屬於同一版本")
+    if data["warnings"] and not severe:
+        reasons.append("掃描器發出警告，請核對原始報告")
+    if data["gap"]:
+        reasons.append(data["gap"])
+    if severe:
+        return "critical", "高危險，不建議使用", "。".join(reasons) + "。"
+    if reasons:
+        return "medium", "有風險", "。".join(reasons) + "。"
+    return "low", "可安心使用（限本次檢測）", "已檢查所有列入測試的入口，未發現中度以上風險。未測行為仍屬未知。"
+
+
+def adapt(folder, slug):
+    try:
+        data = normalize(folder, slug)
+        found = sorted((x for x in data["permissions"] if x["detected"]),
+                       key=lambda x: (ORDER.index(x["risk"]), x["permission"]))
+        level, label, reason = verdict(data, found)
+        data["assessment"] = dict(level=level, label=label, reason=reason, rule_version="1.0",
+                                  high_risk_ids=[x["permission"] for x in found if x["risk"] in ("high", "critical")],
+                                  counts={k: sum(x["risk"] == k for x in found) for k in ORDER})
+        return data
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError("報告欄位不完整") from exc
 
 
 def generate(folder, slug):
