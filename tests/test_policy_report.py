@@ -194,3 +194,17 @@ class PolicyTest(unittest.TestCase):
             with self.assertRaises(OSError):
                 adapter.generate(self.root, self.slug)
         self.assertFalse(p["html"].exists())
+
+    def test_overall_recommendation(self):
+        from skillguard.user_report import ranked, verdict
+        p = fixture(self.root, ["FILE_READ"], observed())
+        data = adapter.read(p["policy"])
+        self.assertEqual(verdict(data, ranked(data))[0], "medium")
+        data.update(static="NO_SUSPICIOUS_BEHAVIOR", dynamic="observed",
+                    coverage=dict(contexts_executed=1, contexts_planned=1),
+                    post=dict(anomalies=0, residual_processes=0, persistence_artifacts=0))
+        self.assertEqual(verdict(data, [])[0], "low")
+        self.assertEqual(verdict(data, [{"risk":"critical"}])[0], "critical")
+        self.assertEqual(verdict(data, [{"risk":"high"}]*2)[0], "critical")
+        data["dynamic"] = "unavailable"
+        self.assertEqual(verdict(data, [])[0], "medium")
