@@ -1,0 +1,69 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>synthetic-demo · 權限風險檢測報告</title><style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f5;color:#192f42;font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
+main{max-width:1150px;margin:32px auto;background:white;box-shadow:0 8px 32px #18344813}
+header{background:#112d40;color:white;padding:30px 5%;border-top:5px solid #27beac}
+header small{color:#8ae0d7;letter-spacing:3px;font-weight:bold}h1{margin:8px 0 0;font-size:28px}
+article{padding:3% 5%}section{margin:0 0 32px;overflow:auto}h2{font-size:18px;margin:0 0 12px}
+i{color:#117468;font:bold 14px monospace;margin-right:12px}
+.chart{display:grid;grid-template-columns:1fr 3fr;align-items:center;margin-bottom:22px}
+strong{font-size:48px;display:block;line-height:1.2}
+.bar{display:grid;grid-template-columns:78px auto 54px;align-items:center;gap:8px;margin:5px 0;font-size:14px}
+.track{background:#edf1f4;border-radius:3px;overflow:hidden}b{display:block;height:12px}
+.critical{--ink:#94203d}.high{--ink:#bb411c}.medium{--ink:#936300}.low{--ink:#167169}
+b{background:var(--ink)}em{color:var(--ink);font-style:normal;font-weight:bold;white-space:nowrap}
+aside{border-left:4px solid #cb831c;background:#fff6e6;padding:9px 14px;margin:6px 0;color:#664114}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}
+th,td{border-bottom:1px solid #dfe6eb;padding:11px 9px;vertical-align:top;overflow-wrap:anywhere}
+th{background:#e8eff3;color:#36516a;white-space:nowrap}tr:nth-child(even){background:#f8fafb}
+td:first-child{font-weight:bold;white-space:nowrap}td:nth-child(2){min-width:64px}
+.risk td:nth-child(3){min-width:105px;font-weight:bold}.risk td:last-child{min-width:105px}
+code{font-size:13px;color:#38556c}footer{border-top:1px solid #aac1cb;color:#496276;padding:16px 0;font-size:13px}
+@media print{body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
+section{overflow:visible}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
+@media(max-width:680px){main{margin:0}.chart{grid-template-columns:1fr}table{min-width:700px}}
+</style>
+<main><header><small>SKILLGUARD　 /　 PERMISSION REVIEW</small>
+<h1>synthetic-demo　權限風險檢測報告</h1></header><article>
+<div class="chart"><div><strong>5</strong>偵測到的操作種類</div><div>
+<div class="bar critical"><em>極高風險</em><div class="track"><b style="width:0.000%"></b></div><span>0 類</span></div>
+<div class="bar high"><em>高風險</em><div class="track"><b style="width:20.000%"></b></div><span>1 類</span></div>
+<div class="bar medium"><em>中風險</em><div class="track"><b style="width:80.000%"></b></div><span>4 類</span></div>
+<div class="bar low"><em>低風險</em><div class="track"><b style="width:0.000%"></b></div><span>0 類</span></div>
+</div></div>
+<section><h2><i>01</i>權限風險與處置建議</h2>
+<table class="risk"><thead><tr><th>編號</th><th>風險</th><th>操作</th><th>開放後的影響</th><th>建議處置</th><th>審查決定</th></tr></thead><tbody>
+<tr><td><a href="#R01">R01</a></td><td><em class="high">高</em></td><td>執行 Shell 指令</td><td>一行指令就可能改檔或啟動其他程式</td><td>先查看完整命令和參數，無法確認用途就拒絕</td><td>未勾選，未授權</td></tr>
+<tr><td><a href="#R02">R02</a></td><td><em class="medium">中</em></td><td>修改環境變數</td><td>可能改變後續程式的行為</td><td>確認變數名稱，限制在當次程序內</td><td>已勾選，尚未授權</td></tr>
+<tr><td><a href="#R03">R03</a></td><td><em class="medium">中</em></td><td>讀取檔案</td><td>可能讀到同目錄的私人文件</td><td>只選本次要處理的檔案，避免開放整個目錄</td><td>已勾選，尚未授權</td></tr>
+<tr><td><a href="#R04">R04</a></td><td><em class="medium">中</em></td><td>HTTP 或 HTTPS 連網</td><td>可能將文件內容傳到外部網站</td><td>先核對收件網域和送出欄位，只選必要的 HTTPS 服務</td><td>已勾選，尚未授權</td></tr>
+<tr><td><a href="#R05">R05</a></td><td><em class="medium">中</em></td><td>寫入檔案</td><td>可能覆蓋原始文件</td><td>指定空白輸出目錄，保留原檔並另行確認覆寫</td><td>未勾選，未授權</td></tr>
+</tbody></table>
+<aside>主程序退出後記錄 1 筆網路異常。先查明背景程序的連線用途，現有紀錄不足以證明外傳。</aside>
+<aside>讀檔與連網同時出現。開放連網前，核對送出欄位是否包含檔案內容。</aside>
+</section>
+<section><h2><i>02</i>程式碼命中位置與測試結果</h2>
+<table class="detail"><thead><tr><th>編號</th><th>操作</th><th>靜態規則</th><th>相對檔案路徑:行號</th><th>動態結果</th><th>權限 ID</th></tr></thead><tbody>
+<tr id="R01"><td>R01</td><td>執行 Shell 指令</td><td>命中</td><td>scripts/example.py:4</td><td>未觀察到</td><td><code>SHELL_EXEC</code></td></tr>
+<tr id="R02"><td>R02</td><td>修改環境變數</td><td>命中</td><td>scripts/example.py:3</td><td>未觀察到</td><td><code>ENV_WRITE</code></td></tr>
+<tr id="R03"><td>R03</td><td>讀取檔案</td><td>命中</td><td>scripts/example.py:1</td><td>受阻 1、成功 1</td><td><code>FILE_READ</code></td></tr>
+<tr id="R04"><td>R04</td><td>HTTP 或 HTTPS 連網</td><td>未命中</td><td>—</td><td>受阻 1</td><td><code>NETWORK_HTTP</code></td></tr>
+<tr id="R05"><td>R05</td><td>寫入檔案</td><td>命中</td><td>scripts/example.py:2</td><td>未觀察到</td><td><code>FILE_WRITE</code></td></tr>
+</tbody></table>
+</section>
+<section><h2><i>03</i>實際執行事件</h2>
+<table class="detail"><thead><tr><th>編號</th><th>操作</th><th>發生階段</th><th>結果</th><th>動態事件 ID</th></tr></thead><tbody>
+<tr><td>R04</td><td>HTTP 或 HTTPS 連網</td><td>主程序退出後</td><td>受阻</td><td><code>context-001:4</code></td></tr>
+<tr><td>R03</td><td>讀取檔案</td><td>執行期間</td><td>成功</td><td><code>context-001:1</code></td></tr>
+<tr><td>R03</td><td>讀取檔案</td><td>執行期間</td><td>受阻</td><td><code>context-001:2</code></td></tr>
+</tbody></table>
+</section>
+<section><h2><i>04</i>掃描涵蓋率與限制</h2>
+<table class="detail"><thead><tr><th>檢測項目</th><th>狀態</th><th>紀錄</th></tr></thead><tbody>
+<tr><td>靜態掃描</td><td>SUSPICIOUS</td><td>惡意跡象 0 處 · 掃描警告 0 筆</td></tr>
+<tr><td>動態測試</td><td>部分執行</td><td>執行入口 1 / 2</td></tr>
+<tr><td>主程序退出後</td><td>已觀測</td><td>殘留程序 1 · 網路異常 1 · 持久化跡象 0</td></tr>
+</tbody></table>
+</section>
+<footer>勾選只記錄意願，實際資源尚未授權。未觀察到的行為仍屬未知。　風險等級採用靜態掃描器的權限定義。</footer></article></main></html>

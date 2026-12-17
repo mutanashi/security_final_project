@@ -49,3 +49,7 @@ PYTHONPATH=src python3 -B -m unittest discover -s tests -p test_dynamic_normaliz
 ```
 
 2026-12-17 在 WSL 以 benign 實跑 scan。靜態模型回報 MALICIOUS_INDICATORS_DETECTED、do_not_use，規則沒有定位到惡意跡象。動態掃描器回報 unavailable、sandbox_marker_missing，診斷顯示 Landlock ABI 3 低於所需的 4。動態實際執行 0/1，降級報表可讀。成功、受阻與退出後事件以合成資料驗證。TUI 使用模擬按鍵測試。
+
+## 風險排序與離線 HTML
+
+掃描、儲存與 report 重建會一併輸出 *_user_report.html。用瀏覽器開啟，點選 R01 等編號定位程式碼，按 Ctrl+P 列印。編號只在同一份報告中有效。風險採用既有 RISK，各操作只計一次。相同風險優先列出已勾選的項目，事件表優先列出主程序退出後的活動。

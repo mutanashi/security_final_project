@@ -180,3 +180,17 @@ class PolicyTest(unittest.TestCase):
         for text in (p["markdown"].read_text(encoding="utf8"), "\n".join(summary(data))):
             self.assertNotRegex(text, "普通|進階|證據索引")
             self.assertLess(text.index(found[0]["label"]), text.index(found[-1]["label"]))
+
+    def test_report_cross_references(self):
+        p = fixture(self.root, ["FILE_READ", "SHELL_EXEC"], observed())
+        html = p["html"].read_text(encoding="utf8")
+        self.assertEqual(html.count("<table"), 4)
+        for ref in ("R01", "R02", "R03"):
+            self.assertEqual(html.count(f'href="#{ref}"'), 1)
+            self.assertEqual(html.count(f'id="{ref}"'), 1)
+        self.assertLess(html.index("context-001:4"), html.index("context-001:1"))
+        self.assertNotRegex(html, "普通|進階|<script|https://")
+        with patch("skillguard.html_report.html_report", side_effect=OSError):
+            with self.assertRaises(OSError):
+                adapter.generate(self.root, self.slug)
+        self.assertFalse(p["html"].exists())

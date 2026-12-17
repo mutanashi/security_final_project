@@ -42,11 +42,11 @@ def paths(folder, slug):
         key: base.with_name(slug + suffix) for key, suffix in (
             ("combined", "_combined_report.json"), ("scan", "_scan_binding.json"),
             ("binding", "_review_binding.json"), ("policy", "_policy_review.json"),
-            ("markdown", "_user_report.md"))}}
+            ("html", "_user_report.html"), ("markdown", "_user_report.md"))}}
 
 
 def invalidate(p):
-    for key in ("markdown", "policy"):
+    for key in ("markdown", "html", "policy"):
         p[key].unlink(missing_ok=True)
 
 
@@ -218,6 +218,7 @@ def adapt(folder, slug):
 
 def generate(folder, slug):
     from .user_report import render
+    from .html_report import html_report
     import tempfile
     p = paths(folder, slug)
     invalidate(p)
@@ -227,11 +228,14 @@ def generate(folder, slug):
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             report = Path(tmp) / "report.md"
             report.write_text(markdown, encoding="utf-8")
+            html = Path(tmp) / "report.html"
+            html.write_text(html_report(model), encoding="utf8")
             write_json_report(p["policy"], model)
+            html.replace(p["html"])
             report.replace(p["markdown"])
     except (TypeError, KeyError, AttributeError) as exc:
         raise ValueError("報告欄位不完整") from exc
     finally:
         if not p["markdown"].exists():
-            p["policy"].unlink(missing_ok=True)
+            invalidate(p)
     return p["markdown"]
