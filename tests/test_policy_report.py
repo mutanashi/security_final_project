@@ -151,6 +151,33 @@ class PolicyTest(unittest.TestCase):
             p["scan"].write_text("{}")
             self.assertIsNone(tui.report_library(output)[0][2])
 
+    def test_download_destinations(self):
+        from unittest.mock import MagicMock
+        from skillguard import tui
+        state = tui.State(tui.settings_module.Settings())
+        saved = self.root / "history"
+        saved.mkdir()
+        fixture(saved, ["FILE_READ"], observed())
+        custom = self.root / "manual"
+        screen = MagicMock()
+        screen.getmaxyx.return_value = (30, 100)
+        with patch.object(tui, "init_screen"), patch.object(tui.curses, "has_colors", return_value=False), \
+                patch.object(tui.workspace, "output_dir", return_value=self.root):
+            state.set_target("another-skill")
+            screen.get_wch.side_effect = ["d", "h", "q", "q"]
+            tui.browse_reports(screen, state)
+            self.assertTrue((saved / "synthetic-demo_user_report-2.html").exists())
+            screen.get_wch.side_effect = ["j", "d", "h", "q", "q"]
+            tui.browse_reports(screen, state)
+            self.assertTrue((self.root / "unit-converter/unit-converter_user_report.html").exists())
+            state.set_output(str(custom))
+            screen.get_wch.side_effect = ["j", "\n", "d", "h", "e", "h", "q", "q", "q"]
+            with patch.object(tui, "edit_line", return_value=str(self.root / "other")):
+                tui.browse_reports(screen, state)
+            for folder in (custom, self.root / "other"):
+                self.assertTrue((folder / "unit-converter_user_report.html").exists())
+            self.assertEqual(state.output, str(custom))
+
     def test_export_does_not_overwrite_or_use_stale_html(self):
         from skillguard.report_export import export_report
         p = fixture(self.root, ["FILE_READ"], observed())
@@ -181,6 +208,7 @@ class PolicyTest(unittest.TestCase):
         with patch.object(tui, "init_screen"), patch.object(tui, "report_view") as view:
             self.assertIsNone(tui.open_report(MagicMock(), state, self.slug))
             self.assertEqual(view.call_count, 1)
+            self.assertEqual(view.call_args.args[2], self.root)
             self.assertEqual(adapter.read(p["policy"]), view.call_args.args[1])
         self.assertFalse((self.root / (self.slug + "_permission_decisions.json")).exists())
 
@@ -202,7 +230,7 @@ class PolicyTest(unittest.TestCase):
         screen.getmaxyx.return_value = (24, 80)
         screen.get_wch.side_effect = ["2", tui.curses.KEY_NPAGE, "3", tui.curses.KEY_LEFT, "1", "q"]
         with patch.object(tui.curses, "has_colors", return_value=False):
-            tui.report_view(screen, data)
+            tui.report_view(screen, data, self.root)
         self.assertEqual(screen.refresh.call_count, 6)
 
     def test_mixed_sources_and_static_only_cli(self):

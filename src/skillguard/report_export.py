@@ -10,15 +10,12 @@ import time
 from .html_report import html_report
 
 
-def _windows_folder(which):
+def _windows_temp():
     # Query known folders only. No report data or user input enters PowerShell.
     powershell = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
     if not Path(powershell).is_file() or not os.getenv("WSL_INTEROP"):
         return None
-    expression = {
-        "temp": "[IO.Path]::GetTempPath()",
-        "downloads": "(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path",
-    }[which]
+    expression = "[IO.Path]::GetTempPath()"
     try:
         result = subprocess.check_output(
             [powershell, "-NoProfile", "-NonInteractive", "-Command",
@@ -35,17 +32,13 @@ def _windows_folder(which):
     return None
 
 
-def downloads():
-    return _windows_folder("downloads") or Path.home() / "Downloads"
-
-
 def pdf_bytes(html):
     browser = next((shutil.which(k) for k in ("chromium", "chromium-browser", "google-chrome")
                     if shutil.which(k)), None)
     temp = None
     if not browser:
         browser = "/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-        temp = _windows_folder("temp")
+        temp = _windows_temp()
         if not temp or not Path(browser).is_file():
             raise ValueError("找不到 Chromium 或 WSL 可用的 Edge，請下載 HTML 後列印為 PDF。")
     with tempfile.TemporaryDirectory(dir=temp, ignore_cleanup_errors=True) as scratch:

@@ -14,7 +14,7 @@ python3 -B -m skillguard menu
 1. 在主選單按 `p`。清單讀取目前輸出資料夾和預設 `output/` 的掃描結果，支援每個 Skill 一層子目錄。掃描資料不一致時停用該筆預覽與下載。原始碼工作區另提供三份標明「範例」的既有檢測快照，來源為 `docs/examples/detection/`，不會執行 Skill。
 2. 用 ↑↓ 選取，Enter 預覽。清單或任一報表分頁都可以按 `d` 進入下載區。
 3. 按 `h` 儲存獨立 HTML，按 `p` 產生 PDF。按 `e` 可先更改本次下載資料夾，使用 Linux 路徑。Esc 返回。重複下載自動加上編號，保留舊檔。
-4. WSL 可用 Windows 互通時優先查詢 Windows 下載資料夾，否則預設 Linux 的 `~/Downloads`。畫面會顯示實際路徑。請選擇適合保存檢測資訊的位置。
+4. HTML、PDF 預設存入主選單指定的「報告輸出資料夾」。自動模式下，歷史報表使用各自的原始資料夾，內建範例使用 `output/<Skill 名稱>/`。下載區按 `e` 只改本次位置，無法寫入時顯示錯誤，不會改存到 Downloads。
 
 PDF 使用本機 Chromium 或 Google Chrome。若兩者都未安裝，WSL 可使用預設位置的 Windows Edge，需開啟 Windows 互通。此時 HTML 和瀏覽器暫存資料會短暫放在 Windows 暫存目錄。匯出不需要上傳檔案。若無可用瀏覽器，可下載 HTML 再手動列印為 PDF。下載只包含使用者報表，原始事件保留在技術資料中。
 

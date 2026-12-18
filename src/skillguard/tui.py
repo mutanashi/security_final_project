@@ -578,7 +578,7 @@ def report_rows(data, tab, width):
     return rows
 
 
-def report_view(screen, data):
+def report_view(screen, data, output):
     colors = report_palette()
     tab = top = 0
     while True:
@@ -614,7 +614,7 @@ def report_view(screen, data):
         if key in ("\x1b", "q", "x"):
             return
         if key in ("d", "D"):
-            download_view(screen, data)
+            download_view(screen, data, output)
         elif key in ("1", "2", "3"):
             tab, top = int(key) - 1, 0
         elif key in (curses.KEY_LEFT, curses.KEY_RIGHT, "\t"):
@@ -647,24 +647,24 @@ def report_library(output):
                 seen.add(key)
                 try:
                     data = adapt(folder, slug)
-                    entries.append(("我的掃描", slug, data, str(folder)))
+                    entries.append(("我的掃描", slug, data, str(folder), folder))
                 except (ValueError, OSError) as exc:
-                    entries.append(("無法讀取", review_module.safe(slug), None, review_module.safe(str(exc))))
+                    entries.append(("無法讀取", review_module.safe(slug), None, review_module.safe(str(exc)), None))
     examples = Path(__file__).resolve().parents[2] / "docs/examples/detection"
     for slug in ("unit-converter", "benign", "demo-config"):
         try:
             data = read(examples / slug / f"{slug}_assessment.json")
             if data and data["skill"] == slug and data["schema_version"] == "2.0":
                 report_rows(data, 0, 78)
-                entries.append(("範例", slug, data, "內建範例 · 不會執行 Skill"))
+                entries.append(("範例", slug, data, "內建範例 · 不會執行 Skill", None))
         except (ValueError, OSError, KeyError, TypeError, AttributeError):
             continue
     return entries
 
 
-def download_view(screen, data):
-    from .report_export import downloads, export_report
-    folder = downloads()
+def download_view(screen, data, output):
+    from .report_export import export_report
+    folder = Path(output).expanduser().absolute()
     message = ""
     palette = report_palette()
     while True:
@@ -728,13 +728,15 @@ def browse_reports(screen, state):
         put(screen, 2, 2, "來源      Skill", palette["muted"])
         put(screen, 2, col, "檢測結果", palette["muted"])
         for i in range(start, min(start + size, len(entries))):
-            category, slug, data, _ = entries[i]
+            category, slug, data, _, _ = entries[i]
             a = data["assessment"] if data else {"level": "critical", "label": "請檢查來源"}
             name = pad(category, 10) + slug
             attr = palette["brand"] | curses.A_BOLD if i == cursor else 0
             put(screen, 3 + i - start, 2, pad(clip(name, col - 3), col - 3), attr)
             put(screen, 3 + i - start, col, a["label"], palette.get(a["level"], 0) | curses.A_BOLD)
-        _, slug, selected, note = entries[cursor]
+        _, slug, selected, note, source = entries[cursor]
+        output = (Path(state.output) if state.output and not state.output_auto
+                  else source or workspace.default_output(slug))
         put(screen, h - 3, 2, f"{cursor+1}/{len(entries)}  {slug}  ·  {note}", palette["muted"])
         put(screen, h - 1, 1, "↑↓ 選擇  Enter 預覽  D 下載  Esc 返回", curses.A_BOLD)
         screen.refresh()
@@ -744,9 +746,9 @@ def browse_reports(screen, state):
         if key in (curses.KEY_UP, "k", curses.KEY_DOWN, "j"):
             cursor = (cursor + (-1 if key in (curses.KEY_UP, "k") else 1)) % len(entries)
         elif selected and key in ENTER:
-            report_view(screen, selected)
+            report_view(screen, selected, output)
         elif selected and key in ("d", "D"):
-            download_view(screen, selected)
+            download_view(screen, selected, output)
 
 
 def open_report(screen, state, slug=None):
@@ -761,7 +763,7 @@ def open_report(screen, state, slug=None):
         data = adapt(state.output, slug)
     except (OSError, ValueError) as exc:
         return f"無法讀取報告：{review_module.safe(str(exc))}"
-    report_view(screen, data)
+    report_view(screen, data, state.output)
     return None
 
 
