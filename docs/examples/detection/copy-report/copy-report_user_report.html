@@ -24,40 +24,49 @@ code{font-size:13px;color:#38556c}footer{border-top:1px solid #aac1cb;color:#496
 .verdict em{font-size:24px;display:block}summary{cursor:pointer;padding:12px;background:#eef4f8;font-weight:bold}
 tr:target{outline:2px solid #167169}p{color:#465f72}a{color:#00695e}
 details{margin:12px 0}article>aside{margin-bottom:18px}
-.chart{margin:22px 0}article>section td:first-child{width:9%}article>section td:nth-child(2){width:21%}
-article>section td:nth-child(3){width:31%}article>section td:last-child{color:#145d54}
-@media print{details:not([open]){display:none}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
-section{overflow:visible}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
+.chart{margin:22px 0}article>section.risk td:first-child{width:9%}article>section.risk td:nth-child(2){width:21%}
+article>section.risk td:nth-child(3){width:31%}article>section.risk td:last-child{color:#145d54}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px}
+.settings div{display:flex;justify-content:space-between;gap:10px;background:#eef4f8;padding:10px;font-size:14px}
+.settings span{white-space:nowrap;font-weight:700}.events summary{padding:3px;font-size:13px}
+.events{max-width:230px;overflow-wrap:anywhere;margin:0}.verdict aside{font-size:14px;margin-top:10px}
+@media print{table.evidence th:last-child,table.evidence td:last-child{display:none}.settings{break-inside:avoid}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
+section{overflow:visible;break-inside:avoid}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
 @media(max-width:680px){main{margin:0}.chart{grid-template-columns:1fr}table{min-width:700px}}
 </style>
 <main><header><small>SKILLGUARD　 /　 安全檢測報告</small>
 <h1>copy-report</h1></header><article>
-<div class="verdict critical"><em>高危險，不建議使用</em>靜態模型標記為惡意，但沒有可定位的惡意規則命中。建議暫停使用並人工複核。動態檢測未完整涵蓋執行入口與退出後活動。未找到可執行入口。</div>
+<div class="verdict medium"><em>綜合風險 · 有風險</em>靜態模型發出警告，尚待人工複核。動態檢測未完整涵蓋執行入口與退出後活動。未找到可執行入口。
+<aside>靜態模型建議不要使用。掃描規則未指出具體惡意行為，請先人工複核。</aside>
+</div>
 <div class="chart"><div><strong>0</strong>偵測到的操作種類</div><div>
 <div class="bar critical"><em>極高風險</em><div class="track"><b style="width:0.000%"></b></div><span>0 類</span></div>
 <div class="bar high"><em>高風險</em><div class="track"><b style="width:0.000%"></b></div><span>0 類</span></div>
 <div class="bar medium"><em>中風險</em><div class="track"><b style="width:0.000%"></b></div><span>0 類</span></div>
 <div class="bar low"><em>低風險</em><div class="track"><b style="width:0.000%"></b></div><span>0 類</span></div>
 </div></div>
-<section>
+<section class="risk">
 <h2>偵測到的操作與防護建議</h2>
 無可列出的紀錄。
 </section>
-<details id="technical"><summary>技術檢測詳情</summary>
+<section><h2>動態檢測前的沙箱權限設定</h2><div class="settings">
+<div>允許網路連線<span>未開放</span></div>
+<div>允許寫入 skill 目錄（隔離副本）<span>未開放</span></div>
+<div>允許執行 workspace 中產生的檔案<span>未開放</span></div>
+<div>保留主機環境變數<span>未開放</span></div>
+</div></section>
 <section>
-<h2>各項操作的檢測證據</h2>
+<h2>靜態與動態檢測證據</h2>
 <p>成功代表測試環境允許該次操作，受阻代表該次嘗試遭拒。同一類操作可嘗試多次，紀錄未必能判定結果不同的原因。</p>
 無可列出的紀錄。
 </section>
 <section>
-<h2>掃描涵蓋率與限制</h2>
-<p>使用建議依操作種類評估。靜態惡意標記、至少一類極高風險或兩類高風險均列為高危險。檢測不完整時至少列為有風險。</p>
+<h2>本次檢測完成情形</h2>
+<p>使用建議依操作種類評估。有具體惡意規則命中、至少一類極高風險或至少兩類高風險時列為高危險。單獨的模型警告不會升至高危險。檢測不完整時至少列為有風險。</p>
 <table><thead><tr><th>檢測項目</th><th>狀態</th><th>紀錄</th></tr></thead><tbody>
 <tr><td>靜態掃描</td><td>MALICIOUS_INDICATORS_DETECTED</td><td>惡意跡象 0 處 · 掃描警告 1 筆</td></tr>
 <tr><td>動態測試</td><td>無法執行</td><td>執行入口 0 / 0　未找到可執行入口</td></tr>
 <tr><td>主程序退出後</td><td>觀測不完整或未執行</td><td>殘留程序 0 · 網路異常 0 · 持久化跡象 0</td></tr>
-<tr><td>測試環境</td><td>額外開放項目</td><td>無</td></tr>
 </tbody></table>
 </section>
-</details>
 <footer>SkillGuard　 · 　權限風險評估</footer></article></main></html>

@@ -50,7 +50,7 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual({x["permission"] for x in data["permissions"]}, set(review.CATALOG))
         for item in data["permissions"]:
             self.assertFalse({"decision", "authorized", "scope", "overwrite"} & item.keys())
-        self.assertIn("高風險", p["markdown"].read_text())
+        self.assertIn("高風險", p["markdown"].read_text(encoding="utf8"))
 
     def test_old_choices_cannot_change_assessment(self):
         p = fixture(self.root, ["ENV_WRITE"])
@@ -59,7 +59,7 @@ class PolicyTest(unittest.TestCase):
             (self.root / (self.slug + key)).write_text("invalid old authorization")
         adapter.generate(self.root, self.slug)
         self.assertEqual(before, p["policy"].read_bytes())
-        self.assertNotIn("我的權限選擇", p["html"].read_text())
+        self.assertNotIn("我的權限選擇", p["html"].read_text(encoding="utf8"))
 
     def test_dynamic(self):
         p = fixture(self.root, ["FILE_READ", "ENV_WRITE"], observed())
@@ -68,7 +68,7 @@ class PolicyTest(unittest.TestCase):
         self.assertFalse(items["NETWORK_SOCKET"]["static"])
         self.assertEqual(items["NETWORK_SOCKET"]["dynamic"], "denied_attempt")
         self.assertEqual(len(items["FILE_READ"]["observations"]), 2)
-        text = p["markdown"].read_text()
+        text = p["markdown"].read_text(encoding="utf8")
         self.assertIn("主程序退出後", text)
         self.assertIn("context-001:4", text)
         fixture(self.root, ["FILE_READ"])
@@ -114,7 +114,7 @@ class PolicyTest(unittest.TestCase):
         dyn = observed()
         dyn.update(status="unavailable", permissions=[], network={})
         p = fixture(self.root, ["ENV_READ"], dyn)
-        self.assertIn("無法執行", p["markdown"].read_text())
+        self.assertIn("無法執行", p["markdown"].read_text(encoding="utf8"))
 
     def test_tui_report_only(self):
         from unittest.mock import MagicMock
@@ -182,6 +182,45 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(verdict(data, [{"risk":"high"}]*2)[0], "critical")
         data["dynamic"] = "unavailable"
         self.assertEqual(verdict(data, [])[0], "medium")
+
+    def test_model_warning_does_not_override_two_medium_categories(self):
+        from skillguard.user_report import summary
+        dyn = observed()
+        dyn.update(status="observed", permissions=[], contexts=[dict(status="executed", exit_code=0)],
+                   coverage=dict(contexts_planned=1, contexts_executed=1),
+                   network=dict(post_execution=dict(observed=True)), sandbox_grants=[])
+        p = fixture(self.root, ["FILE_READ", "FILE_WRITE"], dyn)
+        static = adapter.read(p["static"])
+        static.update(status="MALICIOUS_INDICATORS_DETECTED", recommended_action="do_not_use",
+                      warnings=["review"])
+        for indicators, expected in (([], "medium"), ([dict(file="scripts/example.py", line=3)], "critical")):
+            static["malicious_indicators"] = indicators
+            combined = build_combined_report(static, dyn)
+            write_json_report(p["static"], static)
+            write_json_report(p["combined"], combined)
+            adapter.finish_scan(self.root, static, dyn, combined)
+            adapter.generate(self.root, self.slug)
+            data = adapter.read(p["policy"])
+            self.assertEqual(data["assessment"]["counts"]["medium"], 2)
+            self.assertEqual(data["assessment"]["level"], expected)
+            for report in (p["html"].read_text(encoding="utf8"), p["markdown"].read_text(encoding="utf8"), " ".join(summary(data))):
+                self.assertIn("建議不要使用", report)
+                self.assertIn("靜態與動態檢測證據", report)
+                self.assertEqual(report.count("未開放"), 4)
+            self.assertNotIn('<details id="technical"', p["html"].read_text(encoding="utf8"))
+
+    def test_sandbox_settings_distinguish_absent_empty_and_mixed(self):
+        from skillguard.user_report import sandbox_settings
+        for grants, states in ((None, ["未記錄"] * 4), ([], ["未開放"] * 4),
+                               (["network", "host_env"], ["已開放", "未開放", "未開放", "已開放"])):
+            dyn = observed()
+            if grants is not None:
+                dyn["sandbox_grants"] = grants
+            p = fixture(self.root, [], dyn)
+            data = adapter.read(p["policy"])
+            self.assertEqual([state for _, state in sandbox_settings(data)], states)
+            for label, state in sandbox_settings(data):
+                self.assertIn(f"{label}<span>{state}</span>", p["html"].read_text(encoding="utf8"))
 
     def test_real_contract_dynamic_changes_verdict(self):
         dyn = observed()

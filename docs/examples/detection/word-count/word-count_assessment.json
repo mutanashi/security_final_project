@@ -343,7 +343,7 @@
     "level": "medium",
     "label": "有風險",
     "reason": "動態檢測未完整涵蓋執行入口與退出後活動。靜態掃描結果需要複核。部分入口逾時、失敗或缺少執行證據。未收到沙箱執行標記。",
-    "rule_version": "1.0",
+    "rule_version": "1.1",
     "high_risk_ids": [],
     "counts": {
       "critical": 0,

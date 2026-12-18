@@ -190,17 +190,22 @@ def verdict(data, found):
     from collections import Counter
     counts = Counter(x["risk"] for x in found)
     reasons = []
-    if data["recommendation"] == "do_not_use" or data["static"] == "MALICIOUS_INDICATORS_DETECTED" or data["indicators"]:
-        reasons.append("靜態掃描發現惡意跡象，建議暫停使用" if data["indicators"] else
-                       "靜態模型標記為惡意，但沒有可定位的惡意規則命中。建議暫停使用並人工複核")
+    flagged = (data["recommendation"] == "do_not_use"
+               or data["static"] == "MALICIOUS_INDICATORS_DETECTED")
+    if data["indicators"]:
+        reasons.append(f"靜態規則偵測到 {data['indicators']} 筆惡意跡象")
     if counts["critical"]:
         reasons.append(f"偵測到 {counts['critical']} 類極高風險操作")
     if counts["high"] >= 2:
         reasons.append(f"偵測到 {counts['high']} 類高風險操作")
     severe = bool(reasons)
     if not severe and found and found[0]["risk"] != "low":
-        top = found[0]
-        reasons.append(f"{top['label']}屬{SEVERITY[top['risk']]}風險。{top['advice']}")
+        for risk in ("high", "medium"):
+            if counts[risk]:
+                names = "、".join(x["label"] for x in found if x["risk"] == risk)
+                reasons.append(f"{counts[risk]} 類{SEVERITY[risk]}風險操作包含{names}")
+    if flagged and not data["indicators"] and not reasons:
+        reasons.append("靜態模型發出警告，尚待人工複核")
     if data["post"]["anomalies"]:
         reasons.append("主程序退出後仍有網路活動，請先查明連線用途")
     cov = data["coverage"]
@@ -209,7 +214,7 @@ def verdict(data, found):
     elif (data["dynamic"] != "observed" or cov.get("contexts_planned", 0) <= 0
             or cov.get("contexts_executed") != cov.get("contexts_planned") or not data["post_observed"]):
         reasons.append("動態檢測未完整涵蓋執行入口與退出後活動")
-    if data["static"] != "NO_SUSPICIOUS_BEHAVIOR" and not severe:
+    if data["static"] != "NO_SUSPICIOUS_BEHAVIOR" and not severe and not flagged:
         reasons.append("靜態掃描結果需要複核")
     if data["post"]["residual_processes"] or data["post"]["persistence_artifacts"]:
         reasons.append("需核對退出後殘留的程序或持久化跡象")
@@ -217,7 +222,7 @@ def verdict(data, found):
         reasons.append("部分入口逾時、失敗或缺少執行證據")
     if not data["source"]["scan"]:
         reasons.append("缺少掃描識別，無法確認來源是否屬於同一版本")
-    if data["warnings"] and not severe:
+    if data["warnings"] and not severe and not flagged:
         reasons.append("掃描器發出警告，請核對原始報告")
     if data["gap"]:
         reasons.append(data["gap"])
@@ -234,7 +239,7 @@ def adapt(folder, slug):
         found = sorted((x for x in data["permissions"] if x["detected"]),
                        key=lambda x: (ORDER.index(x["risk"]), x["permission"]))
         level, label, reason = verdict(data, found)
-        data["assessment"] = dict(level=level, label=label, reason=reason, rule_version="1.0",
+        data["assessment"] = dict(level=level, label=label, reason=reason, rule_version="1.1",
                                   high_risk_ids=[x["permission"] for x in found if x["risk"] in ("high", "critical")],
                                   counts={k: sum(x["risk"] == k for x in found) for k in ORDER})
         return data

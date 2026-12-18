@@ -1,7 +1,7 @@
 """Self-contained, printable severity and evidence tables."""
 from html import escape
 
-from .user_report import EXPLAIN, RISK, ranked, sections
+from .user_report import EXPLAIN, RISK, ranked, sections, sandbox_settings, model_warning
 
 CSS = """
 *{box-sizing:border-box}body{margin:0;background:#eef2f5;color:#192f42;font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
@@ -27,10 +27,14 @@ code{font-size:13px;color:#38556c}footer{border-top:1px solid #aac1cb;color:#496
 .verdict em{font-size:24px;display:block}summary{cursor:pointer;padding:12px;background:#eef4f8;font-weight:bold}
 tr:target{outline:2px solid #167169}p{color:#465f72}a{color:#00695e}
 details{margin:12px 0}article>aside{margin-bottom:18px}
-.chart{margin:22px 0}article>section td:first-child{width:9%}article>section td:nth-child(2){width:21%}
-article>section td:nth-child(3){width:31%}article>section td:last-child{color:#145d54}
-@media print{details:not([open]){display:none}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
-section{overflow:visible}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
+.chart{margin:22px 0}article>section.risk td:first-child{width:9%}article>section.risk td:nth-child(2){width:21%}
+article>section.risk td:nth-child(3){width:31%}article>section.risk td:last-child{color:#145d54}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px}
+.settings div{display:flex;justify-content:space-between;gap:10px;background:#eef4f8;padding:10px;font-size:14px}
+.settings span{white-space:nowrap;font-weight:700}.events summary{padding:3px;font-size:13px}
+.events{max-width:230px;overflow-wrap:anywhere;margin:0}.verdict aside{font-size:14px;margin-top:10px}
+@media print{table.evidence th:last-child,table.evidence td:last-child{display:none}.settings{break-inside:avoid}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
+section{overflow:visible;break-inside:avoid}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
 @media(max-width:680px){main{margin:0}.chart{grid-template-columns:1fr}table{min-width:700px}}
 """
 
@@ -59,7 +63,10 @@ def html_report(data):
            f'<title>{name} · SkillGuard 安全檢測報告</title><style>{CSS}</style>',
            '<main><header><small>SKILLGUARD　 /　 安全檢測報告</small>',
            f'<h1>{name}</h1></header><article>',
-           f'<div class="verdict {level}"><em>{rating}</em>{escape(assessment["reason"])}</div>']
+           f'<div class="verdict {level}"><em>綜合風險 · {rating}</em>{escape(assessment["reason"])}']
+    if warning := model_warning(data):
+        out.append(f'<aside>{escape(warning)}</aside>')
+    out.append('</div>')
     out.append(f'<div class="chart"><div><strong>{len(found)}</strong>偵測到的操作種類</div><div>')
     for risk, label in RISK.items():
         count = sum(x["risk"] == risk for x in found)
@@ -78,13 +85,17 @@ def html_report(data):
             if findings:
                 out.append('<h2>測試中發現的異常行為</h2>')
                 out.extend(f'<aside>{escape(note)}</aside>' for note in findings)
-            out.append('<details id="technical"><summary>技術檢測詳情</summary>')
-        out.append('<section>')
+            out.append('<section><h2>動態檢測前的沙箱權限設定</h2><div class="settings">')
+            for label, state in sandbox_settings(data):
+                out.append(f'<div>{escape(label)}<span>{state}</span></div>')
+            out.append('</div></section>')
+        out.append('<section class="risk">' if n == 1 else '<section>')
         out.append(f'<h2>{title}</h2>')
         if n in (2, 3):
             out.append(f'<p>{EXPLAIN[n]}</p>')
         if rows:
-            out.append('<table><thead><tr>' + ''.join(f'<th>{h}</th>' for h in headers) + '</tr></thead><tbody>')
+            table = '<table class="evidence">' if n == 2 else '<table>'
+            out.append(table + '<thead><tr>' + ''.join(f'<th>{h}</th>' for h in headers) + '</tr></thead><tbody>')
             seen = set()
             for idx, row in enumerate(rows):
                 cells = [escape(value) for value in row]
@@ -94,6 +105,8 @@ def html_report(data):
                     ref = cells.pop(0)
                     cells[0] = f'<em class="{risk}">{cells[0]}</em>'
                     cells[1] = f'<a href="#{ref}">{cells[1]}</a>'
+                if n == 2 and len(cells[-1]) > 45:
+                    cells[-1] = f'<details class="events"><summary>查看編號</summary>{cells[-1]}</details>'
                 if n == 2 and cells[0] not in seen:
                     seen.add(cells[0])
                     anchor = f' id="{cells[0]}"'
@@ -102,7 +115,6 @@ def html_report(data):
         else:
             out.append('無可列出的紀錄。')
         out.append('</section>')
-        if n == 3:
-            out.append('</details>')
+
     out.append('<footer>SkillGuard　 · 　權限風險評估</footer></article></main></html>')
     return "\n".join(out)

@@ -24,46 +24,55 @@ code{font-size:13px;color:#38556c}footer{border-top:1px solid #aac1cb;color:#496
 .verdict em{font-size:24px;display:block}summary{cursor:pointer;padding:12px;background:#eef4f8;font-weight:bold}
 tr:target{outline:2px solid #167169}p{color:#465f72}a{color:#00695e}
 details{margin:12px 0}article>aside{margin-bottom:18px}
-.chart{margin:22px 0}article>section td:first-child{width:9%}article>section td:nth-child(2){width:21%}
-article>section td:nth-child(3){width:31%}article>section td:last-child{color:#145d54}
-@media print{details:not([open]){display:none}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
-section{overflow:visible}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
+.chart{margin:22px 0}article>section.risk td:first-child{width:9%}article>section.risk td:nth-child(2){width:21%}
+article>section.risk td:nth-child(3){width:31%}article>section.risk td:last-child{color:#145d54}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px}
+.settings div{display:flex;justify-content:space-between;gap:10px;background:#eef4f8;padding:10px;font-size:14px}
+.settings span{white-space:nowrap;font-weight:700}.events summary{padding:3px;font-size:13px}
+.events{max-width:230px;overflow-wrap:anywhere;margin:0}.verdict aside{font-size:14px;margin-top:10px}
+@media print{table.evidence th:last-child,table.evidence td:last-child{display:none}.settings{break-inside:avoid}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
+section{overflow:visible;break-inside:avoid}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
 @media(max-width:680px){main{margin:0}.chart{grid-template-columns:1fr}table{min-width:700px}}
 </style>
 <main><header><small>SKILLGUARD　 /　 安全檢測報告</small>
 <h1>benign</h1></header><article>
-<div class="verdict critical"><em>高危險，不建議使用</em>靜態模型標記為惡意，但沒有可定位的惡意規則命中。建議暫停使用並人工複核。</div>
+<div class="verdict medium"><em>綜合風險 · 有風險</em>2 類中風險操作包含讀取檔案、寫入檔案。
+<aside>靜態模型建議不要使用。掃描規則未指出具體惡意行為，請先人工複核。</aside>
+</div>
 <div class="chart"><div><strong>2</strong>偵測到的操作種類</div><div>
 <div class="bar critical"><em>極高風險</em><div class="track"><b style="width:0.000%"></b></div><span>0 類</span></div>
 <div class="bar high"><em>高風險</em><div class="track"><b style="width:0.000%"></b></div><span>0 類</span></div>
 <div class="bar medium"><em>中風險</em><div class="track"><b style="width:100.000%"></b></div><span>2 類</span></div>
 <div class="bar low"><em>低風險</em><div class="track"><b style="width:0.000%"></b></div><span>0 類</span></div>
 </div></div>
-<section>
+<section class="risk">
 <h2>偵測到的操作與防護建議</h2>
 <table><thead><tr><th>風險</th><th>操作</th><th>可能影響</th><th>建議做法</th></tr></thead><tbody>
 <tr><td><em class="medium">中</em></td><td><a href="#R01">讀取檔案</a></td><td>可能讀到同目錄的私人文件</td><td>只選本次要處理的檔案，避免開放整個目錄</td></tr>
 <tr><td><em class="medium">中</em></td><td><a href="#R02">寫入檔案</a></td><td>可能覆蓋原始文件</td><td>指定空白輸出目錄，保留原檔並另行確認覆寫</td></tr>
 </tbody></table>
 </section>
-<details id="technical"><summary>技術檢測詳情</summary>
+<section><h2>動態檢測前的沙箱權限設定</h2><div class="settings">
+<div>允許網路連線<span>未開放</span></div>
+<div>允許寫入 skill 目錄（隔離副本）<span>未開放</span></div>
+<div>允許執行 workspace 中產生的檔案<span>未開放</span></div>
+<div>保留主機環境變數<span>未開放</span></div>
+</div></section>
 <section>
-<h2>各項操作的檢測證據</h2>
+<h2>靜態與動態檢測證據</h2>
 <p>成功代表測試環境允許該次操作，受阻代表該次嘗試遭拒。同一類操作可嘗試多次，紀錄未必能判定結果不同的原因。</p>
-<table><thead><tr><th>編號</th><th>操作</th><th>程式位置（檔案與行號）</th><th>測試階段</th><th>沙箱測試結果</th><th>事件編號</th></tr></thead><tbody>
-<tr id="R01"><td>R01</td><td>讀取檔案</td><td>scripts/nested/run.py:3</td><td>執行期間</td><td>45 次（成功 25、錯誤 20）</td><td>context-001:228、context-001:240、context-001:241、context-001:242、context-001:243、context-001:244、context-001:245、context-001:246、context-001:247、context-001:248、context-001:249、context-001:250、context-001:251、context-001:252、context-001:253、context-001:254、context-001:255、context-001:256、context-001:257、context-001:258、context-001:259、context-001:260、context-001:261、context-001:262、context-001:263、context-001:264、context-001:265、context-001:266、context-001:267、context-001:268、context-001:269、context-001:270、context-001:271、context-001:272、context-001:273、context-001:274、context-001:275、context-001:276、context-001:277、context-001:278、context-001:279、context-001:280、context-001:281、context-001:282、context-001:283</td></tr>
+<table class="evidence"><thead><tr><th>編號</th><th>操作</th><th>靜態檢測 · 檔案與行號</th><th>測試階段</th><th>動態檢測 · 沙箱結果</th><th>事件編號</th></tr></thead><tbody>
+<tr id="R01"><td>R01</td><td>讀取檔案</td><td>scripts/nested/run.py:3</td><td>執行期間</td><td>45 次（成功 25、錯誤 20）</td><td><details class="events"><summary>查看編號</summary>context-001:228、context-001:240、context-001:241、context-001:242、context-001:243、context-001:244、context-001:245、context-001:246、context-001:247、context-001:248、context-001:249、context-001:250、context-001:251、context-001:252、context-001:253、context-001:254、context-001:255、context-001:256、context-001:257、context-001:258、context-001:259、context-001:260、context-001:261、context-001:262、context-001:263、context-001:264、context-001:265、context-001:266、context-001:267、context-001:268、context-001:269、context-001:270、context-001:271、context-001:272、context-001:273、context-001:274、context-001:275、context-001:276、context-001:277、context-001:278、context-001:279、context-001:280、context-001:281、context-001:282、context-001:283</details></td></tr>
 <tr id="R02"><td>R02</td><td>寫入檔案</td><td>scripts/nested/run.py:4</td><td>執行期間</td><td>1 次（成功 1）</td><td>context-001:284</td></tr>
 </tbody></table>
 </section>
 <section>
-<h2>掃描涵蓋率與限制</h2>
-<p>使用建議依操作種類評估。靜態惡意標記、至少一類極高風險或兩類高風險均列為高危險。檢測不完整時至少列為有風險。</p>
+<h2>本次檢測完成情形</h2>
+<p>使用建議依操作種類評估。有具體惡意規則命中、至少一類極高風險或至少兩類高風險時列為高危險。單獨的模型警告不會升至高危險。檢測不完整時至少列為有風險。</p>
 <table><thead><tr><th>檢測項目</th><th>狀態</th><th>紀錄</th></tr></thead><tbody>
 <tr><td>靜態掃描</td><td>MALICIOUS_INDICATORS_DETECTED</td><td>惡意跡象 0 處 · 掃描警告 1 筆</td></tr>
 <tr><td>動態測試</td><td>已執行</td><td>執行入口 1 / 1</td></tr>
 <tr><td>主程序退出後</td><td>已觀測</td><td>殘留程序 0 · 網路異常 0 · 持久化跡象 0</td></tr>
-<tr><td>測試環境</td><td>額外開放項目</td><td>無</td></tr>
 </tbody></table>
 </section>
-</details>
 <footer>SkillGuard　 · 　權限風險評估</footer></article></main></html>

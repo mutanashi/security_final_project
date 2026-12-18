@@ -340,10 +340,10 @@
     }
   ],
   "assessment": {
-    "level": "critical",
-    "label": "高危險，不建議使用",
-    "reason": "靜態模型標記為惡意，但沒有可定位的惡意規則命中。建議暫停使用並人工複核。動態檢測未完整涵蓋執行入口與退出後活動。未找到可執行入口。",
-    "rule_version": "1.0",
+    "level": "medium",
+    "label": "有風險",
+    "reason": "靜態模型發出警告，尚待人工複核。動態檢測未完整涵蓋執行入口與退出後活動。未找到可執行入口。",
+    "rule_version": "1.1",
     "high_risk_ids": [],
     "counts": {
       "critical": 0,

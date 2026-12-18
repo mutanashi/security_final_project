@@ -1,6 +1,8 @@
 """Traditional Chinese review, shared by the TUI and standalone Markdown."""
 from collections import Counter
 
+from .dynamic.policy import PERMISSIONS
+
 RISK = {"critical": "極高", "high": "高", "medium": "中", "low": "低"}
 STATUS = {"not_run": "未執行", "unavailable": "無法執行", "partial": "部分執行",
           "observed": "已執行", "not_observed": "未觀察到", "denied_attempt": "嘗試受阻"}
@@ -53,22 +55,36 @@ def sections(data):
          f"執行入口 {cov.get('contexts_executed', '未知')} / {cov.get('contexts_planned', '未知')}　{data['gap'] or ''}".strip()),
         ("主程序退出後", "已觀測" if data["post_observed"] else "觀測不完整或未執行",
          f"殘留程序 {post['residual_processes']} · 網路異常 {post['anomalies']} · 持久化跡象 {post['persistence_artifacts']}")]
-    grants = data["sandbox_grants"]
-    from .dynamic.policy import PERMISSIONS
-    setting = "未記錄" if grants is None else "、".join(PERMISSIONS[k][0] for k in grants) or "無"
-    coverage.append(("測試環境", "額外開放項目", setting))
     for loc in data["indicators_index"]:
         coverage.append(("惡意跡象", "靜態規則命中", f"{loc['file']}:{loc['line'] or '未知'}"))
     return [
         ("風險摘要與防護建議", ("編號", "風險", "操作", "開放後的影響", "建議處置"), risks),
-        ("各項操作的檢測證據", ("編號", "操作", "程式位置（檔案與行號）", "測試階段", "沙箱測試結果", "事件編號"), evidence),
-        ("掃描涵蓋率與限制", ("檢測項目", "狀態", "紀錄"), coverage)]
+        ("靜態與動態檢測證據", ("編號", "操作", "靜態檢測 · 檔案與行號", "測試階段", "動態檢測 · 沙箱結果", "事件編號"), evidence),
+        ("本次檢測完成情形", ("檢測項目", "狀態", "紀錄"), coverage)]
 
 
 EXPLAIN = {
     2: "成功代表測試環境允許該次操作，受阻代表該次嘗試遭拒。同一類操作可嘗試多次，紀錄未必能判定結果不同的原因。",
-    3: "使用建議依操作種類評估。靜態惡意標記、至少一類極高風險或兩類高風險均列為高危險。檢測不完整時至少列為有風險。"
+    3: "使用建議依操作種類評估。有具體惡意規則命中、至少一類極高風險或至少兩類高風險時列為高危險。單獨的模型警告不會升至高危險。檢測不完整時至少列為有風險。"
 }
+
+
+def sandbox_settings(data):
+    grants = data["sandbox_grants"]
+    for key, (label, _, _) in PERMISSIONS.items():
+        if grants is None:
+            state = "未執行" if data["dynamic"] == "not_run" else "未記錄"
+        else:
+            state = "已開放" if key in grants else "未開放"
+        yield label, state
+
+
+def model_warning(data):
+    if data["recommendation"] == "do_not_use" or data["static"] == "MALICIOUS_INDICATORS_DETECTED":
+        if data["indicators"]:
+            return "靜態掃描建議不要使用。請檢查下方列出的惡意跡象。"
+        return "靜態模型建議不要使用。掃描規則未指出具體惡意行為，請先人工複核。"
+    return ""
 
 
 def notices(data, found):
@@ -80,9 +96,11 @@ def summary(data):
     found = ranked(data)
     risks, locations, coverage = sections(data)
     rating, reason = data["assessment"]["label"], data["assessment"]["reason"]
-    lines = [rating, reason, "", "操作風險分布（每格一類操作）", *chart(found), *notices(data, found), "", risks[0]]
+    lines = [rating, reason, model_warning(data), "", "操作風險分布（每格一類操作）", *chart(found), *notices(data, found), "", risks[0]]
     for ref, risk, label, impact, advice in risks[2]:
         lines += [f"{ref}　{risk}風險　{label}", f"     {impact}。{advice}。"]
+    lines += ["", "動態檢測前的沙箱權限設定"]
+    lines.extend(f"{state}　{label}" for label, state in sandbox_settings(data))
     for i, (title, headers, rows) in enumerate((locations, coverage), 2):
         lines += ["", title, " │ ".join(headers)]
         lines.extend(" │ ".join(row) for row in rows)
@@ -100,9 +118,12 @@ def render(data):
     found = ranked(data)
     rating, reason = data["assessment"]["label"], data["assessment"]["reason"]
     lines = [f"# {data['skill']} ｜ 權限風險檢測報告", "",
-             f"## 使用建議 · {rating}", "", reason, "", "## 操作風險分布 · 每格一類操作", "", "```text", *chart(found), "```", ""]
+             f"## 綜合風險 · {rating}", "", reason, "", model_warning(data), "", "## 操作風險分布 · 每格一類操作", "", "```text", *chart(found), "```", ""]
     lines.extend(f"- {note}" for note in notices(data, found))
     for i, (title, headers, rows) in enumerate(sections(data), 1):
+        if i == 2:
+            lines += ["", "## 動態檢測前的沙箱權限設定", ""]
+            lines.extend(f"- {label}　**{state}**" for label, state in sandbox_settings(data))
         lines += ["", f"## {i:02}　{title}", ""]
         if i in EXPLAIN:
             lines += [EXPLAIN[i], ""]

@@ -7,7 +7,7 @@ export PYTHONPATH=src
 python3 -B -m skillguard menu
 ```
 
-選擇 Skill 後按 r。預設不額外開放四個沙箱選項。成功後自動顯示摘要，Esc 返回，p 重新開啟報表，t 查看分類統計。在輸出資料夾開啟 HTML，使用 Ctrl+P 另存 PDF。列印時若需要技術細節，先展開該區塊。
+選擇 Skill 後按 r。預設不額外開放四個沙箱選項。成功後自動顯示摘要，Esc 返回，p 重新開啟報表，t 查看分類統計。在輸出資料夾開啟 HTML，使用 Ctrl+P 另存 PDF。四個沙箱選項和靜態、動態證據預設可見，列印保留。長串事件編號可在 HTML 展開，列印省略事件編號。
 
 ## CLI 與離線重建
 
@@ -49,3 +49,5 @@ PYTHONPATH=src python3 -B -m unittest discover -s tests -p test_dynamic_normaliz
 - word-count 初次執行成功，整合重跑為 worker_failed，單獨再跑為 sandbox_marker_missing。後兩次退出碼均為 137，原因待查。範例使用最後一次結果，不能據此聲稱動態驗證成功。
 - TUI 首次因終端環境編碼失敗。在 UTF-8 的 Linux PTY 選擇 benign 並執行掃描，觀察到主選單、檢測報告、返回選單，程序退出碼 0。此為自動化終端測試。
 - 三組回歸共 29 項通過。Edge 將 benign HTML 列印成一頁 PDF，僅驗證輸出檔案與頁數。
+
+規則 1.1 更新後使用原始掃描資料離線重建三份報表並核對來源摘要。benign 僅有讀檔、寫檔兩類中風險，無惡意規則命中，綜合評估改為有風險。保留原模型警告。三組回歸共 31 項通過。
