@@ -27,7 +27,7 @@
 - 動態測試　無法執行 · 未找到可執行入口
 - 主程序退出後　沒有完整的觀測紀錄
 
-[完整檢測資料與事件編號（JSON）](./copy-report_assessment.json)
+[技術報表（JSON）](./copy-report_assessment.json)
 
 ---
 

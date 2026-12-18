@@ -27,7 +27,7 @@
 - 動態測試　無法執行 · 未收到沙箱執行標記
 - 主程序退出後　沒有完整的觀測紀錄
 
-[完整檢測資料與事件編號（JSON）](./word-count_assessment.json)
+[技術報表（JSON）](./word-count_assessment.json)
 
 ---
 

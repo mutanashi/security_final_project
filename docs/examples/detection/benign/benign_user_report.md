@@ -44,7 +44,7 @@
 - 動態測試　已執行 1 / 1 個測試程式
 - 主程序退出後　殘留程序 0 · 網路異常 0 · 持久化跡象 0
 
-[完整檢測資料與事件編號（JSON）](./benign_assessment.json)
+[技術報表（JSON）](./benign_assessment.json)
 
 ---
 

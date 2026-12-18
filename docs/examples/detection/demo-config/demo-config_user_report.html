@@ -19,23 +19,23 @@ th,td{border-bottom:1px solid #dfe6eb;padding:11px 9px;vertical-align:top;overfl
 th{background:#e8eff3;color:#36516a;white-space:nowrap}tr:nth-child(even){background:#f8fafb}
 td:first-child{font-weight:bold;white-space:nowrap}td:nth-child(2){min-width:64px}
 .risk td:nth-child(3){min-width:105px;font-weight:bold}.risk td:last-child{min-width:105px}
-code{font-size:13px;color:#38556c}footer{border-top:1px solid #aac1cb;color:#496276;padding:16px 0;font-size:13px}
+footer{border-top:1px solid #aac1cb;color:#496276;padding:16px 0;font-size:13px}
 .verdict{border-left:5px solid var(--ink);padding:12px 18px;background:#f4f7fa;margin-bottom:24px}
-.verdict em{font-size:24px;display:block}summary{cursor:pointer;padding:12px;background:#eef4f8;font-weight:bold}
+.verdict em{font-size:24px;display:block}
 div:target{outline:2px solid #167169}p{color:#465f72}a{color:#00695e}
-details{margin:12px 0}article>aside{margin-bottom:18px}
+article>aside{margin-bottom:18px}
 .chart{margin:22px 0}article>section.risk td:first-child{width:9%}article>section.risk td:nth-child(2){width:21%}
 article>section.risk td:nth-child(3){width:31%}article>section.risk td:last-child{color:#145d54}
 .settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px}
 .settings div{display:flex;justify-content:space-between;gap:10px;background:#eef4f8;padding:10px;font-size:14px}
-.settings span{white-space:nowrap;font-weight:700}.events summary{padding:3px;font-size:13px}
-.events{overflow-wrap:anywhere;margin:6px 0 0}.events summary{background:none;color:#00695e}
+.settings span{white-space:nowrap;font-weight:700}
+
 .finding{padding:14px 18px;border:1px solid #dfe6eb;border-left:4px solid var(--ink);margin:12px 0}
 h3{margin:0 0 6px;font-size:16px}h3 em{font-size:13px;margin-left:12px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;font-size:14px;margin:8px 0}
 dt{color:#50657a}dd{margin:0;overflow-wrap:anywhere}.notes{padding-top:12px;border-top:1px solid #dfe6eb}
 
-@media print{.events{display:none}.settings{break-inside:avoid}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
+@media print{.settings{break-inside:avoid}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
 section{overflow:visible}.finding,.settings{break-inside:avoid}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
 @media(max-width:680px){main{margin:0}.chart{grid-template-columns:1fr}table{min-width:700px}}
 </style>
@@ -56,10 +56,8 @@ section{overflow:visible}.finding,.settings{break-inside:avoid}tr,.chart,aside{b
 </tbody></table></section>
 <section><h2>各項操作的檢測結果</h2>
 <div class="finding critical" id="R01"><h3>寫入敏感檔案<em>極高風險</em></h3><dl><dt>程式碼檢查</dt><dd>僅在沙箱實測中觀察到，靜態檢測未辨識此類操作</dd><dt>沙箱實測</dt><dd>執行期間成功 1 次</dd></dl>
-<details class="events"><summary>查看事件編號</summary><code>context-001:285</code></details>
 </div>
 <div class="finding medium" id="R02"><h3>讀取檔案<em>中風險</em></h3><dl><dt>程式碼檢查</dt><dd>僅在沙箱實測中觀察到，靜態檢測未辨識此類操作</dd><dt>沙箱實測</dt><dd>執行期間共 44 次（成功 24 次、錯誤 20 次）<br>成功明細　Python 函式庫 21 次、Skill 內的檔案或目錄 3 次<br>錯誤原因　找不到 Python 快取檔 19 次、找不到系統時區檔 1 次</dd></dl>
-<details class="events"><summary>查看事件編號</summary><code>context-001:230、context-001:242、context-001:243、context-001:244、context-001:245、context-001:246、context-001:247、context-001:248、context-001:249、context-001:250、context-001:251、context-001:252、context-001:253、context-001:254、context-001:255、context-001:256、context-001:257、context-001:258、context-001:259、context-001:260、context-001:261、context-001:262、context-001:263、context-001:264、context-001:265、context-001:266、context-001:267、context-001:268、context-001:269、context-001:270、context-001:271、context-001:272、context-001:273、context-001:274、context-001:275、context-001:276、context-001:277、context-001:278、context-001:279、context-001:280、context-001:281、context-001:282、context-001:283、context-001:284</code></details>
 </div>
 <div class="finding medium" id="R03"><h3>寫入檔案<em>中風險</em></h3><dl><dt>程式碼檢查</dt><dd>run.py 第 3 行</dd><dt>沙箱實測</dt><dd>測試期間未觀察到</dd></dl>
 </div>

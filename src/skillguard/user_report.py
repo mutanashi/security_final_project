@@ -153,6 +153,6 @@ def render(data):
     lines += ["", "## 測試範圍與結果", ""]
     lines.extend(f"- {key}　{value}" for key, value in scan_notes(data))
     if data["skill"] != "已遮蔽":
-        lines += ["", f"[完整檢測資料與事件編號（JSON）](./{data['skill']}_assessment.json)"]
+        lines += ["", f"[技術報表（JSON）](./{data['skill']}_assessment.json)"]
     lines += ["", "---", "", FOOTER]
     return "\n".join(lines) + "\n"

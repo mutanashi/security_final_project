@@ -179,12 +179,18 @@ class PolicyTest(unittest.TestCase):
         html = p["html"].read_text(encoding="utf8")
         self.assertEqual(html.count("<table"), 1)
         self.assertEqual(html.count('<div class="finding '), 3)
-        self.assertEqual(html.count('<details class="events">'), 2)
+        self.assertNotIn("<details", html)
         self.assertNotIn("本次檢測完成情形", html)
         for ref in ("R01", "R02", "R03"):
             self.assertEqual(html.count(f'href="#{ref}"'), 1)
             self.assertEqual(html.count(f'id="{ref}"'), 1)
-        self.assertLess(html.index("context-001:4"), html.index("context-001:1"))
+        from skillguard.user_report import summary
+        data = adapter.read(p["policy"])
+        ids = [o["evidence"] for item in data["permissions"] for o in item["observations"]]
+        self.assertCountEqual(ids, ["context-001:1", "context-001:2", "context-001:4"])
+        for text in (html, p["markdown"].read_text(encoding="utf8"), " ".join(summary(data))):
+            self.assertNotRegex(text, "事件編號|context-001:")
+            self.assertIn("成功 1 次、受阻 1 次", text)
         self.assertNotRegex(html, "普通|進階|<script|https://")
         with patch("skillguard.html_report.html_report", side_effect=OSError):
             with self.assertRaises(OSError):
