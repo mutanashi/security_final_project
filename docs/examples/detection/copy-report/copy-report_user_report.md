@@ -28,3 +28,7 @@
 - 主程序退出後　沒有完整的觀測紀錄
 
 [完整檢測資料與事件編號（JSON）](./copy-report_assessment.json)
+
+---
+
+SkillGuard　 · 　權限風險評估報告書

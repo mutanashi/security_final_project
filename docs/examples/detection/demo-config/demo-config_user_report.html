@@ -55,10 +55,10 @@ section{overflow:visible}.finding,.settings{break-inside:avoid}tr,.chart,aside{b
 <tr><td><em class="medium">中</em></td><td><a href="#R03">寫入檔案</a></td><td>可能覆蓋原始文件</td><td>指定空白輸出目錄，保留原檔並另行確認覆寫</td></tr>
 </tbody></table></section>
 <section><h2>各項操作的檢測結果</h2>
-<div class="finding critical" id="R01"><h3>寫入敏感檔案<em>極高風險</em></h3><dl><dt>程式碼檢查</dt><dd>未找到對應程式碼</dd><dt>沙箱實測</dt><dd>執行期間成功 1 次</dd></dl>
+<div class="finding critical" id="R01"><h3>寫入敏感檔案<em>極高風險</em></h3><dl><dt>程式碼檢查</dt><dd>僅在沙箱實測中觀察到，靜態檢測未辨識此類操作</dd><dt>沙箱實測</dt><dd>執行期間成功 1 次</dd></dl>
 <details class="events"><summary>查看事件編號</summary><code>context-001:285</code></details>
 </div>
-<div class="finding medium" id="R02"><h3>讀取檔案<em>中風險</em></h3><dl><dt>程式碼檢查</dt><dd>未找到對應程式碼</dd><dt>沙箱實測</dt><dd>執行期間共 44 次（成功 24 次、錯誤 20 次）</dd></dl>
+<div class="finding medium" id="R02"><h3>讀取檔案<em>中風險</em></h3><dl><dt>程式碼檢查</dt><dd>僅在沙箱實測中觀察到，靜態檢測未辨識此類操作</dd><dt>沙箱實測</dt><dd>執行期間共 44 次（成功 24 次、錯誤 20 次）<br>成功明細　Python 函式庫 21 次、Skill 內的檔案或目錄 3 次<br>錯誤原因　找不到 Python 快取檔 19 次、找不到系統時區檔 1 次</dd></dl>
 <details class="events"><summary>查看事件編號</summary><code>context-001:230、context-001:242、context-001:243、context-001:244、context-001:245、context-001:246、context-001:247、context-001:248、context-001:249、context-001:250、context-001:251、context-001:252、context-001:253、context-001:254、context-001:255、context-001:256、context-001:257、context-001:258、context-001:259、context-001:260、context-001:261、context-001:262、context-001:263、context-001:264、context-001:265、context-001:266、context-001:267、context-001:268、context-001:269、context-001:270、context-001:271、context-001:272、context-001:273、context-001:274、context-001:275、context-001:276、context-001:277、context-001:278、context-001:279、context-001:280、context-001:281、context-001:282、context-001:283、context-001:284</code></details>
 </div>
 <div class="finding medium" id="R03"><h3>寫入檔案<em>中風險</em></h3><dl><dt>程式碼檢查</dt><dd>run.py 第 3 行</dd><dt>沙箱實測</dt><dd>測試期間未觀察到</dd></dl>
@@ -73,4 +73,4 @@ section{overflow:visible}.finding,.settings{break-inside:avoid}tr,.chart,aside{b
 <dt>動態測試</dt><dd>已執行 1 / 1 個測試程式</dd>
 <dt>主程序退出後</dt><dd>殘留程序 0 · 網路異常 0 · 持久化跡象 0</dd>
 </dl></section>
-<footer>SkillGuard　 · 　權限風險評估</footer></article></main></html>
+<footer>SkillGuard　 · 　權限風險評估報告書</footer></article></main></html>

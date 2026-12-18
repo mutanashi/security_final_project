@@ -50,18 +50,24 @@
       "dynamic": "observed",
       "observations": [
         {
+          "errno": "ENOENT",
+          "target_kind": "timezone",
           "index": 0,
           "evidence": "context-001:230",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "skill",
           "index": 1,
           "evidence": "context-001:242",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "skill",
           "index": 2,
           "evidence": "context-001:243",
           "outcome": "success",

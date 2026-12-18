@@ -61,6 +61,24 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(before, p["policy"].read_bytes())
         self.assertNotIn("我的權限選擇", p["html"].read_text(encoding="utf8"))
 
+    def test_result_explanations_are_bound_to_recorded_errors(self):
+        from skillguard.user_report import summary, FOOTER
+        dyn = observed()
+        dyn["permissions"][1]["observations"] += [
+            dict(outcome="error", phase="during", errno="ENOENT", target="/etc/localtime"),
+            dict(outcome="error", phase="during", errno="ENOENT", target="/usr/lib/python3.12/secret.pyc"),
+            dict(outcome="error", phase="during", errno="private-string", target="/private/secret"),
+            dict(outcome="denied", phase="during", errno="EACCES")]
+        p = fixture(self.root, [], dyn)
+        data = adapter.read(p["policy"])
+        self.assertNotRegex(json.dumps(data), "private-string|secret")
+        for text in [p["html"].read_text(encoding="utf8"), p["markdown"].read_text(encoding="utf8"),
+                     " ".join(summary(data))]:
+            for note in ("僅在沙箱實測中觀察到", "找不到系統時區檔 1 次", "找不到 Python 快取檔 1 次",
+                         "存取權限不足 1 次", "原因未記錄或無法辨識 1 次", FOOTER):
+                self.assertIn(note, text)
+            self.assertNotIn("未找到對應程式碼", text)
+
     def test_dynamic(self):
         p = fixture(self.root, ["FILE_READ", "ENV_WRITE"], observed())
         items = {x["permission"]: x for x in adapter.read(p["policy"])["permissions"]}

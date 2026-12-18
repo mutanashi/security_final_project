@@ -156,6 +156,25 @@ def entrypoint_reads_only(events, dynamic):
     return seen == set(entries)
 
 
+def observation_detail(obs):
+    """Keep only known error names and coarse target classes, never raw paths."""
+    err = obs.get("errno")
+    allowed = ("ENOENT", "ENOTDIR", "EACCES", "EPERM", "EROFS", "EISDIR",
+               "EEXIST", "ENOSPC", "ECONNREFUSED", "ENETUNREACH", "ETIMEDOUT")
+    path = obs.get("target")
+    kind = None
+    if isinstance(path, str) and ".." not in path.split("/"):
+        if path == "/etc/localtime":
+            kind = "timezone"
+        elif re.fullmatch(r"/usr/lib/python3[.]\d+/.+", path):
+            kind = "cache" if path.endswith(".pyc") else "library"
+        elif path == "/skill" or path.startswith("/skill/"):
+            kind = "skill"
+        elif path.startswith("/workspace/"):
+            kind = "workspace"
+    return dict(errno=err if err in allowed else None, target_kind=kind)
+
+
 def normalize(folder, slug):
     review, static, dynamic = inputs(folder, slug)
     matched = {i["permission"]: i for i in review["normal"] + review["advanced"]}
@@ -178,7 +197,7 @@ def normalize(folder, slug):
             outcome = obs.get("outcome")
             if outcome not in ("success", "error", "denied") or obs.get("phase") not in ("during", "post"):
                 uncertain = True
-            observations.append(dict(index=i, evidence=safe_ref(obs.get("evidence_id")),
+            observations.append(dict(**observation_detail(obs), index=i, evidence=safe_ref(obs.get("evidence_id")),
                                      outcome=outcome if outcome in ("success", "denied", "failed", "attempted", "error") else "unknown",
                                      phase=obs.get("phase") if obs.get("phase") in ("during", "post") else "unknown"))
         locations = [{"file": safe_ref(loc.get("file"), True),

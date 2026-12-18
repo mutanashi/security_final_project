@@ -53,7 +53,7 @@ section{overflow:visible}.finding,.settings{break-inside:avoid}tr,.chart,aside{b
 <tr><td><em class="low">低</em></td><td><a href="#R01">讀取檔案</a></td><td>本次只成功讀取 Skill 自身的入口程式</td><td>若日後要求讀取其他文件，請重新檢測</td></tr>
 </tbody></table></section>
 <section><h2>各項操作的檢測結果</h2>
-<div class="finding low" id="R01"><h3>讀取檔案<em>低風險</em></h3><dl><dt>程式碼檢查</dt><dd>未找到對應程式碼</dd><dt>沙箱實測</dt><dd>執行期間共 3 次（成功 2 次、錯誤 1 次）</dd></dl>
+<div class="finding low" id="R01"><h3>讀取檔案<em>低風險</em></h3><dl><dt>程式碼檢查</dt><dd>僅在沙箱實測中觀察到，靜態檢測未辨識此類操作</dd><dt>沙箱實測</dt><dd>執行期間共 3 次（成功 2 次、錯誤 1 次）<br>成功明細　Skill 內的檔案或目錄 2 次<br>錯誤原因　找不到系統時區檔 1 次</dd></dl>
 <details class="events"><summary>查看事件編號</summary><code>context-001:230、context-001:242、context-001:243</code></details>
 </div>
 <small>沙箱統計包含執行環境的操作，無法逐筆對應到程式碼行號。</small></section>
@@ -66,4 +66,4 @@ section{overflow:visible}.finding,.settings{break-inside:avoid}tr,.chart,aside{b
 <dt>動態測試</dt><dd>已執行 1 / 1 個測試程式</dd>
 <dt>主程序退出後</dt><dd>殘留程序 0 · 網路異常 0 · 持久化跡象 0</dd>
 </dl></section>
-<footer>SkillGuard　 · 　權限風險評估</footer></article></main></html>
+<footer>SkillGuard　 · 　權限風險評估報告書</footer></article></main></html>

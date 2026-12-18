@@ -55,270 +55,360 @@
       "dynamic": "observed",
       "observations": [
         {
+          "errno": "ENOENT",
+          "target_kind": "timezone",
           "index": 0,
           "evidence": "context-001:230",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "skill",
           "index": 1,
           "evidence": "context-001:242",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "skill",
           "index": 2,
           "evidence": "context-001:243",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "skill",
           "index": 3,
           "evidence": "context-001:244",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 4,
           "evidence": "context-001:245",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 5,
           "evidence": "context-001:246",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 6,
           "evidence": "context-001:247",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 7,
           "evidence": "context-001:248",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 8,
           "evidence": "context-001:249",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 9,
           "evidence": "context-001:250",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 10,
           "evidence": "context-001:251",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 11,
           "evidence": "context-001:252",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 12,
           "evidence": "context-001:253",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 13,
           "evidence": "context-001:254",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 14,
           "evidence": "context-001:255",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 15,
           "evidence": "context-001:256",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 16,
           "evidence": "context-001:257",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 17,
           "evidence": "context-001:258",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 18,
           "evidence": "context-001:259",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 19,
           "evidence": "context-001:260",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 20,
           "evidence": "context-001:261",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 21,
           "evidence": "context-001:262",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 22,
           "evidence": "context-001:263",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 23,
           "evidence": "context-001:264",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 24,
           "evidence": "context-001:265",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 25,
           "evidence": "context-001:266",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 26,
           "evidence": "context-001:267",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 27,
           "evidence": "context-001:268",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 28,
           "evidence": "context-001:269",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 29,
           "evidence": "context-001:270",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 30,
           "evidence": "context-001:271",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 31,
           "evidence": "context-001:272",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 32,
           "evidence": "context-001:273",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 33,
           "evidence": "context-001:274",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 34,
           "evidence": "context-001:275",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 35,
           "evidence": "context-001:276",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 36,
           "evidence": "context-001:277",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 37,
           "evidence": "context-001:278",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 38,
           "evidence": "context-001:279",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 39,
           "evidence": "context-001:280",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 40,
           "evidence": "context-001:281",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 41,
           "evidence": "context-001:282",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": "ENOENT",
+          "target_kind": "cache",
           "index": 42,
           "evidence": "context-001:283",
           "outcome": "error",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "library",
           "index": 43,
           "evidence": "context-001:284",
           "outcome": "success",
           "phase": "during"
         },
         {
+          "errno": null,
+          "target_kind": "skill",
           "index": 44,
           "evidence": "context-001:285",
           "outcome": "success",
@@ -345,6 +435,8 @@
       "dynamic": "observed",
       "observations": [
         {
+          "errno": null,
+          "target_kind": "workspace",
           "index": 0,
           "evidence": "context-001:286",
           "outcome": "success",

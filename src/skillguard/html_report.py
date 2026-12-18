@@ -1,7 +1,7 @@
 """Self-contained, printable severity and evidence tables."""
 from html import escape
 
-from .user_report import EVIDENCE_NOTE, RISK, findings, ranked, sandbox_settings, scan_notes
+from .user_report import EVIDENCE_NOTE, FOOTER, RISK, findings, ranked, sandbox_settings, scan_notes
 
 CSS = """
 *{box-sizing:border-box}body{margin:0;background:#eef2f5;color:#192f42;font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
@@ -109,5 +109,5 @@ def html_report(data):
     for key, value in scan_notes(data):
         out.append(f'<dt>{escape(key)}</dt><dd>{escape(value)}</dd>')
     out.append('</dl></section>')
-    out.append('<footer>SkillGuard　 · 　權限風險評估</footer></article></main></html>')
+    out.append(f'<footer>{FOOTER}</footer></article></main></html>')
     return "\n".join(out)
