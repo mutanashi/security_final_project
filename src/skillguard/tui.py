@@ -480,6 +480,151 @@ def init_screen(screen):
         curses.init_pair(2, curses.COLOR_RED, -1)
 
 
+REPORT_TABS = ("風險總覽", "檢測證據", "沙箱設定")
+
+
+def report_palette():
+    """Use named roles so monochrome terminals retain the same hierarchy."""
+    pairs = {
+        "brand": (16, 80, 0, 6), "accent": (80, -1, 6, -1),
+        "critical": (203, -1, 1, -1), "high": (215, -1, 3, -1),
+        "medium": (222, -1, 3, -1), "low": (78, -1, 2, -1),
+        "muted": (110, -1, 6, -1), "line": (60, -1, 4, -1),
+    }
+    roles = {"accent": curses.A_BOLD, "brand": curses.A_REVERSE, "muted": curses.A_DIM, "line": curses.A_DIM}
+    if curses.has_colors():
+        for index, (role, colors) in enumerate(pairs.items(), 3):
+            if index >= curses.COLOR_PAIRS:
+                break
+            try:
+                curses.init_pair(index, *(colors[:2] if curses.COLORS >= 256 else colors[2:]))
+                roles[role] = curses.color_pair(index)
+            except curses.error:
+                continue
+    return roles
+
+
+def report_rows(data, tab, width):
+    """Each line consists of (text, role, bold) fragments in terminal columns."""
+    from .user_report import EVIDENCE_NOTE, RISK, findings, sandbox_settings, scan_notes
+    items = list(findings(data))
+    rows = []
+
+    def row(*parts):
+        rows.append(parts)
+
+    def section(title):
+        row((title + "  ", "accent", True), ("─" * max(0, width - width_of(title) - 2), "line", False))
+
+    def field(label, text, color="muted", bold=False):
+        prefix = pad("  " + label, 14) if label else "  "
+        while text:
+            piece = clip(text, width - width_of(prefix))
+            if not piece:
+                raise ValueError("report width too small")
+            row((prefix, color, bold), (piece, "", bold))
+            text = text[len(piece):]
+            prefix = " " * width_of(prefix)
+
+    if tab == 0:
+        verdict = data["assessment"]
+        row(("▌ " + verdict["label"], verdict["level"], True))
+        field("", verdict["reason"])
+        row()
+        section(f"操作風險分布  /  {len(items)} 類")
+        size = min(32, width - 20)
+        for risk, label in RISK.items():
+            count = sum(item["risk"] == risk for _, item, _, _ in items)
+            filled = round(size * count / max(1, len(items)))
+            row((pad("  " + label + "風險", 12), risk, True),
+                ("█" * filled, risk, False), ("─" * (size - filled), "line", False),
+                (f"  {count:2} 類", risk, True))
+        row()
+        section("操作與防護建議")
+    elif tab == 1:
+        section("程式碼與沙箱實測")
+        field("", EVIDENCE_NOTE)
+    else:
+        section("動態檢測前的沙箱權限設定")
+        row()
+        for label, state in sandbox_settings(data):
+            field(state, label, "high" if state == "已開放" else "muted")
+        row()
+        section("測試範圍與結果")
+        for label, value in scan_notes(data):
+            row()
+            row(("  " + label, "muted", True))
+            field("", value)
+        return rows
+
+    if not items:
+        field("", "未偵測到權限操作。未測行為仍屬未知。")
+    for idx, (_, item, places, runs) in enumerate(items, 1):
+        risk = item["risk"]
+        row()
+        row((f"  {idx:02}  ", "muted", False), (item["label"], "", True),
+            ("   " + RISK[risk] + "風險", risk, True))
+        if tab == 0:
+            field("可能影響", item["impact"])
+            field("建議做法", item["advice"], "accent", True)
+        else:
+            field("程式碼", places)
+            for run in runs:
+                label, sep, value = run.partition("　")
+                if sep and label.endswith(("明細", "原因")):
+                    field(label, value, "high" if label.endswith("原因") else "muted")
+                else:
+                    field("沙箱實測", run)
+    return rows
+
+
+def report_view(screen, data):
+    colors = report_palette()
+    tab = top = 0
+    while True:
+        screen.erase()
+        height, width = screen.getmaxyx()
+        left = max(1, (width - 104) // 2)
+        span = width - 2 * left
+        visible = height - 6
+        if span < 36 or visible < 3:
+            put(screen, 0, 0, "Esc 返回 · 請放大視窗")
+            visible = 1
+        else:
+            rows = report_rows(data, tab, span)
+            top = min(max(0, top), max(0, len(rows) - visible))
+            put(screen, 0, left, " SkillGuard ", colors["brand"] | curses.A_BOLD)
+            put(screen, 0, left + 14, clip("安全檢測報告  /  " + data["skill"], span - 14), curses.A_BOLD)
+            for i, title in enumerate(REPORT_TABS):
+                attr = colors["brand"] | curses.A_BOLD if tab == i else colors["muted"]
+                put(screen, 2, left + i * (14 if span >= 40 else 12), f" {i+1} {title}", attr)
+            for y, parts in enumerate(rows[top:top + visible], 4):
+                x = left
+                for text, role, bold in parts:
+                    put(screen, y, x, text, colors.get(role, 0) | (curses.A_BOLD if bold else 0))
+                    x += width_of(text)
+            put(screen, height - 2, left, "─" * span, colors["line"])
+            hint = "← → 切換   ↑ ↓ 捲動   Esc 返回" if span < 68 else "1–3 / ← → 切換分頁    ↑ ↓ 捲動    PgUp PgDn 翻頁    Esc 返回"
+            progress = f"{top + 1}–{min(top + visible, len(rows))} / {len(rows)}"
+            put(screen, height - 1, left, hint, colors["muted"])
+            if width_of(hint + progress) < span:
+                put(screen, height - 1, left + span - width_of(progress), progress, colors["accent"])
+        screen.refresh()
+        key = screen.get_wch()
+        if key in ("\x1b", "q", "x"):
+            return
+        if key in ("1", "2", "3"):
+            tab, top = int(key) - 1, 0
+        elif key in (curses.KEY_LEFT, curses.KEY_RIGHT, "\t"):
+            tab, top = (tab + (-1 if key == curses.KEY_LEFT else 1)) % 3, 0
+        elif key in (curses.KEY_UP, "k", curses.KEY_DOWN, "j"):
+            top += -1 if key in (curses.KEY_UP, "k") else 1
+        elif key in (curses.KEY_PPAGE, curses.KEY_NPAGE, " "):
+            top += -visible if key == curses.KEY_PPAGE else visible
+        elif key in (curses.KEY_HOME, curses.KEY_END):
+            top = 0 if key == curses.KEY_HOME else 10**9
+
+
 def open_report(screen, state, slug=None):
     """Open the assessment for a report in the output folder; returns an error message or None."""
     init_screen(screen)
@@ -500,14 +645,11 @@ def open_report(screen, state, slug=None):
                 return None
             slug = found[choice]
     from .policy_adapter import adapt
-    from .user_report import summary
     try:
         data = adapt(state.output, slug)
-        lines = summary(data)
     except (OSError, ValueError) as exc:
         return f"無法讀取報告：{review_module.safe(str(exc))}"
-    pager(screen, f"安全檢測報告 · {data['skill']}", lines,
-          "↑↓ 捲動  HTML 報表位於輸出資料夾  Esc 返回選單")
+    report_view(screen, data)
     return None
 
 

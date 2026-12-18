@@ -141,11 +141,32 @@ class PolicyTest(unittest.TestCase):
         from skillguard import tui
         p = fixture(self.root, ["FILE_READ", "ENV_WRITE"])
         state = MagicMock(output=self.root)
-        with patch.object(tui, "init_screen"), patch.object(tui, "pager") as pager:
+        with patch.object(tui, "init_screen"), patch.object(tui, "report_view") as view:
             self.assertIsNone(tui.open_report(MagicMock(), state, self.slug))
-            self.assertEqual(pager.call_count, 1)
-            self.assertIn(adapter.read(p["policy"])["assessment"]["label"], pager.call_args.args[2])
+            self.assertEqual(view.call_count, 1)
+            self.assertEqual(adapter.read(p["policy"]), view.call_args.args[1])
         self.assertFalse((self.root / (self.slug + "_permission_decisions.json")).exists())
+
+    def test_report_tabs_wrap_and_navigation(self):
+        from unittest.mock import MagicMock
+        from skillguard import tui
+        data = adapter.read(fixture(self.root, review.CATALOG, observed())["policy"])
+        for width in (36, 78, 104):
+            tabs = [tui.report_rows(data, i, width) for i in range(3)]
+            for rows in tabs:
+                for row in rows:
+                    self.assertLessEqual(sum(tui.width_of(part[0]) for part in row), width)
+            texts = ["".join(part[0] for row in rows for part in row) for rows in tabs]
+            self.assertIn("建議做法", texts[0])
+            self.assertIn("沙箱實測", texts[1])
+            self.assertNotIn("context-001", texts[1])
+            self.assertIn("保留主機環境變數", texts[2])
+        screen = MagicMock()
+        screen.getmaxyx.return_value = (24, 80)
+        screen.get_wch.side_effect = ["2", tui.curses.KEY_NPAGE, "3", tui.curses.KEY_LEFT, "1", "q"]
+        with patch.object(tui.curses, "has_colors", return_value=False):
+            tui.report_view(screen, data)
+        self.assertEqual(screen.refresh.call_count, 6)
 
     def test_mixed_sources_and_static_only_cli(self):
         p = fixture(self.root, ["FILE_READ"], observed())
