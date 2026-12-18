@@ -139,7 +139,7 @@ class State:
         rows.append(("deps_mode", "安裝相依套件", "（只做靜態時不適用）" if self.static_only
                      else f"< {DEPS_LABELS[self.deps_mode]} >"))
         rows.append(("deps_dir", "隔離套件庫", self.deps_dir))
-        rows += [("review", "🔍 安全報表（讀取輸出資料夾裡的報告）", ""),
+        rows += [("review", "🔍 安全報表與下載", ""),
                  ("stats", "📊 權限統計與分級（25 種權限）", ""),
                  ("mode", "統計顯示模式", f"< {USER_MODE_LABELS[self.user_mode]} >"),
                  ("settings", "⚙ 設定（檔案上限、逾時、記憶體、選單預設值）", ""),
@@ -604,7 +604,7 @@ def report_view(screen, data):
                     put(screen, y, x, text, colors.get(role, 0) | (curses.A_BOLD if bold else 0))
                     x += width_of(text)
             put(screen, height - 2, left, "─" * span, colors["line"])
-            hint = "← → 切換   ↑ ↓ 捲動   Esc 返回" if span < 68 else "1–3 / ← → 切換分頁    ↑ ↓ 捲動    PgUp PgDn 翻頁    Esc 返回"
+            hint = "← → 切換  D 下載  Esc 返回" if span < 68 else "1–3 / ← → 切換分頁    ↑ ↓ 捲動    D 下載    Esc 返回"
             progress = f"{top + 1}–{min(top + visible, len(rows))} / {len(rows)}"
             put(screen, height - 1, left, hint, colors["muted"])
             if width_of(hint + progress) < span:
@@ -613,7 +613,9 @@ def report_view(screen, data):
         key = screen.get_wch()
         if key in ("\x1b", "q", "x"):
             return
-        if key in ("1", "2", "3"):
+        if key in ("d", "D"):
+            download_view(screen, data)
+        elif key in ("1", "2", "3"):
             tab, top = int(key) - 1, 0
         elif key in (curses.KEY_LEFT, curses.KEY_RIGHT, "\t"):
             tab, top = (tab + (-1 if key == curses.KEY_LEFT else 1)) % 3, 0
@@ -625,25 +627,135 @@ def report_view(screen, data):
             top = 0 if key == curses.KEY_HOME else 10**9
 
 
+def report_library(output):
+    """List real scan folders first. Only load bundled snapshots from this checkout."""
+    from .policy_adapter import adapt, read
+    entries = []
+    seen = set()
+    roots = ([Path(output)] if output else []) + [workspace.output_dir()]
+    for root in roots:
+        if not root.is_dir():
+            continue
+        folders = [root]
+        if root == workspace.output_dir() or not review_module.find_skills(root):
+            folders.extend(sorted(p for p in root.iterdir() if not p.is_symlink() and p.is_dir()))
+        for folder in folders:
+            for slug in review_module.find_skills(folder):
+                key = (folder.resolve(), slug)
+                if key in seen:
+                    continue
+                seen.add(key)
+                try:
+                    data = adapt(folder, slug)
+                    entries.append(("我的掃描", slug, data, str(folder)))
+                except (ValueError, OSError) as exc:
+                    entries.append(("無法讀取", review_module.safe(slug), None, review_module.safe(str(exc))))
+    examples = Path(__file__).resolve().parents[2] / "docs/examples/detection"
+    for slug in ("unit-converter", "benign", "demo-config"):
+        try:
+            data = read(examples / slug / f"{slug}_assessment.json")
+            if data and data["skill"] == slug and data["schema_version"] == "2.0":
+                report_rows(data, 0, 78)
+                entries.append(("範例", slug, data, "內建範例 · 不會執行 Skill"))
+        except (ValueError, OSError, KeyError, TypeError, AttributeError):
+            continue
+    return entries
+
+
+def download_view(screen, data):
+    from .report_export import downloads, export_report
+    folder = downloads()
+    message = ""
+    palette = report_palette()
+    while True:
+        screen.erase()
+        height, width = screen.getmaxyx()
+        put(screen, 0, 1, " SkillGuard ", palette["brand"] | curses.A_BOLD)
+        put(screen, 0, 15, "下載報表  /  " + data["skill"], curses.A_BOLD)
+        put(screen, 2, 2, "H   HTML    瀏覽器開啟，可離線閱讀", palette["accent"] | curses.A_BOLD)
+        put(screen, 4, 2, "P   PDF     列印或分享", palette["accent"] | curses.A_BOLD)
+        put(screen, 6, 2, "E   更改下載資料夾", palette["muted"])
+        row = 7
+        for text in (str(folder), message):
+            while text and width > 6 and row < height - 1:
+                part = clip(text, width - 4)
+                put(screen, row, 2, part)
+                text = text[len(part):]
+                row += 1
+            row += 1
+        put(screen, height - 1, 1, "H / P 下載    E 更改位置    Esc 返回", palette["muted"])
+        screen.refresh()
+        key = screen.get_wch()
+        if key in ("q", "\x1b"):
+            return
+        if key in ("e", "E") and height >= 10 and width >= 20:
+            name = edit_line(screen, "資料夾  ", str(folder))
+            if name:
+                try:
+                    folder = Path(name).expanduser().absolute()
+                    message = ""
+                except (RuntimeError, OSError):
+                    message = "無法解析資料夾路徑"
+        if key in ("h", "H", "p", "P"):
+            fmt = "html" if key.lower() == "h" else "pdf"
+            put(screen, height - 2, 1, "產生報表中…", curses.A_BOLD)
+            screen.refresh()
+            try:
+                path = export_report(data, fmt, folder)
+                message = "已儲存  " + str(path)
+            except (ValueError, OSError, subprocess.SubprocessError) as exc:
+                message = "下載失敗  " + review_module.safe(str(exc))
+
+
+def browse_reports(screen, state):
+    init_screen(screen)
+    try:
+        entries = report_library(state.output)
+    except (ValueError, OSError) as exc:
+        return f"無法列出報表：{review_module.safe(str(exc))}"
+    if not entries:
+        return "沒有可用報表，請先掃描或選擇輸出資料夾。"
+    palette = report_palette()
+    cursor = 0
+    while True:
+        screen.erase()
+        h, w = screen.getmaxyx()
+        put(screen, 0, 1, " SkillGuard ", palette["brand"] | curses.A_BOLD)
+        put(screen, 0, 15, "安全報表  /  選擇與下載", curses.A_BOLD)
+        size = max(1, h - 7)
+        start = cursor // size * size
+        col = max(10, min(40, w - 25))
+        put(screen, 2, 2, "來源      Skill", palette["muted"])
+        put(screen, 2, col, "檢測結果", palette["muted"])
+        for i in range(start, min(start + size, len(entries))):
+            category, slug, data, _ = entries[i]
+            a = data["assessment"] if data else {"level": "critical", "label": "請檢查來源"}
+            name = pad(category, 10) + slug
+            attr = palette["brand"] | curses.A_BOLD if i == cursor else 0
+            put(screen, 3 + i - start, 2, pad(clip(name, col - 3), col - 3), attr)
+            put(screen, 3 + i - start, col, a["label"], palette.get(a["level"], 0) | curses.A_BOLD)
+        _, slug, selected, note = entries[cursor]
+        put(screen, h - 3, 2, f"{cursor+1}/{len(entries)}  {slug}  ·  {note}", palette["muted"])
+        put(screen, h - 1, 1, "↑↓ 選擇  Enter 預覽  D 下載  Esc 返回", curses.A_BOLD)
+        screen.refresh()
+        key = screen.get_wch()
+        if key in ("\x1b", "q"):
+            return
+        if key in (curses.KEY_UP, "k", curses.KEY_DOWN, "j"):
+            cursor = (cursor + (-1 if key in (curses.KEY_UP, "k") else 1)) % len(entries)
+        elif selected and key in ENTER:
+            report_view(screen, selected)
+        elif selected and key in ("d", "D"):
+            download_view(screen, selected)
+
+
 def open_report(screen, state, slug=None):
-    """Open the assessment for a report in the output folder; returns an error message or None."""
+    """Open the browser, or a specific scan immediately after it completes."""
+    if slug is None:
+        return browse_reports(screen, state)
     init_screen(screen)
     if not state.output or not Path(state.output).is_dir():
         return "請先選擇有報告的輸出資料夾。"
-    if slug is None:
-        found = review_module.find_skills(state.output)
-        if not found:
-            return f"{state.output} 裡沒有 SkillGuard 報告，請先掃描。"
-        preferred = state.slug()
-        if preferred in found:
-            slug = preferred
-        elif len(found) == 1:
-            slug = found[0]
-        else:
-            choice = pick(screen, "選擇要查看的 Skill 報告", found)
-            if choice is None:
-                return None
-            slug = found[choice]
     from .policy_adapter import adapt
     try:
         data = adapt(state.output, slug)

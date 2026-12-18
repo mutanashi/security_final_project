@@ -136,6 +136,43 @@ class PolicyTest(unittest.TestCase):
         p = fixture(self.root, ["ENV_READ"], dyn)
         self.assertIn("無法執行", p["markdown"].read_text(encoding="utf8"))
 
+    def test_library_includes_bound_scans_and_separate_examples(self):
+        from skillguard import tui
+        output = self.root / "out"
+        folder = output / "sample"
+        folder.mkdir(parents=True)
+        p = fixture(folder, ["FILE_READ"], observed())
+        with patch.object(tui.workspace, "output_dir", return_value=output):
+            entries = tui.report_library(folder)
+            self.assertEqual(sum(x[0] == "我的掃描" for x in entries), 1)
+            self.assertEqual(entries[0][2], adapter.read(p["policy"]))
+            self.assertEqual([x[1] for x in entries if x[0] == "範例"],
+                             ["unit-converter", "benign", "demo-config"])
+            p["scan"].write_text("{}")
+            self.assertIsNone(tui.report_library(output)[0][2])
+
+    def test_export_does_not_overwrite_or_use_stale_html(self):
+        from skillguard.report_export import export_report
+        p = fixture(self.root, ["FILE_READ"], observed())
+        data = adapter.read(p["policy"])
+        p["html"].write_text("previous")
+        result = export_report(data, "html", self.root)
+        self.assertEqual(p["html"].read_text(), "previous")
+        html = result.read_text(encoding="utf8")
+        self.assertIn(data["assessment"]["label"], html)
+        self.assertNotIn("context-001:", html)
+        self.assertNotEqual(export_report(data, "html", self.root), result)
+        with self.assertRaises(ValueError):
+            export_report(data, "zip", self.root)
+
+    def test_export_failure_leaves_no_pdf(self):
+        from skillguard.report_export import export_report
+        data = adapter.read(fixture(self.root, ["FILE_READ"])["policy"])
+        with patch("skillguard.report_export.pdf_bytes", side_effect=ValueError):
+            with self.assertRaises(ValueError):
+                export_report(data, "pdf", self.root)
+        self.assertFalse(list(self.root.glob("*.pdf")))
+
     def test_tui_report_only(self):
         from unittest.mock import MagicMock
         from skillguard import tui

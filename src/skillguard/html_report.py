@@ -62,7 +62,7 @@ def html_report(data):
     found = ranked(data)
     name = escape(data["skill"])
     assessment = data["assessment"]
-    level, rating = assessment["level"], assessment["label"]
+    level, rating = escape(assessment["level"]), escape(assessment["label"])
     out = ['<!doctype html><html lang="zh-Hant"><meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width, initial-scale=1">',
            f'<title>{name} · SkillGuard 安全檢測報告</title><style>{CSS}</style>',
