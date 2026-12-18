@@ -70,7 +70,9 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(len(items["FILE_READ"]["observations"]), 2)
         text = p["markdown"].read_text(encoding="utf8")
         self.assertIn("主程序退出後", text)
-        self.assertIn("context-001:4", text)
+        self.assertNotIn("context-001:4", text)
+        self.assertIn("主程序退出後受阻 1 次", text)
+        self.assertIn("成功 1 次、受阻 1 次", text)
         fixture(self.root, ["FILE_READ"])
         self.assertTrue(p["dynamic"].exists())
         self.assertEqual(adapter.read(p["policy"])["dynamic"], "not_run")
@@ -157,7 +159,10 @@ class PolicyTest(unittest.TestCase):
     def test_report_cross_references(self):
         p = fixture(self.root, ["FILE_READ", "SHELL_EXEC"], observed())
         html = p["html"].read_text(encoding="utf8")
-        self.assertEqual(html.count("<table"), 3)
+        self.assertEqual(html.count("<table"), 1)
+        self.assertEqual(html.count('<div class="finding '), 3)
+        self.assertEqual(html.count('<details class="events">'), 2)
+        self.assertNotIn("本次檢測完成情形", html)
         for ref in ("R01", "R02", "R03"):
             self.assertEqual(html.count(f'href="#{ref}"'), 1)
             self.assertEqual(html.count(f'id="{ref}"'), 1)
@@ -206,8 +211,9 @@ class PolicyTest(unittest.TestCase):
             for report in (p["html"].read_text(encoding="utf8"), p["markdown"].read_text(encoding="utf8"), " ".join(summary(data))):
                 self.assertEqual(data["recommendation"], "do_not_use")
                 self.assertNotRegex(report, "靜態模型|使用建議依操作種類|綜合風險 ·|MALICIOUS_INDICATORS_DETECTED|狀態")
-                self.assertIn("本次檢測完成情形", report)
-                self.assertIn("靜態與動態檢測證據", report)
+                self.assertIn("已執行 1 / 1 個測試程式", report)
+                self.assertIn("程式碼檢查", report)
+                self.assertIn("沙箱實測", report)
                 self.assertEqual(report.count("未開放"), 4)
             self.assertNotIn('<details id="technical"', p["html"].read_text(encoding="utf8"))
 

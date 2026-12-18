@@ -10,14 +10,6 @@ RESULT = {"success": "成功", "denied": "受阻", "attempted": "嘗試", "faile
           "error": "錯誤", "unknown": "結果未知"}
 
 
-def activity(item):
-    counts = Counter(o["outcome"] for o in item["observations"])
-    if not counts:
-        return STATUS[item["dynamic"]]
-    return "、".join(f"{RESULT[k]} {n}" for k, n in sorted(counts.items(), key=lambda pair: list(RESULT).index(pair[0])))
-
-
-
 def ranked(data):
     return sorted((x for x in data["permissions"] if x["detected"]),
                   key=lambda x: (list(RISK).index(x["risk"]),
@@ -30,24 +22,26 @@ def chart(found):
             for key, label in RISK.items()]
 
 
-def sections(data):
-    found = ranked(data)
-    risks, evidence = [], []
-    for i, x in enumerate(found, 1):
-        ref = f"R{i:02}"
-        risks.append((ref, RISK[x["risk"]], x["label"], x["impact"], x["advice"]))
-        locations = "、".join(f"{loc['file']}:{loc['line'] or '未知'}" for loc in x["locations"])
-        if not locations:
-            locations = "規則命中，位置未知" if x["static"] else "未命中"
-        for phase, label in (("post", "主程序退出後"), ("during", "執行期間"), ("unknown", "時段未知")):
-            group = [o for o in x["observations"] if o["phase"] == phase]
-            if group:
-                evidence.append((ref, x["label"], locations, label,
-                                 f"{len(group)} 次（{activity(dict(observations=group))}）",
-                                 "、".join(o["evidence"] for o in group)))
-        if not x["observations"]:
-            evidence.append((ref, x["label"], locations, "—", activity(x), "—"))
-    evidence.sort(key=lambda row: row[3] != "主程序退出後")
+def findings(data):
+    for idx, item in enumerate(ranked(data), 1):
+        places = "、".join(f"{x['file']} 第 {x['line']} 行" if x['line'] else x['file']
+                          for x in item["locations"])
+        if not places:
+            places = "找到相關程式碼，位置未記錄" if item["static"] else "未找到對應程式碼"
+        runs = []
+        for phase, label in (("during", "執行期間"), ("post", "主程序退出後"), ("unknown", "時間未記錄")):
+            events = [o for o in item["observations"] if o["phase"] == phase]
+            if events:
+                counts = Counter(o["outcome"] for o in events)
+                results = "、".join(f"{name} {counts[key]} 次" for key, name in RESULT.items() if counts[key])
+                runs.append(f"{label}共 {len(events)} 次（{results}）" if len(counts) > 1 else label + results)
+        if not runs:
+            runs.append("未進行測試" if data["dynamic"] == "not_run" else
+                        "缺少測試結果" if data["dynamic"] in ("unavailable", "partial") else "測試期間未觀察到")
+        yield f"R{idx:02}", item, places, runs
+
+
+def scan_notes(data):
     cov, post = data["coverage"], data["post"]
     planned = cov.get("contexts_planned")
     executed = cov.get("contexts_executed")
@@ -64,23 +58,13 @@ def sections(data):
     after = f"殘留程序 {post['residual_processes']} · 網路異常 {post['anomalies']} · 持久化跡象 {post['persistence_artifacts']}"
     if not data["post_observed"]:
         after = "觀測不完整 · " + after if any(post.values()) else "沒有完整的觀測紀錄"
-    coverage = [
-        ("靜態掃描", f"惡意跡象 {data['indicators']} 處"),
-        ("動態測試", execution),
-        ("主程序退出後", after)]
-    if data["warnings"]:
-        coverage.append(("掃描警告", f"{data['warnings']} 筆"))
+    yield "動態測試", execution.replace("個入口", "個測試程式")
+    yield "主程序退出後", after
     for loc in data["indicators_index"]:
-        coverage.append(("惡意跡象", f"{loc['file']}:{loc['line'] or '未知'}"))
-    return [
-        ("風險摘要與防護建議", ("編號", "風險", "操作", "開放後的影響", "建議處置"), risks),
-        ("靜態與動態檢測證據", ("編號", "操作", "靜態檢測 · 檔案與行號", "測試階段", "動態檢測 · 沙箱結果", "事件編號"), evidence),
-        ("本次檢測完成情形", ("檢測項目", "紀錄"), coverage)]
+        yield "靜態掃描發現惡意跡象", f"{loc['file']} 第 {loc['line'] or '未知'} 行"
 
 
-EXPLAIN = {
-    2: "成功代表測試環境允許該次操作，受阻代表該次嘗試遭拒。同一類操作可嘗試多次，紀錄未必能判定結果不同的原因。",
-}
+EVIDENCE_NOTE = "沙箱統計包含執行環境的操作，無法逐筆對應到程式碼行號。"
 
 
 def sandbox_settings(data):
@@ -100,45 +84,35 @@ def notices(data, found):
 
 def summary(data):
     found = ranked(data)
-    risks, locations, coverage = sections(data)
-    rating, reason = data["assessment"]["label"], data["assessment"]["reason"]
-    lines = [rating, reason, "操作風險分布（每格一類操作）", *chart(found), *notices(data, found), "", risks[0]]
-    for ref, risk, label, impact, advice in risks[2]:
-        lines += [f"{ref}　{risk}風險　{label}", f"     {impact}。{advice}。"]
+    lines = [data["assessment"]["label"], data["assessment"]["reason"], "",
+             "操作風險分布（每格一類操作）", *chart(found), *notices(data, found)]
+    for _, item, places, runs in findings(data):
+        lines += ["", f"{item['label']} · {RISK[item['risk']]}風險", item["impact"], item["advice"],
+                  f"程式碼檢查　{places}", *("沙箱實測　" + run for run in runs)]
+    if found:
+        lines += ["", EVIDENCE_NOTE]
     lines += ["", "動態檢測前的沙箱權限設定"]
     lines.extend(f"{state}　{label}" for label, state in sandbox_settings(data))
-    for i, (title, headers, rows) in enumerate((locations, coverage), 2):
-        lines += ["", title, " │ ".join(headers)]
-        lines.extend(" │ ".join(row) for row in rows)
-        if i in EXPLAIN:
-            lines += [EXPLAIN[i], ""]
-        if not rows:
-            lines.append("無可列出的紀錄")
-    return lines + ["", FOOTER]
-
-
-FOOTER = "未觀察到的行為仍屬未知。"
+    lines.extend(f"{key}　{value}" for key, value in scan_notes(data))
+    return lines
 
 
 def render(data):
     found = ranked(data)
-    rating, reason = data["assessment"]["label"], data["assessment"]["reason"]
-    lines = [f"# {data['skill']} ｜ 權限風險檢測報告", "",
-             f"## {rating}", "", reason, "", "## 操作風險分布 · 每格一類操作", "", "```text", *chart(found), "```", ""]
+    lines = [f"# {data['skill']} ｜ 權限風險檢測報告", "", f"## {data['assessment']['label']}",
+             "", data["assessment"]["reason"], "", "## 操作風險分布 · 每格一類操作", "",
+             "```text", *chart(found), "```", ""]
     lines.extend(f"- {note}" for note in notices(data, found))
-    for i, (title, headers, rows) in enumerate(sections(data), 1):
-        if i == 2:
-            lines += ["", "## 動態檢測前的沙箱權限設定", ""]
-            lines.extend(f"- {label}　**{state}**" for label, state in sandbox_settings(data))
-        lines += ["", f"## {i:02}　{title}", ""]
-        if i in EXPLAIN:
-            lines += [EXPLAIN[i], ""]
-        if not rows:
-            lines.append("無可列出的紀錄。")
-            continue
-        lines += ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
-        lines.extend("| " + " | ".join(row) + " |" for row in rows)
-    lines += ["", FOOTER]
+    for _, item, places, runs in findings(data):
+        lines += ["", f"## {item['label']} · {RISK[item['risk']]}風險", "",
+                  f"- 可能影響　{item['impact']}", f"- 建議做法　{item['advice']}",
+                  f"- 程式碼檢查　{places}", *("- 沙箱實測　" + run for run in runs)]
+    if found:
+        lines += ["", EVIDENCE_NOTE]
+    lines += ["", "## 動態檢測前的沙箱權限設定", ""]
+    lines.extend(f"- {label}　**{state}**" for label, state in sandbox_settings(data))
+    lines += ["", "## 測試範圍與結果", ""]
+    lines.extend(f"- {key}　{value}" for key, value in scan_notes(data))
     if data["skill"] != "已遮蔽":
-        lines += ["", f"[完整檢測資料（JSON）](./{data['skill']}_assessment.json)"]
+        lines += ["", f"[完整檢測資料與事件編號（JSON）](./{data['skill']}_assessment.json)"]
     return "\n".join(lines) + "\n"

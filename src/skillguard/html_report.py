@@ -1,7 +1,7 @@
 """Self-contained, printable severity and evidence tables."""
 from html import escape
 
-from .user_report import EXPLAIN, RISK, ranked, sections, sandbox_settings
+from .user_report import EVIDENCE_NOTE, RISK, findings, ranked, sandbox_settings, scan_notes
 
 CSS = """
 *{box-sizing:border-box}body{margin:0;background:#eef2f5;color:#192f42;font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
@@ -25,16 +25,21 @@ td:first-child{font-weight:bold;white-space:nowrap}td:nth-child(2){min-width:64p
 code{font-size:13px;color:#38556c}footer{border-top:1px solid #aac1cb;color:#496276;padding:16px 0;font-size:13px}
 .verdict{border-left:5px solid var(--ink);padding:12px 18px;background:#f4f7fa;margin-bottom:24px}
 .verdict em{font-size:24px;display:block}summary{cursor:pointer;padding:12px;background:#eef4f8;font-weight:bold}
-tr:target{outline:2px solid #167169}p{color:#465f72}a{color:#00695e}
+div:target{outline:2px solid #167169}p{color:#465f72}a{color:#00695e}
 details{margin:12px 0}article>aside{margin-bottom:18px}
 .chart{margin:22px 0}article>section.risk td:first-child{width:9%}article>section.risk td:nth-child(2){width:21%}
 article>section.risk td:nth-child(3){width:31%}article>section.risk td:last-child{color:#145d54}
 .settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px}
 .settings div{display:flex;justify-content:space-between;gap:10px;background:#eef4f8;padding:10px;font-size:14px}
 .settings span{white-space:nowrap;font-weight:700}.events summary{padding:3px;font-size:13px}
-.events{max-width:230px;overflow-wrap:anywhere;margin:0}
-@media print{table.evidence th:last-child,table.evidence td:last-child{display:none}.settings{break-inside:avoid}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
-section{overflow:visible;break-inside:avoid}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
+.events{overflow-wrap:anywhere;margin:6px 0 0}.events summary{background:none;color:#00695e}
+.finding{padding:14px 18px;border:1px solid #dfe6eb;border-left:4px solid var(--ink);margin:12px 0}
+h3{margin:0 0 6px;font-size:16px}h3 em{font-size:13px;margin-left:12px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;font-size:14px;margin:8px 0}
+dt{color:#50657a}dd{margin:0;overflow-wrap:anywhere}.notes{padding-top:12px;border-top:1px solid #dfe6eb}
+
+@media print{.events{display:none}.settings{break-inside:avoid}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
+section{overflow:visible}.finding,.settings{break-inside:avoid}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
 @media(max-width:680px){main{margin:0}.chart{grid-template-columns:1fr}table{min-width:700px}}
 """
 
@@ -72,47 +77,37 @@ def html_report(data):
         out.append(f'<div class="bar {risk}"><em>{label}風險</em><div class="track">'
                    f'<b style="width:{width:.3f}%"></b></div><span>{count} 類</span></div>')
     out.append('</div></div>')
-    blocks = sections(data)
-    for n in (1, 2, 3):
-        title, headers, rows = blocks[n-1]
-        if n == 1:
-            title = "偵測到的操作與防護建議"
-            headers = ("風險", "操作", "可能影響", "建議做法")
-        if n == 2:
-            findings = list(anomalies(data, found))
-            if findings:
-                out.append('<h2>測試中發現的異常行為</h2>')
-                out.extend(f'<aside>{escape(note)}</aside>' for note in findings)
-            out.append('<section><h2>動態檢測前的沙箱權限設定</h2><div class="settings">')
-            for label, state in sandbox_settings(data):
-                out.append(f'<div>{escape(label)}<span>{state}</span></div>')
-            out.append('</div></section>')
-        out.append('<section class="risk">' if n == 1 else '<section>')
-        out.append(f'<h2>{title}</h2>')
-        if n in EXPLAIN:
-            out.append(f'<p>{EXPLAIN[n]}</p>')
-        if rows:
-            table = '<table class="evidence">' if n == 2 else '<table>'
-            out.append(table + '<thead><tr>' + ''.join(f'<th>{h}</th>' for h in headers) + '</tr></thead><tbody>')
-            seen = set()
-            for idx, row in enumerate(rows):
-                cells = [escape(value) for value in row]
-                anchor = ''
-                if n == 1:
-                    risk = found[idx]["risk"]
-                    ref = cells.pop(0)
-                    cells[0] = f'<em class="{risk}">{cells[0]}</em>'
-                    cells[1] = f'<a href="#{ref}">{cells[1]}</a>'
-                if n == 2 and len(cells[-1]) > 45:
-                    cells[-1] = f'<details class="events"><summary>查看編號</summary>{cells[-1]}</details>'
-                if n == 2 and cells[0] not in seen:
-                    seen.add(cells[0])
-                    anchor = f' id="{cells[0]}"'
-                out.append(f'<tr{anchor}>' + ''.join(f'<td>{v}</td>' for v in cells) + '</tr>')
-            out.append('</tbody></table>')
-        else:
-            out.append('無可列出的紀錄。')
-        out.append('</section>')
-
+    items = list(findings(data))
+    if items:
+        out.append('<section class="risk"><h2>偵測到的操作與防護建議</h2>'
+                   '<table><thead><tr><th>風險</th><th>操作</th><th>可能影響</th><th>建議做法</th></tr></thead><tbody>')
+        for ref, item, _, _ in items:
+            risk = item["risk"]
+            out.append(f'<tr><td><em class="{risk}">{RISK[risk]}</em></td>'
+                       f'<td><a href="#{ref}">{escape(item["label"])}</a></td>'
+                       f'<td>{escape(item["impact"])}</td><td>{escape(item["advice"])}</td></tr>')
+        out.append('</tbody></table></section>')
+    for note in anomalies(data, found):
+        out.append(f'<aside>{escape(note)}</aside>')
+    if items:
+        out.append('<section><h2>各項操作的檢測結果</h2>')
+        for ref, item, places, runs in items:
+            risk = item["risk"]
+            out.append(f'<div class="finding {risk}" id="{ref}"><h3>{escape(item["label"])}'
+                       f'<em>{RISK[risk]}風險</em></h3><dl><dt>程式碼檢查</dt><dd>{escape(places)}</dd>'
+                       '<dt>沙箱實測</dt><dd>' + '<br>'.join(map(escape, runs)) + '</dd></dl>')
+            ids = [escape(o["evidence"]) for o in item["observations"]]
+            if ids:
+                out.append('<details class="events"><summary>查看事件編號</summary><code>'
+                           + '、'.join(ids) + '</code></details>')
+            out.append('</div>')
+        out.append(f'<small>{EVIDENCE_NOTE}</small></section>')
+    out.append('<section><h2>動態檢測前的沙箱權限設定</h2><div class="settings">')
+    for label, state in sandbox_settings(data):
+        out.append(f'<div>{escape(label)}<span>{state}</span></div>')
+    out.append('</div><dl class="notes">')
+    for key, value in scan_notes(data):
+        out.append(f'<dt>{escape(key)}</dt><dd>{escape(value)}</dd>')
+    out.append('</dl></section>')
     out.append('<footer>SkillGuard　 · 　權限風險評估</footer></article></main></html>')
     return "\n".join(out)
