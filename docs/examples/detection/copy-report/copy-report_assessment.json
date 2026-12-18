@@ -41,7 +41,9 @@
     {
       "permission": "FILE_READ",
       "label": "讀取檔案",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -53,7 +55,9 @@
     {
       "permission": "FILE_WRITE",
       "label": "寫入檔案",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -65,7 +69,9 @@
     {
       "permission": "API_KEY_ACCESS",
       "label": "存取 API 金鑰或權杖",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -77,7 +83,9 @@
     {
       "permission": "NETWORK_HTTP",
       "label": "HTTP 或 HTTPS 連網",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -89,7 +97,9 @@
     {
       "permission": "ENV_READ",
       "label": "讀取環境變數",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -101,7 +111,9 @@
     {
       "permission": "SHELL_EXEC",
       "label": "執行 Shell 指令",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -113,7 +125,9 @@
     {
       "permission": "FILE_DELETE",
       "label": "刪除檔案或資料夾",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -125,7 +139,9 @@
     {
       "permission": "DIRECTORY_ENUMERATION",
       "label": "列出資料夾內容",
+      "base_risk": "low",
       "risk": "low",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -137,7 +153,9 @@
     {
       "permission": "PROCESS_EXEC",
       "label": "啟動程序",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -149,7 +167,9 @@
     {
       "permission": "PERMISSION_MODIFICATION",
       "label": "變更檔案權限",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -161,7 +181,9 @@
     {
       "permission": "SERVICE_MODIFICATION",
       "label": "存取系統服務管理",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -173,7 +195,9 @@
     {
       "permission": "SENSITIVE_FILE_READ",
       "label": "讀取敏感檔案",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -185,7 +209,9 @@
     {
       "permission": "PRIVILEGE_ESCALATION",
       "label": "提升執行權限",
+      "base_risk": "critical",
       "risk": "critical",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -197,7 +223,9 @@
     {
       "permission": "ENV_WRITE",
       "label": "修改環境變數",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -209,7 +237,9 @@
     {
       "permission": "SENSITIVE_FILE_WRITE",
       "label": "寫入敏感檔案",
+      "base_risk": "critical",
       "risk": "critical",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -221,7 +251,9 @@
     {
       "permission": "NETWORK_SOCKET",
       "label": "使用 Socket 連線",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -233,7 +265,9 @@
     {
       "permission": "NETWORK_INTERNAL",
       "label": "存取本機或內網服務",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -245,7 +279,9 @@
     {
       "permission": "NETWORK_DOWNLOAD",
       "label": "下載外部內容",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -257,7 +293,9 @@
     {
       "permission": "NETWORK_UPLOAD",
       "label": "上傳資料",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -269,7 +307,9 @@
     {
       "permission": "DYNAMIC_EXEC",
       "label": "動態執行程式碼",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -281,7 +321,9 @@
     {
       "permission": "DOWNLOAD_EXEC",
       "label": "下載後執行",
+      "base_risk": "critical",
       "risk": "critical",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -293,7 +335,9 @@
     {
       "permission": "CREDENTIAL_ACCESS",
       "label": "存取憑證",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -305,7 +349,9 @@
     {
       "permission": "SYSTEM_MODIFICATION",
       "label": "變更檔案擁有者",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -317,7 +363,9 @@
     {
       "permission": "PERSISTENCE",
       "label": "設定持續執行",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -329,7 +377,9 @@
     {
       "permission": "CRON_MODIFICATION",
       "label": "存取排程管理",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -343,7 +393,7 @@
     "level": "medium",
     "label": "有風險",
     "reason": "靜態模型發出警告，尚待人工複核。動態檢測未完整涵蓋執行入口與退出後活動。未找到可執行入口。",
-    "rule_version": "1.1",
+    "rule_version": "1.2",
     "high_risk_ids": [],
     "counts": {
       "critical": 0,

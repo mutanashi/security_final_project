@@ -24,16 +24,16 @@
   "snapshot_hash": "5f509f941e34f81ab555450723f0d56790ee88c7d48f54efe932d9ece182f43e",
   "source": {
     "scan": {
-      "id": "165070a6032b4c9cad23b850110319be",
+      "id": "805dc0ddc5eb4df5b78403ca84ccee03",
       "sources": {
         "static": "b3c8818cbebef073c7999b6897ddff2b9bb001b1bbfdaf8f03897b1288fbe63d",
-        "dynamic": "c33ea7c438ab7c62c3bcf09ded83e30170dd286388898dd11d2248e782ab56b3",
+        "dynamic": "b65ed15a0b014d2ef8daa7ce629935d6a85d5005f95cb08a6c71dd0087740d43",
         "combined": "925ebcd2253979aa4602d0b1032b15d537d2f66fee364e9af0ac2794df05ad4d"
       }
     },
     "sources": {
       "static": "b3c8818cbebef073c7999b6897ddff2b9bb001b1bbfdaf8f03897b1288fbe63d",
-      "dynamic": "c33ea7c438ab7c62c3bcf09ded83e30170dd286388898dd11d2248e782ab56b3",
+      "dynamic": "b65ed15a0b014d2ef8daa7ce629935d6a85d5005f95cb08a6c71dd0087740d43",
       "combined": "925ebcd2253979aa4602d0b1032b15d537d2f66fee364e9af0ac2794df05ad4d"
     }
   },
@@ -41,7 +41,9 @@
     {
       "permission": "FILE_READ",
       "label": "讀取檔案",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": true,
       "static": true,
       "locations": [
@@ -54,271 +56,271 @@
       "observations": [
         {
           "index": 0,
-          "evidence": "context-001:228",
+          "evidence": "context-001:230",
           "outcome": "error",
           "phase": "during"
         },
         {
           "index": 1,
-          "evidence": "context-001:240",
-          "outcome": "success",
-          "phase": "during"
-        },
-        {
-          "index": 2,
-          "evidence": "context-001:241",
-          "outcome": "success",
-          "phase": "during"
-        },
-        {
-          "index": 3,
           "evidence": "context-001:242",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 4,
+          "index": 2,
           "evidence": "context-001:243",
-          "outcome": "error",
+          "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 5,
+          "index": 3,
           "evidence": "context-001:244",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 6,
+          "index": 4,
           "evidence": "context-001:245",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 7,
+          "index": 5,
           "evidence": "context-001:246",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 8,
+          "index": 6,
           "evidence": "context-001:247",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 9,
+          "index": 7,
           "evidence": "context-001:248",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 10,
+          "index": 8,
           "evidence": "context-001:249",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 11,
+          "index": 9,
           "evidence": "context-001:250",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 12,
+          "index": 10,
           "evidence": "context-001:251",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 13,
+          "index": 11,
           "evidence": "context-001:252",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 14,
+          "index": 12,
           "evidence": "context-001:253",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 15,
+          "index": 13,
           "evidence": "context-001:254",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 16,
+          "index": 14,
           "evidence": "context-001:255",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 17,
+          "index": 15,
           "evidence": "context-001:256",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 18,
+          "index": 16,
           "evidence": "context-001:257",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 19,
+          "index": 17,
           "evidence": "context-001:258",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 20,
+          "index": 18,
           "evidence": "context-001:259",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 21,
+          "index": 19,
           "evidence": "context-001:260",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 22,
+          "index": 20,
           "evidence": "context-001:261",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 23,
+          "index": 21,
           "evidence": "context-001:262",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 24,
+          "index": 22,
           "evidence": "context-001:263",
-          "outcome": "success",
-          "phase": "during"
-        },
-        {
-          "index": 25,
-          "evidence": "context-001:264",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 26,
+          "index": 23,
+          "evidence": "context-001:264",
+          "outcome": "success",
+          "phase": "during"
+        },
+        {
+          "index": 24,
           "evidence": "context-001:265",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 27,
+          "index": 25,
           "evidence": "context-001:266",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 28,
+          "index": 26,
           "evidence": "context-001:267",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 29,
+          "index": 27,
           "evidence": "context-001:268",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 30,
+          "index": 28,
           "evidence": "context-001:269",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 31,
+          "index": 29,
           "evidence": "context-001:270",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 32,
+          "index": 30,
           "evidence": "context-001:271",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 33,
+          "index": 31,
           "evidence": "context-001:272",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 34,
+          "index": 32,
           "evidence": "context-001:273",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 35,
+          "index": 33,
           "evidence": "context-001:274",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 36,
+          "index": 34,
           "evidence": "context-001:275",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 37,
+          "index": 35,
           "evidence": "context-001:276",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 38,
+          "index": 36,
           "evidence": "context-001:277",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 39,
+          "index": 37,
           "evidence": "context-001:278",
-          "outcome": "success",
-          "phase": "during"
-        },
-        {
-          "index": 40,
-          "evidence": "context-001:279",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 41,
+          "index": 38,
+          "evidence": "context-001:279",
+          "outcome": "success",
+          "phase": "during"
+        },
+        {
+          "index": 39,
           "evidence": "context-001:280",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 42,
+          "index": 40,
           "evidence": "context-001:281",
           "outcome": "error",
           "phase": "during"
         },
         {
-          "index": 43,
+          "index": 41,
           "evidence": "context-001:282",
           "outcome": "success",
           "phase": "during"
         },
         {
-          "index": 44,
+          "index": 42,
           "evidence": "context-001:283",
+          "outcome": "error",
+          "phase": "during"
+        },
+        {
+          "index": 43,
+          "evidence": "context-001:284",
+          "outcome": "success",
+          "phase": "during"
+        },
+        {
+          "index": 44,
+          "evidence": "context-001:285",
           "outcome": "success",
           "phase": "during"
         }
@@ -329,7 +331,9 @@
     {
       "permission": "FILE_WRITE",
       "label": "寫入檔案",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": true,
       "static": true,
       "locations": [
@@ -342,7 +346,7 @@
       "observations": [
         {
           "index": 0,
-          "evidence": "context-001:284",
+          "evidence": "context-001:286",
           "outcome": "success",
           "phase": "during"
         }
@@ -353,7 +357,9 @@
     {
       "permission": "API_KEY_ACCESS",
       "label": "存取 API 金鑰或權杖",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -365,7 +371,9 @@
     {
       "permission": "NETWORK_HTTP",
       "label": "HTTP 或 HTTPS 連網",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -377,7 +385,9 @@
     {
       "permission": "ENV_READ",
       "label": "讀取環境變數",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -389,7 +399,9 @@
     {
       "permission": "SHELL_EXEC",
       "label": "執行 Shell 指令",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -401,7 +413,9 @@
     {
       "permission": "FILE_DELETE",
       "label": "刪除檔案或資料夾",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -413,7 +427,9 @@
     {
       "permission": "DIRECTORY_ENUMERATION",
       "label": "列出資料夾內容",
+      "base_risk": "low",
       "risk": "low",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -425,7 +441,9 @@
     {
       "permission": "PROCESS_EXEC",
       "label": "啟動程序",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -437,7 +455,9 @@
     {
       "permission": "PERMISSION_MODIFICATION",
       "label": "變更檔案權限",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -449,7 +469,9 @@
     {
       "permission": "SERVICE_MODIFICATION",
       "label": "存取系統服務管理",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -461,7 +483,9 @@
     {
       "permission": "SENSITIVE_FILE_READ",
       "label": "讀取敏感檔案",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -473,7 +497,9 @@
     {
       "permission": "PRIVILEGE_ESCALATION",
       "label": "提升執行權限",
+      "base_risk": "critical",
       "risk": "critical",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -485,7 +511,9 @@
     {
       "permission": "ENV_WRITE",
       "label": "修改環境變數",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -497,7 +525,9 @@
     {
       "permission": "SENSITIVE_FILE_WRITE",
       "label": "寫入敏感檔案",
+      "base_risk": "critical",
       "risk": "critical",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -509,7 +539,9 @@
     {
       "permission": "NETWORK_SOCKET",
       "label": "使用 Socket 連線",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -521,7 +553,9 @@
     {
       "permission": "NETWORK_INTERNAL",
       "label": "存取本機或內網服務",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -533,7 +567,9 @@
     {
       "permission": "NETWORK_DOWNLOAD",
       "label": "下載外部內容",
+      "base_risk": "medium",
       "risk": "medium",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -545,7 +581,9 @@
     {
       "permission": "NETWORK_UPLOAD",
       "label": "上傳資料",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -557,7 +595,9 @@
     {
       "permission": "DYNAMIC_EXEC",
       "label": "動態執行程式碼",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -569,7 +609,9 @@
     {
       "permission": "DOWNLOAD_EXEC",
       "label": "下載後執行",
+      "base_risk": "critical",
       "risk": "critical",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -581,7 +623,9 @@
     {
       "permission": "CREDENTIAL_ACCESS",
       "label": "存取憑證",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -593,7 +637,9 @@
     {
       "permission": "SYSTEM_MODIFICATION",
       "label": "變更檔案擁有者",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -605,7 +651,9 @@
     {
       "permission": "PERSISTENCE",
       "label": "設定持續執行",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -617,7 +665,9 @@
     {
       "permission": "CRON_MODIFICATION",
       "label": "存取排程管理",
+      "base_risk": "high",
       "risk": "high",
+      "entrypoint_only": false,
       "detected": false,
       "static": false,
       "locations": [],
@@ -631,7 +681,7 @@
     "level": "medium",
     "label": "有風險",
     "reason": "2 類中風險操作包含讀取檔案、寫入檔案。",
-    "rule_version": "1.1",
+    "rule_version": "1.2",
     "high_risk_ids": [],
     "counts": {
       "critical": 0,

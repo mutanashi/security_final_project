@@ -248,7 +248,30 @@ class PolicyTest(unittest.TestCase):
         dyn["permissions"] = [dict(permission=k, observations=[dict(
             evidence_id="context-001:1", outcome="denied", phase="post")])
             for k in ("NETWORK_SOCKET", "NETWORK_INTERNAL")]
+        # The same denied connection has two labels, but is only one attempt.
+        self.assertEqual(run()["assessment"]["level"], "medium")
+        for item in dyn["permissions"]:
+            item["observations"][0]["outcome"] = "success"
         self.assertEqual(run()["assessment"]["level"], "critical")
+        dyn["permissions"] = [dict(permission="SENSITIVE_FILE_WRITE", observations=[
+            dict(evidence_id="context-001:2", outcome="success", phase="during")])]
+        assessment = run()["assessment"]
+        self.assertEqual(assessment["level"], "critical")
+        self.assertIn("成功", assessment["reason"])
+
+    def test_entrypoint_read_scope(self):
+        d = dict(status="observed", contexts=[dict(id="c", entrypoint="run.py")],
+                 snapshot=dict(files=[dict(path="run.py")]))
+        event = dict(context_id="c", phase="during", target="/skill/run.py", outcome="success")
+        tz = dict(event, target="/etc/localtime", outcome="error", errno="ENOENT")
+        self.assertTrue(adapter.entrypoint_reads_only([event, tz], d))
+        for extra in (dict(event, target="/skill/other.py"), dict(event, phase="post"),
+                      dict(event, context_id="unknown"), dict(event, outcome="denied"),
+                      dict(tz, errno="EACCES"), dict(tz, outcome="success")):
+            self.assertFalse(adapter.entrypoint_reads_only([event, extra], d))
+        self.assertFalse(adapter.entrypoint_reads_only([tz], d))
+        d["snapshot"]["files"] = []
+        self.assertFalse(adapter.entrypoint_reads_only([event], d))
 
     def test_unbound_main_reports(self):
         p = fixture(self.root, ["ENV_WRITE"], observed())

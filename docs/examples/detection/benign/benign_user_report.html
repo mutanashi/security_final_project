@@ -62,13 +62,13 @@ section{overflow:visible;break-inside:avoid}tr,.chart,aside{break-inside:avoid}h
 <h2>靜態與動態檢測證據</h2>
 <p>成功代表測試環境允許該次操作，受阻代表該次嘗試遭拒。同一類操作可嘗試多次，紀錄未必能判定結果不同的原因。</p>
 <table class="evidence"><thead><tr><th>編號</th><th>操作</th><th>靜態檢測 · 檔案與行號</th><th>測試階段</th><th>動態檢測 · 沙箱結果</th><th>事件編號</th></tr></thead><tbody>
-<tr id="R01"><td>R01</td><td>讀取檔案</td><td>scripts/nested/run.py:3</td><td>執行期間</td><td>45 次（成功 25、錯誤 20）</td><td><details class="events"><summary>查看編號</summary>context-001:228、context-001:240、context-001:241、context-001:242、context-001:243、context-001:244、context-001:245、context-001:246、context-001:247、context-001:248、context-001:249、context-001:250、context-001:251、context-001:252、context-001:253、context-001:254、context-001:255、context-001:256、context-001:257、context-001:258、context-001:259、context-001:260、context-001:261、context-001:262、context-001:263、context-001:264、context-001:265、context-001:266、context-001:267、context-001:268、context-001:269、context-001:270、context-001:271、context-001:272、context-001:273、context-001:274、context-001:275、context-001:276、context-001:277、context-001:278、context-001:279、context-001:280、context-001:281、context-001:282、context-001:283</details></td></tr>
-<tr id="R02"><td>R02</td><td>寫入檔案</td><td>scripts/nested/run.py:4</td><td>執行期間</td><td>1 次（成功 1）</td><td>context-001:284</td></tr>
+<tr id="R01"><td>R01</td><td>讀取檔案</td><td>scripts/nested/run.py:3</td><td>執行期間</td><td>45 次（成功 25、錯誤 20）</td><td><details class="events"><summary>查看編號</summary>context-001:230、context-001:242、context-001:243、context-001:244、context-001:245、context-001:246、context-001:247、context-001:248、context-001:249、context-001:250、context-001:251、context-001:252、context-001:253、context-001:254、context-001:255、context-001:256、context-001:257、context-001:258、context-001:259、context-001:260、context-001:261、context-001:262、context-001:263、context-001:264、context-001:265、context-001:266、context-001:267、context-001:268、context-001:269、context-001:270、context-001:271、context-001:272、context-001:273、context-001:274、context-001:275、context-001:276、context-001:277、context-001:278、context-001:279、context-001:280、context-001:281、context-001:282、context-001:283、context-001:284、context-001:285</details></td></tr>
+<tr id="R02"><td>R02</td><td>寫入檔案</td><td>scripts/nested/run.py:4</td><td>執行期間</td><td>1 次（成功 1）</td><td>context-001:286</td></tr>
 </tbody></table>
 </section>
 <section>
 <h2>本次檢測完成情形</h2>
-<p>使用建議依操作種類評估。有具體惡意規則命中、至少一類極高風險或至少兩類高風險時列為高危險。單獨的模型警告不會升至高危險。檢測不完整時至少列為有風險。</p>
+<p>使用建議依操作種類評估。有具體惡意規則命中、至少一類極高風險或至少兩類高風險或主程序退出後仍有成功的網路操作時列為高危險。同一筆動態事件的多個標籤不重複計算。單獨的模型警告不會升至高危險。檢測不完整時至少列為有風險。</p>
 <table><thead><tr><th>檢測項目</th><th>狀態</th><th>紀錄</th></tr></thead><tbody>
 <tr><td>靜態掃描</td><td>MALICIOUS_INDICATORS_DETECTED</td><td>惡意跡象 0 處 · 掃描警告 1 筆</td></tr>
 <tr><td>動態測試</td><td>已執行</td><td>執行入口 1 / 1</td></tr>

@@ -51,3 +51,25 @@ PYTHONPATH=src python3 -B -m unittest discover -s tests -p test_dynamic_normaliz
 - 三組回歸共 29 項通過。Edge 將 benign HTML 列印成一頁 PDF，僅驗證輸出檔案與頁數。
 
 規則 1.1 更新後使用原始掃描資料離線重建三份報表並核對來源摘要。benign 僅有讀檔、寫檔兩類中風險，無惡意規則命中，綜合評估改為有風險。保留原模型警告。三組回歸共 31 項通過。
+
+## 規則 1.2 實測
+
+使用同一隔離 Linux 環境，四個額外沙箱權限均未開放。三次執行皆為 1/1，退出碼 0，完成退出後觀測。保留掃描來源與快照摘要，離線使用新版 Adapter 重建報告。評估操作風險，不判斷作者意圖。這三例沒有用於估計模型準確率。
+
+| Skill | 綜合判定 | 依據 |
+|---|---|---|
+| [unit-converter](examples/detection/unit-converter/unit-converter_user_report.html) | 可安心使用（限本次檢測） | 只成功讀取入口程式，另一次時區查詢未找到檔案 |
+| [benign](examples/detection/benign/benign_user_report.html) | 有風險 | 一般讀寫，保留靜態模型警告 |
+| [demo-config](examples/detection/demo-config/demo-config_user_report.html) | 高危險 | 靜態規則只列一般寫入，動態記錄成功寫入隔離工作區的 .env。內容僅有 DEMO_THEME=blue |
+
+在符合上述沙箱條件的 Linux 專案根目錄重跑。既有輸出可改用 report 重建。
+
+```bash
+export PYTHONPATH=src
+for name in unit-converter benign demo-config; do
+  python3 -B -m skillguard scan "tests/fixtures/skills/$name" --output "output/$name" || exit 1
+  python3 -B -m skillguard report "output/$name" --skill "$name" || exit 1
+done
+```
+
+32 項回歸通過。退出後連網與多個分類重複命中同一事件使用合成資料驗證，未進行真實外部連線。

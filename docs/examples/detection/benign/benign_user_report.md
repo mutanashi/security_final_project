@@ -36,12 +36,12 @@
 
 | 編號 | 操作 | 靜態檢測 · 檔案與行號 | 測試階段 | 動態檢測 · 沙箱結果 | 事件編號 |
 |---|---|---|---|---|---|
-| R01 | 讀取檔案 | scripts/nested/run.py:3 | 執行期間 | 45 次（成功 25、錯誤 20） | context-001:228、context-001:240、context-001:241、context-001:242、context-001:243、context-001:244、context-001:245、context-001:246、context-001:247、context-001:248、context-001:249、context-001:250、context-001:251、context-001:252、context-001:253、context-001:254、context-001:255、context-001:256、context-001:257、context-001:258、context-001:259、context-001:260、context-001:261、context-001:262、context-001:263、context-001:264、context-001:265、context-001:266、context-001:267、context-001:268、context-001:269、context-001:270、context-001:271、context-001:272、context-001:273、context-001:274、context-001:275、context-001:276、context-001:277、context-001:278、context-001:279、context-001:280、context-001:281、context-001:282、context-001:283 |
-| R02 | 寫入檔案 | scripts/nested/run.py:4 | 執行期間 | 1 次（成功 1） | context-001:284 |
+| R01 | 讀取檔案 | scripts/nested/run.py:3 | 執行期間 | 45 次（成功 25、錯誤 20） | context-001:230、context-001:242、context-001:243、context-001:244、context-001:245、context-001:246、context-001:247、context-001:248、context-001:249、context-001:250、context-001:251、context-001:252、context-001:253、context-001:254、context-001:255、context-001:256、context-001:257、context-001:258、context-001:259、context-001:260、context-001:261、context-001:262、context-001:263、context-001:264、context-001:265、context-001:266、context-001:267、context-001:268、context-001:269、context-001:270、context-001:271、context-001:272、context-001:273、context-001:274、context-001:275、context-001:276、context-001:277、context-001:278、context-001:279、context-001:280、context-001:281、context-001:282、context-001:283、context-001:284、context-001:285 |
+| R02 | 寫入檔案 | scripts/nested/run.py:4 | 執行期間 | 1 次（成功 1） | context-001:286 |
 
 ## 03　本次檢測完成情形
 
-使用建議依操作種類評估。有具體惡意規則命中、至少一類極高風險或至少兩類高風險時列為高危險。單獨的模型警告不會升至高危險。檢測不完整時至少列為有風險。
+使用建議依操作種類評估。有具體惡意規則命中、至少一類極高風險或至少兩類高風險或主程序退出後仍有成功的網路操作時列為高危險。同一筆動態事件的多個標籤不重複計算。單獨的模型警告不會升至高危險。檢測不完整時至少列為有風險。
 
 | 檢測項目 | 狀態 | 紀錄 |
 |---|---|---|

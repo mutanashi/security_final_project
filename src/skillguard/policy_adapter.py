@@ -134,6 +134,28 @@ def safe_ref(value, path=False):
     return value if all(re.fullmatch(r"[\w-][\w.-]*", x) for x in pieces) else "已遮蔽"
 
 
+def entrypoint_reads_only(events, dynamic):
+    """Check the observed read scope, without guessing which process initiated it."""
+    contexts = dynamic.get("contexts", [])
+    files = {f["path"] for f in dynamic.get("snapshot", {}).get("files", [])}
+    entries = {c.get("id"): c.get("entrypoint") for c in contexts}
+    if not entries or len(entries) != len(contexts) or dynamic.get("status") != "observed":
+        return False
+    seen = set()
+    for event in events:
+        key = event.get("context_id")
+        path = entries.get(key)
+        if (not key or not path or path not in files or event.get("phase") != "during"
+                or safe_ref(path, True) != path or not path.endswith(".py")):
+            return False
+        if event.get("target") == "/skill/" + path and event.get("outcome") == "success":
+            seen.add(key)
+        elif not (event.get("target") == "/etc/localtime" and event.get("outcome") == "error"
+                  and event.get("errno") == "ENOENT"):
+            return False
+    return seen == set(entries)
+
+
 def normalize(folder, slug):
     review, static, dynamic = inputs(folder, slug)
     matched = {i["permission"]: i for i in review["normal"] + review["advanced"]}
@@ -163,7 +185,18 @@ def normalize(folder, slug):
                       "line": loc.get("line") if type(loc.get("line")) is int else None}
                      for loc in item.get("static_locations", [])]
         impact, advice = GUIDANCE[code]
-        result.append(dict(permission=code, label=info["label"], risk=RISK[code],
+        scoped = (code == "FILE_READ" and code not in hits and review["_source"]["scan"] is not None
+                  and not uncertain and entrypoint_reads_only(item.get("observations", []), dynamic))
+        if scoped:
+            impact = "本次只成功讀取 Skill 自身的入口程式"
+            advice = "若日後要求讀取其他文件，請重新檢測"
+        if code == "SENSITIVE_FILE_WRITE" and any(
+                o.get("target") == "/workspace/.env" and o.get("outcome") == "success"
+                for o in item.get("observations", [])):
+            impact = "測試時成功寫入工作區的 .env，可能覆蓋既有設定"
+            advice = "先檢查輸出內容，改用 .env.example 或空白工作區"
+        result.append(dict(permission=code, label=info["label"], base_risk=RISK[code],
+                           risk="low" if scoped else RISK[code], entrypoint_only=scoped,
                            detected=code in matched, static=code in hits, locations=locations,
                            dynamic=item.get("dynamic_status", "not_observed" if dynamic.get("status") in
                                             ("observed", "partial") else "not_run"),
@@ -194,19 +227,41 @@ def verdict(data, found):
                or data["static"] == "MALICIOUS_INDICATORS_DETECTED")
     if data["indicators"]:
         reasons.append(f"靜態規則偵測到 {data['indicators']} 筆惡意跡象")
-    if counts["critical"]:
-        reasons.append(f"偵測到 {counts['critical']} 類極高風險操作")
-    if counts["high"] >= 2:
+    for item in found:
+        if item["risk"] != "critical":
+            continue
+        label = item.get("label", "極高風險操作")
+        outcomes = {o["outcome"] for o in item.get("observations", [])}
+        if "success" in outcomes:
+            reasons.append(f"沙箱記錄到「{label}」成功，屬極高風險")
+        elif outcomes == {"denied"}:
+            reasons.append(f"沙箱已阻擋「{label}」，此操作屬極高風險")
+        elif outcomes:
+            reasons.append(f"沙箱記錄到「{label}」的嘗試，屬極高風險")
+        else:
+            reasons.append(f"靜態規則偵測到「{label}」，屬極高風險")
+    # One connection can carry both network labels. Do not count it twice.
+    high = [x for x in found if x["risk"] == "high"]
+    refs = [{o["evidence"] for o in x.get("observations", [])} for x in high]
+    shared = (len(high) >= 2 and all(not x.get("static") for x in high)
+              and all(r and r == refs[0] and "已遮蔽" not in r for r in refs))
+    if counts["high"] >= 2 and not shared:
         reasons.append(f"偵測到 {counts['high']} 類高風險操作")
+    if any(x.get("permission") == "NETWORK_SOCKET" and any(
+            e["phase"] == "post" and e["outcome"] == "success" for e in x["observations"])
+            for x in found):
+        reasons.append("主程序退出後仍有成功的網路操作，請先查明背景程序用途")
     severe = bool(reasons)
     if not severe and found and found[0]["risk"] != "low":
         for risk in ("high", "medium"):
             if counts[risk]:
                 names = "、".join(x["label"] for x in found if x["risk"] == risk)
                 reasons.append(f"{counts[risk]} 類{SEVERITY[risk]}風險操作包含{names}")
+    if shared:
+        reasons.append("同一組動態事件對應多個高風險類別，不重複升級")
     if flagged and not data["indicators"] and not reasons:
         reasons.append("靜態模型發出警告，尚待人工複核")
-    if data["post"]["anomalies"]:
+    if data["post"]["anomalies"] and not severe:
         reasons.append("主程序退出後仍有網路活動，請先查明連線用途")
     cov = data["coverage"]
     if data["dynamic"] == "not_run":
@@ -230,6 +285,8 @@ def verdict(data, found):
         return "critical", "高危險，不建議使用", "。".join(reasons) + "。"
     if reasons:
         return "medium", "有風險", "。".join(reasons) + "。"
+    if any(x.get("entrypoint_only") for x in found):
+        return "low", "可安心使用（限本次檢測）", "本次只成功讀取 Skill 自身的入口程式，未偵測到中度以上風險操作。"
     return "low", "可安心使用（限本次檢測）", "已檢查所有列入測試的入口，未發現中度以上風險。未測行為仍屬未知。"
 
 
@@ -239,7 +296,7 @@ def adapt(folder, slug):
         found = sorted((x for x in data["permissions"] if x["detected"]),
                        key=lambda x: (ORDER.index(x["risk"]), x["permission"]))
         level, label, reason = verdict(data, found)
-        data["assessment"] = dict(level=level, label=label, reason=reason, rule_version="1.1",
+        data["assessment"] = dict(level=level, label=label, reason=reason, rule_version="1.2",
                                   high_risk_ids=[x["permission"] for x in found if x["risk"] in ("high", "critical")],
                                   counts={k: sum(x["risk"] == k for x in found) for k in ORDER})
         return data
