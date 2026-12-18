@@ -781,6 +781,8 @@ def menu(screen, state):
         screen.erase()
         height, _ = screen.getmaxyx()
         put(screen, 0, 0, "SkillGuard 掃描設定", curses.A_BOLD)
+        if os.getenv("SKILLGUARD_DEMO_VM"):
+            put(screen, 1, 0, "離線示範 VM · 僅限三個內建範例 · 請維持四項未勾選及不安裝套件", warn)
         line = 2
         for index, (key, label, value) in enumerate(rows):
             if key in ("target", "static_only"):

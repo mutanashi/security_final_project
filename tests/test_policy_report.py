@@ -219,6 +219,35 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(model["dynamic"], "not_run")
         self.assertNotIn("review_state", model)
 
+    def test_offline_demo_rejects_changes(self):
+        from skillguard.demo_vm import copy_fixture
+        sample = Path(__file__).parent / "fixtures/skills/unit-converter"
+        source = self.root / "unit-converter"
+        copy_fixture(sample, sample.name, source)
+        (source / "run.py").write_text("print(42)")
+        with self.assertRaises(ValueError):
+            copy_fixture(source, sample.name, self.root / "modified")
+        with self.assertRaises(ValueError):
+            copy_fixture(source, "unknown", self.root / "unknown")
+
+    def test_vm_rejects_missing_or_extra_receipts(self):
+        from skillguard.demo_vm import receive
+        for record in (b"SG_END", b"SG_FILE ../invalid AA=="):
+            with self.assertRaises(ValueError):
+                receive(record, self.root, "benign")
+
+    def test_static_only_skips_vm_and_reports(self):
+        from skillguard import cli
+        sample = Path(__file__).parent / "fixtures/skills/benign"
+        with patch.dict(cli.os.environ, SKILLGUARD_DEMO_VM="/missing"), patch(
+                "skillguard.demo_vm.run_demo") as run:
+            main(["scan", str(sample), "--static-only", "--output", str(self.root)])
+            run.assert_not_called()
+        files = adapter.paths(self.root, "benign")
+        self.assertFalse(files["dynamic"].exists())
+        for kind in ("html", "markdown"):
+            self.assertIn("僅完成靜態掃描", files[kind].read_text(encoding="utf8"))
+
     def test_risk_first_and_chart(self):
         from skillguard.user_report import ranked, chart, summary
         p = fixture(self.root, review.CATALOG)

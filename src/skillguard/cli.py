@@ -1,6 +1,8 @@
 """Command line interface for SkillGuard."""
 
 import argparse
+import os
+import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -153,9 +155,19 @@ def main(argv=None):
                 artifacts = Path(staging)
                 # profile_skill creates a private output directory for each run.
                 run = artifacts / "run"
-                profile = profile_skill(args.target, run, slug, intake["hints"], args.strace,
-                                        frozenset(args.allow), args.deps, deps_store,
-                                        settings.sandbox_limits())
+                if os.getenv("SKILLGUARD_DEMO_VM"):
+                    from .demo_vm import run_demo
+                    if args.allow or args.deps != "none" or args.strace != "strace":
+                        raise ValueError("示範 VM 僅支援預設沙箱權限、不安裝相依套件及內建 strace")
+                    try:
+                        profile = run_demo(Path(os.environ["SKILLGUARD_DEMO_VM"]).resolve(),
+                                           args.target, run, slug, intake["hints"], settings.sandbox_limits())
+                    except subprocess.SubprocessError as exc:
+                        raise ValueError(f"示範 VM 未完成：{exc}") from exc
+                else:
+                    profile = profile_skill(args.target, run, slug, intake["hints"], args.strace,
+                                            frozenset(args.allow), args.deps, deps_store,
+                                            settings.sandbox_limits())
                 destination = artifact_root / artifacts.name.removeprefix(".pending-")
                 run.rename(destination)
             dynamic = build_dynamic_report(profile)

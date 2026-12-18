@@ -82,3 +82,16 @@ done
 ```
 
 32 項回歸通過。退出後連網與多個分類重複命中同一事件使用合成資料驗證，未進行真實外部連線。
+
+## WSL 本機示範與驗收
+
+本機 WSL2 6.6.87.2 的 Landlock ABI 為 3，不能直接執行需要 ABI 4 的動態檢測。未修改 WSL 核心或原掃描器。已有本機可信任的離線測試環境時，在專案根目錄執行 `bash scripts/wsl_report_demo.sh`。腳本開啟正式 TUI，建立獨立的 ~/sg-tui-demo-XXXXXXXX 工作目錄，退出後保留結果。
+
+- 僅用於這台已準備好 Python 3.12、QEMU TCG、Ubuntu 6.8.0-31 核心與原測試 rootfs 的機器。預設使用 ~/sg-report-vm-1217，未隨 Git 散布。請勿將 SKILLGUARD_DEMO_VM 指向下載的 Skill 或不可信任資料夾，其中包含會在主機執行的工具。
+- 只接受原始碼雜湊符合的 benign、unit-converter、demo-config。四項額外權限均關閉，不安裝套件。VM 不掛載主機資料夾、無網卡，掃描器於 UID/GID 1000 執行。主機檢查 VM 執行收據、快照及 trace 摘要；這些檢查不能取代對本機工具及核心的信任。
+- 勾選「只做靜態分析」時不啟動 VM，仍產生 HTML、Markdown 與 JSON，報告標示未做動態測試。正常掃描若回傳 unavailable，報表仍會指出未完成。輸入無效、VM 啟動或回傳失敗、資料損毀、無寫入權限等錯誤不保證有新報表。PDF 需手動下載。
+- 真人測試選 Skill 資料夾 → benign → 選擇這個資料夾 → 保留預設 → r → 3 確認執行 1/1 → d → p。檢查 PDF 與當次 output/benign 內的動態報告、artifacts 下的 vm.json、profile.json，不能只看 PDF 存在。
+
+### 自動化預演（非真人驗收）
+
+首次 VM 預演退出 137，sandbox_marker_missing，仍產生未完成報告。改在一次性 VM 映像內預建標準函式庫快取，不調高 CPU 或沙箱逾時上限。後續兩次 benign 預演均為 observed，執行 1/1；資料夾選單預演的程式退出碼為 0，PDF 兩頁，內文有執行 1/1 與報告書頁尾。未證實退出 137 的唯一原因。三組回歸 40 項通過。真人操作與任意 Skill 的 WSL 原生相容性尚未驗收。
