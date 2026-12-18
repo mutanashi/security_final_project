@@ -259,8 +259,6 @@ def verdict(data, found):
                 reasons.append(f"{counts[risk]} 類{SEVERITY[risk]}風險操作包含{names}")
     if shared:
         reasons.append("同一組動態事件對應多個高風險類別，不重複升級")
-    if flagged and not data["indicators"] and not reasons:
-        reasons.append("靜態模型發出警告，尚待人工複核")
     if data["post"]["anomalies"] and not severe:
         reasons.append("主程序退出後仍有網路活動，請先查明連線用途")
     cov = data["coverage"]
@@ -281,13 +279,15 @@ def verdict(data, found):
         reasons.append("掃描器發出警告，請核對原始報告")
     if data["gap"]:
         reasons.append(data["gap"])
+    if flagged and not reasons:
+        reasons.append("檢測發現疑點，使用前請先核對程式內容")
     if severe:
         return "critical", "高危險，不建議使用", "。".join(reasons) + "。"
     if reasons:
         return "medium", "有風險", "。".join(reasons) + "。"
     if any(x.get("entrypoint_only") for x in found):
-        return "low", "可安心使用（限本次檢測）", "本次只成功讀取 Skill 自身的入口程式，未偵測到中度以上風險操作。"
-    return "low", "可安心使用（限本次檢測）", "已檢查所有列入測試的入口，未發現中度以上風險。未測行為仍屬未知。"
+        return "low", "可安心使用", "本次只成功讀取 Skill 自身的入口程式，未偵測到中度以上風險操作。"
+    return "low", "可安心使用", "已檢查所有列入測試的入口，未發現中度以上風險。未測行為仍屬未知。"
 
 
 def adapt(folder, slug):

@@ -410,7 +410,7 @@
   ],
   "assessment": {
     "level": "low",
-    "label": "可安心使用（限本次檢測）",
+    "label": "可安心使用",
     "reason": "本次只成功讀取 Skill 自身的入口程式，未偵測到中度以上風險操作。",
     "rule_version": "1.2",
     "high_risk_ids": [],

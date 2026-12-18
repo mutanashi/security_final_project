@@ -29,15 +29,14 @@ article>section.risk td:nth-child(3){width:31%}article>section.risk td:last-chil
 .settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px}
 .settings div{display:flex;justify-content:space-between;gap:10px;background:#eef4f8;padding:10px;font-size:14px}
 .settings span{white-space:nowrap;font-weight:700}.events summary{padding:3px;font-size:13px}
-.events{max-width:230px;overflow-wrap:anywhere;margin:0}.verdict aside{font-size:14px;margin-top:10px}
+.events{max-width:230px;overflow-wrap:anywhere;margin:0}
 @media print{table.evidence th:last-child,table.evidence td:last-child{display:none}.settings{break-inside:avoid}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
 section{overflow:visible;break-inside:avoid}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
 @media(max-width:680px){main{margin:0}.chart{grid-template-columns:1fr}table{min-width:700px}}
 </style>
 <main><header><small>SKILLGUARD　 /　 安全檢測報告</small>
 <h1>demo-config</h1></header><article>
-<div class="verdict critical"><em>綜合風險 · 高危險，不建議使用</em>沙箱記錄到「寫入敏感檔案」成功，屬極高風險。
-<aside>靜態模型建議不要使用。掃描規則未指出具體惡意行為，請先人工複核。</aside>
+<div class="verdict critical"><em>高危險，不建議使用</em>沙箱記錄到「寫入敏感檔案」成功，屬極高風險。
 </div>
 <div class="chart"><div><strong>3</strong>偵測到的操作種類</div><div>
 <div class="bar critical"><em>極高風險</em><div class="track"><b style="width:33.333%"></b></div><span>1 類</span></div>
@@ -70,11 +69,11 @@ section{overflow:visible;break-inside:avoid}tr,.chart,aside{break-inside:avoid}h
 </section>
 <section>
 <h2>本次檢測完成情形</h2>
-<p>使用建議依操作種類評估。有具體惡意規則命中、至少一類極高風險或至少兩類高風險或主程序退出後仍有成功的網路操作時列為高危險。同一筆動態事件的多個標籤不重複計算。單獨的模型警告不會升至高危險。檢測不完整時至少列為有風險。</p>
-<table><thead><tr><th>檢測項目</th><th>狀態</th><th>紀錄</th></tr></thead><tbody>
-<tr><td>靜態掃描</td><td>MALICIOUS_INDICATORS_DETECTED</td><td>惡意跡象 0 處 · 掃描警告 1 筆</td></tr>
-<tr><td>動態測試</td><td>已執行</td><td>執行入口 1 / 1</td></tr>
-<tr><td>主程序退出後</td><td>已觀測</td><td>殘留程序 0 · 網路異常 0 · 持久化跡象 0</td></tr>
+<table><thead><tr><th>檢測項目</th><th>紀錄</th></tr></thead><tbody>
+<tr><td>靜態掃描</td><td>惡意跡象 0 處</td></tr>
+<tr><td>動態測試</td><td>已執行 1 / 1 個入口</td></tr>
+<tr><td>主程序退出後</td><td>殘留程序 0 · 網路異常 0 · 持久化跡象 0</td></tr>
+<tr><td>掃描警告</td><td>1 筆</td></tr>
 </tbody></table>
 </section>
 <footer>SkillGuard　 · 　權限風險評估</footer></article></main></html>

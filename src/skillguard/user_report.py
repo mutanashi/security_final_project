@@ -49,23 +49,37 @@ def sections(data):
             evidence.append((ref, x["label"], locations, "—", activity(x), "—"))
     evidence.sort(key=lambda row: row[3] != "主程序退出後")
     cov, post = data["coverage"], data["post"]
+    planned = cov.get("contexts_planned")
+    executed = cov.get("contexts_executed")
+    if data["dynamic"] == "not_run":
+        execution = "未進行動態測試"
+    elif data["dynamic"] == "unavailable":
+        execution = "無法執行" + (f" · {data['gap']}" if data["gap"] else "")
+    elif not planned or executed is None:
+        execution = data["gap"] or "缺少執行紀錄"
+    else:
+        execution = f"已執行 {executed} / {planned} 個入口"
+        if data["gap"]:
+            execution += f" · {data['gap']}"
+    after = f"殘留程序 {post['residual_processes']} · 網路異常 {post['anomalies']} · 持久化跡象 {post['persistence_artifacts']}"
+    if not data["post_observed"]:
+        after = "觀測不完整 · " + after if any(post.values()) else "沒有完整的觀測紀錄"
     coverage = [
-        ("靜態掃描", data["static"], f"惡意跡象 {data['indicators']} 處 · 掃描警告 {data['warnings']} 筆"),
-        ("動態測試", STATUS.get(data["dynamic"], "未知"),
-         f"執行入口 {cov.get('contexts_executed', '未知')} / {cov.get('contexts_planned', '未知')}　{data['gap'] or ''}".strip()),
-        ("主程序退出後", "已觀測" if data["post_observed"] else "觀測不完整或未執行",
-         f"殘留程序 {post['residual_processes']} · 網路異常 {post['anomalies']} · 持久化跡象 {post['persistence_artifacts']}")]
+        ("靜態掃描", f"惡意跡象 {data['indicators']} 處"),
+        ("動態測試", execution),
+        ("主程序退出後", after)]
+    if data["warnings"]:
+        coverage.append(("掃描警告", f"{data['warnings']} 筆"))
     for loc in data["indicators_index"]:
-        coverage.append(("惡意跡象", "靜態規則命中", f"{loc['file']}:{loc['line'] or '未知'}"))
+        coverage.append(("惡意跡象", f"{loc['file']}:{loc['line'] or '未知'}"))
     return [
         ("風險摘要與防護建議", ("編號", "風險", "操作", "開放後的影響", "建議處置"), risks),
         ("靜態與動態檢測證據", ("編號", "操作", "靜態檢測 · 檔案與行號", "測試階段", "動態檢測 · 沙箱結果", "事件編號"), evidence),
-        ("本次檢測完成情形", ("檢測項目", "狀態", "紀錄"), coverage)]
+        ("本次檢測完成情形", ("檢測項目", "紀錄"), coverage)]
 
 
 EXPLAIN = {
     2: "成功代表測試環境允許該次操作，受阻代表該次嘗試遭拒。同一類操作可嘗試多次，紀錄未必能判定結果不同的原因。",
-    3: "使用建議依操作種類評估。有具體惡意規則命中、至少一類極高風險或至少兩類高風險或主程序退出後仍有成功的網路操作時列為高危險。同一筆動態事件的多個標籤不重複計算。單獨的模型警告不會升至高危險。檢測不完整時至少列為有風險。"
 }
 
 
@@ -79,14 +93,6 @@ def sandbox_settings(data):
         yield label, state
 
 
-def model_warning(data):
-    if data["recommendation"] == "do_not_use" or data["static"] == "MALICIOUS_INDICATORS_DETECTED":
-        if data["indicators"]:
-            return "靜態掃描建議不要使用。請檢查下方列出的惡意跡象。"
-        return "靜態模型建議不要使用。掃描規則未指出具體惡意行為，請先人工複核。"
-    return ""
-
-
 def notices(data, found):
     if not found:
         yield "未偵測到權限操作。未測行為仍屬未知。"
@@ -96,7 +102,7 @@ def summary(data):
     found = ranked(data)
     risks, locations, coverage = sections(data)
     rating, reason = data["assessment"]["label"], data["assessment"]["reason"]
-    lines = [rating, reason, model_warning(data), "", "操作風險分布（每格一類操作）", *chart(found), *notices(data, found), "", risks[0]]
+    lines = [rating, reason, "操作風險分布（每格一類操作）", *chart(found), *notices(data, found), "", risks[0]]
     for ref, risk, label, impact, advice in risks[2]:
         lines += [f"{ref}　{risk}風險　{label}", f"     {impact}。{advice}。"]
     lines += ["", "動態檢測前的沙箱權限設定"]
@@ -118,7 +124,7 @@ def render(data):
     found = ranked(data)
     rating, reason = data["assessment"]["label"], data["assessment"]["reason"]
     lines = [f"# {data['skill']} ｜ 權限風險檢測報告", "",
-             f"## 綜合風險 · {rating}", "", reason, "", model_warning(data), "", "## 操作風險分布 · 每格一類操作", "", "```text", *chart(found), "```", ""]
+             f"## {rating}", "", reason, "", "## 操作風險分布 · 每格一類操作", "", "```text", *chart(found), "```", ""]
     lines.extend(f"- {note}" for note in notices(data, found))
     for i, (title, headers, rows) in enumerate(sections(data), 1):
         if i == 2:

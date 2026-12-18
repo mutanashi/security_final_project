@@ -204,7 +204,9 @@ class PolicyTest(unittest.TestCase):
             self.assertEqual(data["assessment"]["counts"]["medium"], 2)
             self.assertEqual(data["assessment"]["level"], expected)
             for report in (p["html"].read_text(encoding="utf8"), p["markdown"].read_text(encoding="utf8"), " ".join(summary(data))):
-                self.assertIn("建議不要使用", report)
+                self.assertEqual(data["recommendation"], "do_not_use")
+                self.assertNotRegex(report, "靜態模型|使用建議依操作種類|綜合風險 ·|MALICIOUS_INDICATORS_DETECTED|狀態")
+                self.assertIn("本次檢測完成情形", report)
                 self.assertIn("靜態與動態檢測證據", report)
                 self.assertEqual(report.count("未開放"), 4)
             self.assertNotIn('<details id="technical"', p["html"].read_text(encoding="utf8"))
@@ -242,6 +244,7 @@ class PolicyTest(unittest.TestCase):
 
         clean = run()
         self.assertEqual(clean["assessment"]["level"], "low")
+        self.assertEqual(clean["assessment"]["label"], "可安心使用")
         self.assertFalse(any(i["detected"] for i in clean["permissions"]))
         dyn["network"]["post_execution"]["anomalies"] = [{}]
         self.assertEqual(run()["assessment"]["level"], "medium")

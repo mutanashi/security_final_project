@@ -1,7 +1,7 @@
 """Self-contained, printable severity and evidence tables."""
 from html import escape
 
-from .user_report import EXPLAIN, RISK, ranked, sections, sandbox_settings, model_warning
+from .user_report import EXPLAIN, RISK, ranked, sections, sandbox_settings
 
 CSS = """
 *{box-sizing:border-box}body{margin:0;background:#eef2f5;color:#192f42;font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
@@ -32,7 +32,7 @@ article>section.risk td:nth-child(3){width:31%}article>section.risk td:last-chil
 .settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px}
 .settings div{display:flex;justify-content:space-between;gap:10px;background:#eef4f8;padding:10px;font-size:14px}
 .settings span{white-space:nowrap;font-weight:700}.events summary{padding:3px;font-size:13px}
-.events{max-width:230px;overflow-wrap:anywhere;margin:0}.verdict aside{font-size:14px;margin-top:10px}
+.events{max-width:230px;overflow-wrap:anywhere;margin:0}
 @media print{table.evidence th:last-child,table.evidence td:last-child{display:none}.settings{break-inside:avoid}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
 section{overflow:visible;break-inside:avoid}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
 @media(max-width:680px){main{margin:0}.chart{grid-template-columns:1fr}table{min-width:700px}}
@@ -63,9 +63,7 @@ def html_report(data):
            f'<title>{name} · SkillGuard 安全檢測報告</title><style>{CSS}</style>',
            '<main><header><small>SKILLGUARD　 /　 安全檢測報告</small>',
            f'<h1>{name}</h1></header><article>',
-           f'<div class="verdict {level}"><em>綜合風險 · {rating}</em>{escape(assessment["reason"])}']
-    if warning := model_warning(data):
-        out.append(f'<aside>{escape(warning)}</aside>')
+           f'<div class="verdict {level}"><em>{rating}</em>{escape(assessment["reason"])}']
     out.append('</div>')
     out.append(f'<div class="chart"><div><strong>{len(found)}</strong>偵測到的操作種類</div><div>')
     for risk, label in RISK.items():
@@ -91,7 +89,7 @@ def html_report(data):
             out.append('</div></section>')
         out.append('<section class="risk">' if n == 1 else '<section>')
         out.append(f'<h2>{title}</h2>')
-        if n in (2, 3):
+        if n in EXPLAIN:
             out.append(f'<p>{EXPLAIN[n]}</p>')
         if rows:
             table = '<table class="evidence">' if n == 2 else '<table>'
