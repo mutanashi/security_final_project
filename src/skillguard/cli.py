@@ -88,8 +88,9 @@ def main(argv=None):
     resetter.add_argument("key", nargs="?", choices=sorted(settings_module.SPEC))
     config_actions.add_parser("undo", help="restore the settings before the last change")
     store = commands.add_parser("deps", help="manage SkillGuard's isolated package store")
-    store.add_argument("action", choices=("list", "clean", "stdenv"),
-                       help="stdenv: download and build the standard environment (the only online step)")
+    store.add_argument("action", choices=("list", "clean", "stdenv", "pdf"),
+                       help="stdenv: download and build the standard environment (the only online step); "
+                            "pdf: download fpdf2 and Noto Sans TC for PDF reports")
     store.add_argument("--deps-dir", type=Path, default=None)
     exporter = commands.add_parser("export", help="save a scanned Skill's analysis report as HTML or PDF")
     exporter.add_argument("output", type=Path, help="the report folder of one Skill (holds <skill>_report.json)")
@@ -146,6 +147,19 @@ def main(argv=None):
             return _batch(args.target, args.output.resolve())
         if args.command == "deps":
             path = deps.open_store(args.deps_dir or default_store)
+            if args.action == "pdf":
+                import shutil
+
+                from . import pdfenv
+
+                print("下載 PDF 環境（fpdf2＋Noto Sans TC 字型；只有這一步會連網）…", flush=True)
+                lock = pdfenv.build(path, shutil.which("bwrap"), path)
+                for package in lock["packages"]:
+                    print(f"  {package['name']} {package['version']}  sha256 {str(package.get('sha256'))[:16]}")
+                for font in lock["fonts"]:
+                    print(f"  {font['name']}  sha256 {font['sha256'][:16]}  ({font['license']})")
+                print(f"PDF 環境：{path / 'pdfenv' / lock['tree']}")
+                return 0
             if args.action == "stdenv":
                 import shutil
 

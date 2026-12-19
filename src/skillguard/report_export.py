@@ -2,9 +2,10 @@
 
 The content is the same rows the TUI shows (tui.report_content), with every
 row's explanation expanded, so the three never disagree. Everything a Skill
-wrote reaches the page escaped. PDF printing goes through a local headless
-Chromium, or Edge from WSL, after the runtime/policy-report branch's exporter.
-Files are never overwritten.
+wrote reaches the page escaped. PDFs come from the isolated PDF environment
+(pdfenv: fpdf2 + Noto Sans TC, built by `skillguard deps pdf`); without it, a
+local headless Chromium, or Edge from WSL, prints the HTML, after the
+runtime/policy-report branch's exporter. Files are never overwritten.
 """
 
 from datetime import datetime, timezone
@@ -65,34 +66,36 @@ def _rows_html(rows):
     return "\n".join(out)
 
 
-def html_report(output, slug, generated=None):
-    """The analysis report as one self-contained, printable HTML page."""
-    from . import permission_review as review_module
+def report_document(output, slug, generated=None):
+    """Everything the HTML and PDF copies show, as plain data: the TUI's rows
+    (whose details already hold the leak evidence) and the conclusion."""
     from . import tui
 
     lines, rows = tui.report_content(output, slug)
-    review = review_module.load(Path(output), slug)
     conclusion = next((line for line in lines if line.startswith("結論：")), "")
-    step = next((line for line in lines if line.startswith("下一步：")), "")
-    bad = conclusion.startswith("結論：不要")
-    evidence = ""
-    if tui.confirmed_malicious(review):
-        evidence = "<h2>惡意行為證據（誘餌環境）</h2>" + "".join(
-            f'<p class="row">{escape(line)}</p>' for line in tui.behavior_lines(review["behavior"]))
     generated = generated or datetime.now(timezone.utc).astimezone()
+    return {"slug": slug, "generated": generated.strftime("%Y-%m-%d %H:%M %Z"),
+            "conclusion": conclusion, "next_step": next((line for line in lines if line.startswith("下一步：")), ""),
+            "bad": conclusion.startswith("結論：不要"),
+            "rows": [{key: row.get(key) for key in ("text", "detail", "style", "tags")} for row in rows],
+            "footer": f"SkillGuard 在隔離沙箱中執行 Skill：誘餌檔案與金鑰皆為假資料。報告資料夾：{output}"}
+
+
+def html_report(output, slug, generated=None, document=None):
+    """The analysis report as one self-contained, printable HTML page."""
+    doc = document or report_document(output, slug, generated)
     return f"""<!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SkillGuard 分析報告 — {escape(slug)}</title><style>{CSS}</style></head>
+<title>SkillGuard 分析報告 — {escape(doc["slug"])}</title><style>{CSS}</style></head>
 <body><main>
-<header><small>SKILLGUARD 分析報告</small><h1>{escape(slug)}</h1>
-<p>產生時間 {escape(generated.strftime("%Y-%m-%d %H:%M %Z"))}　內容與 TUI 分析報告相同，各項說明已展開</p></header>
+<header><small>SKILLGUARD 分析報告</small><h1>{escape(doc["slug"])}</h1>
+<p>產生時間 {escape(doc["generated"])}　內容與 TUI 分析報告相同，各項說明已展開</p></header>
 <article>
-<div class="verdict{' bad' if bad else ''}"><strong>{escape(conclusion)}</strong><span>{escape(step)}</span></div>
-{_rows_html(rows)}
-{evidence}
+<div class="verdict{' bad' if doc["bad"] else ''}"><strong>{escape(doc["conclusion"])}</strong><span>{escape(doc["next_step"])}</span></div>
+{_rows_html(doc["rows"])}
 </article>
-<footer>SkillGuard 在隔離沙箱中執行 Skill：誘餌檔案與金鑰皆為假資料。報告資料夾：{escape(str(output))}</footer>
+<footer>{escape(doc["footer"])}</footer>
 </main></body></html>
 """
 
@@ -176,11 +179,24 @@ def save_new(folder, stem, suffix, payload):
     raise ValueError("同名檔案太多，請換一個資料夾。")
 
 
+def pdf_from(document, html):
+    """The isolated PDF environment (fpdf2 + Noto Sans TC) when built, else a browser."""
+    from . import pdfenv
+
+    if pdfenv.current() is not None:
+        return pdfenv.render(document)
+    try:
+        return pdf_bytes(html)
+    except ValueError as exc:
+        raise ValueError(f"{exc}（或執行 skillguard deps pdf 建立 PDF 環境）") from None
+
+
 def export(output, slug, fmt, folder=None):
     """Save the analysis report as HTML or PDF (in the report folder by default)."""
     if fmt not in ("html", "pdf"):
         raise ValueError("只支援 HTML 或 PDF")
-    html = html_report(output, slug)
-    payload = html.encode("utf-8") if fmt == "html" else pdf_bytes(html)
+    document = report_document(output, slug)
+    html = html_report(output, slug, document=document)
+    payload = html.encode("utf-8") if fmt == "html" else pdf_from(document, html)
     stem = re.sub(r"[^\w-]", "_", slug)[:80] + "_analysis_report"
     return save_new(folder or output, stem, fmt, payload)

@@ -19,7 +19,8 @@ class ReportExportTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         patches = [mock.patch("skillguard.tui.report_content", return_value=(LINES, ROWS)),
-                   mock.patch("skillguard.permission_review.load", return_value={"behavior": None})]
+                   # the browser path: as if the isolated PDF environment were not built
+                   mock.patch("skillguard.pdfenv.current", return_value=None)]
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)

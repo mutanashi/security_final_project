@@ -129,11 +129,14 @@ skillguard verify input/example --output output/example
 **把分析報告存成 HTML 或 PDF**（內容和 TUI 分析報告相同，各項說明展開；預設存在報告資料夾，不覆蓋舊檔）：
 
 ```sh
+skillguard deps pdf                              # 第一次：建立 PDF 環境（唯一需要連網的一步）
 skillguard export output/example                 # HTML
-skillguard export output/example --format pdf    # PDF，需要 Chromium／Chrome，或 WSL 上的 Windows Edge
+skillguard export output/example --format pdf    # PDF
 ```
 
-找不到瀏覽器時 PDF 會失敗並提示改存 HTML；HTML 可以用瀏覽器開啟後列印成 PDF。
+PDF 由獨立的「PDF 環境」產生：fpdf2 和 Noto Sans TC 字型（SIL OFL 1.1）裝在 `deps/pdfenv/`，唯讀，SkillGuard 本身不 import 它，核心仍然沒有任何依賴套件。套件只收 binary wheel、在 Bubblewrap 裡離線安裝；字型固定在 noto-cjk 的某個 commit，sha256 不符就拒收。排版在 Bubblewrap 裡、沒有網路的子程序執行，用和 TUI 相同的字元格對齊表格。
+
+沒建 PDF 環境時，改用本機的 Chromium／Chrome（或 WSL 上的 Windows Edge）列印 HTML；兩者都沒有就會提示改存 HTML。
 
 **只做靜態分析：**
 
