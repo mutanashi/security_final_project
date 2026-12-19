@@ -91,6 +91,11 @@ def main(argv=None):
     store.add_argument("action", choices=("list", "clean", "stdenv"),
                        help="stdenv: download and build the standard environment (the only online step)")
     store.add_argument("--deps-dir", type=Path, default=None)
+    exporter = commands.add_parser("export", help="save a scanned Skill's analysis report as HTML or PDF")
+    exporter.add_argument("output", type=Path, help="the report folder of one Skill (holds <skill>_report.json)")
+    exporter.add_argument("--skill", default=None, help="which Skill, when the folder holds several")
+    exporter.add_argument("--format", choices=("html", "pdf"), default="html")
+    exporter.add_argument("--to", type=Path, default=None, help="folder to save into (default: the report folder)")
     fetch = commands.add_parser("fetch", help="git clone a skill repo into input/ (runs nothing from it)")
     fetch.add_argument("url", help="https://host/owner/repo or git@host:owner/repo")
     fetch.add_argument("--name", help="folder name under input/ (default: the repo name)")
@@ -164,6 +169,16 @@ def main(argv=None):
             return 0
         if args.command == "verify":
             return _verify(args, settings, default_store)
+        if args.command == "export":
+            from . import permission_review, report_export
+
+            found = permission_review.find_skills(args.output)
+            slug = args.skill or (found[0] if len(found) == 1 else None)
+            if slug is None:
+                raise ValueError(f"{args.output} has {len(found)} Skill reports; pick one with --skill "
+                                 f"({', '.join(found) or 'none'})")
+            print(report_export.export(args.output, slug, args.format, args.to))
+            return 0
         if args.command == "dynamic-selftest":
             from .dynamic.dynamic import main as dynamic_main
 

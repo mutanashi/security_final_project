@@ -346,6 +346,11 @@ def _decoy_detail(code, first, found, hits, tags, kind):
         lines.append(f"  {r['label']}：{'出現' if b else '沒出現'}")
         if b:
             for ev in b.get("evidence", [])[:6]:
+                if isinstance(ev, dict) and ("dns_query" in ev or "connection" in ev):
+                    from .tui import exfil_lines  # the same wording as the evidence page
+
+                    lines += ["    " + line for line in exfil_lines(ev)]
+                    continue
                 text = ev if isinstance(ev, str) else "，".join(f"{k}={v}" for k, v in ev.items())
                 lines.append(f"      {safe(text)}")
     return lines + ["", *tag_lines(tags)]

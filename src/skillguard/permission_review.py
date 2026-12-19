@@ -144,7 +144,8 @@ def find_skills(output):
     except OSError:
         return []
     return [path.name.removesuffix("_report.json") for path in reports
-            if not path.name.endswith(("_dynamic_report.json", "_combined_report.json"))]
+            if not path.name.endswith(("_dynamic_report.json", "_combined_report.json",
+                                       "_verification_report.json", "_llm_report.json"))]
 
 
 def _read(path):

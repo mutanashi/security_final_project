@@ -95,7 +95,7 @@ skillguard
 | 資料夾瀏覽 | `Enter` 進入或選擇、`←` 上一層、`.` 顯示隱藏資料夾、`e` 輸入路徑、`Esc` 取消 |
 | 任務授權 | 空白 允許／不允許、`t` 任務說明、`o` 加入靜態沒列出的權限、`Enter` 執行選項、`Esc` 取消 |
 | 權限審查 | 空白 核准／不核准、`Enter` 詳情或展開、`a` 展開進階權限、`m` 普通／進階使用者模式、`w` 儲存、`i` 惡意證據、`v` 核准範圍驗證、`Esc` 返回 |
-| 分析報告 | `↑↓` 選擇、`Enter` 這是什麼（科普與各輪證據）、`t` 全文、`r` 調整核准再跑一輪、`Esc` 結束 |
+| 分析報告 | `↑↓` 選擇、`Enter` 這是什麼（科普與各輪證據）、`t` 全文、`h` 存 HTML、`p` 存 PDF、`r` 調整核准再跑一輪、`Esc` 結束 |
 | 權限統計 | `Enter` 詳情、`m` 普通／進階模式、`f` 依類別篩選、`Esc` 返回 |
 | 設定 | `Enter` 修改、`d` 此項恢復預設、`R` 全部恢復預設、`u` 復原上一步、`Esc` 返回 |
 
@@ -125,6 +125,15 @@ skillguard scan input/example \
 ```sh
 skillguard verify input/example --output output/example
 ```
+
+**把分析報告存成 HTML 或 PDF**（內容和 TUI 分析報告相同，各項說明展開；預設存在報告資料夾，不覆蓋舊檔）：
+
+```sh
+skillguard export output/example                 # HTML
+skillguard export output/example --format pdf    # PDF，需要 Chromium／Chrome，或 WSL 上的 Windows Edge
+```
+
+找不到瀏覽器時 PDF 會失敗並提示改存 HTML；HTML 可以用瀏覽器開啟後列印成 PDF。
 
 **只做靜態分析：**
 
@@ -232,6 +241,7 @@ skillguard config reset limits.max_files
 | `<slug>_combined_report.json` | 合併報告：每個權限的靜態來源、動態證據、越權判定、OWASP Agentic Top 10 (2026) 風險編號 |
 | `<slug>_permission_decisions.json` | 權限審查的核准紀錄（只是紀錄，本身不授予任何權限） |
 | `<slug>_verification_report.json` | 最近一輪核准範圍驗證的結果 |
+| `<slug>_analysis_report.html`／`.pdf` | 分析報告的 HTML／PDF（在分析報告按 `h`／`p`，或 `skillguard export`；同名時加 `-2`、`-3`） |
 | `<slug>-artifacts/<run>/` | 每一輪的證據：唯讀快照、`profile.json`、`events.sqlite3`、syscall 紀錄 |
 
 分享報告時，請不要附上原始 syscall 紀錄和 stderr。掃描成功一律回傳 0，即使報告裡有可疑行為也一樣；自我測試若無法驗證覆蓋率，會回傳非 0。

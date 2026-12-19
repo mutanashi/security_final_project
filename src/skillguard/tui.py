@@ -809,6 +809,16 @@ def verification_rounds(output, slug):
     return rounds
 
 
+def report_content(output, slug):
+    """The analysis report as full text and as rows; the TUI and the HTML/PDF
+    exports show this same content."""
+    from . import report_view
+
+    lines = analysis_lines(output, slug)
+    start = next(i for i, line in enumerate(lines) if line.startswith("③"))
+    return lines, report_view.report_rows(output, slug, lines[start:])
+
+
 def report_screen(screen, state, slug):
     """The analysis report ends the flow: static findings, then each sandbox
     round's resource use as a list; Enter explains the selected row, r goes back
@@ -817,12 +827,11 @@ def report_screen(screen, state, slug):
 
     init_screen(screen)
     try:
-        lines = analysis_lines(state.output, slug)
-        start = next(i for i, line in enumerate(lines) if line.startswith("③"))
-        rows = report_view.report_rows(state.output, slug, lines[start:])
+        lines, rows = report_content(state.output, slug)
     except (OSError, ValueError, KeyError, StopIteration) as exc:
         lines = [f"無法讀取報告：{exc}"]
         rows = [{"text": lines[0], "detail": None, "style": "danger", "tags": []}]
+    message = ""
     danger = curses.color_pair(2) | curses.A_BOLD if curses.has_colors() else curses.A_BOLD
     styles = {"section": curses.A_BOLD | curses.A_UNDERLINE, "header": curses.A_BOLD,
               "dim": curses.A_DIM, "danger": danger, "": 0}
@@ -843,14 +852,27 @@ def report_screen(screen, state, slug):
             put(screen, y, 0, row["text"], attr)
             if row["tags"]:
                 put(screen, y, width_of(row["text"]) + 1, " ".join(f"[{t}]" for t in row["tags"]), curses.A_DIM)
-        put(screen, height - 1, 0, "↑↓ 選擇  Enter 這是什麼（科普與各輪證據）  t 全文  "
+        if message:
+            put(screen, height - 2, 0, message, curses.A_BOLD)
+        put(screen, height - 1, 0, "↑↓ 選擇  Enter 這是什麼（科普與各輪證據）  t 全文  h 存 HTML  p 存 PDF  "
             "r 調整核准再跑一輪  Esc 結束並回主選單", curses.A_DIM)
         screen.refresh()
         key = screen.get_wch()
+        message = ""
         if key in (curses.KEY_UP, "k"):
             cursor = max(0, cursor - 1)
         elif key in (curses.KEY_DOWN, "j"):
             cursor = min(len(pickable) - 1, cursor + 1)
+        elif key in ("h", "H", "p", "P"):
+            from . import report_export
+
+            fmt = "html" if key in ("h", "H") else "pdf"
+            put(screen, height - 2, 0, f"正在產生 {fmt.upper()}…", curses.A_BOLD)
+            screen.refresh()
+            try:
+                message = f"已存成 {report_export.export(state.output, slug, fmt)}"
+            except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError) as exc:
+                message = f"{fmt.upper()} 匯出失敗：{exc}"
         elif key == curses.KEY_PPAGE:
             cursor = max(0, cursor - 5)
         elif key == curses.KEY_NPAGE:
