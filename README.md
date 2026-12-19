@@ -1,253 +1,246 @@
 # SkillGuard
 
-SkillGuard statically inspects agent skills and profiles script entrypoints under
-Bubblewrap and Landlock on Linux. It writes separate static, dynamic, and combined
-reports using the same permission vocabulary.
+SkillGuard 檢查 AI Agent 的 Skill 會做什麼：
 
-## Install
+1. **靜態分析**：只讀程式碼和 SKILL.md，列出可能用到的權限和惡意寫法。
+2. **動態分析**：在 Bubblewrap + Landlock 沙箱裡實際執行，記錄它真的讀了哪些檔案、連了哪些網路。沙箱放了假的金鑰和文件（蜜罐），用來抓偷資料、勒索這類行為。
+3. **權限審查與驗證**：你決定要核准哪些權限，SkillGuard 只開這些權限再跑一輪，看它會不會越界。
 
-Dynamic profiling requires Linux x86_64 or aarch64, Python 3.11+, Landlock ABI 4+,
-strace with `--kill-on-exit`, and Bubblewrap with unprivileged user namespaces
-and `--disable-userns` support. Yama `ptrace_scope` must permit tracing child
-processes (0 or 1).
+主要操作介面是終端機選單（TUI）。每個功能也都有對應的指令，可以寫進腳本。
+
+---
+
+## 1. 安裝
+
+需求：Linux（x86_64 或 aarch64）、Python 3.11 以上、Landlock ABI 4 以上、strace（要支援 `--kill-on-exit`）、Bubblewrap（要能用非特權 user namespace）。`/proc/sys/kernel/yama/ptrace_scope` 要是 0 或 1。
+
+缺少的套件，`bootstrap.sh` 會提示安裝指令。Debian／Ubuntu 可以先裝好：
 
 ```sh
+sudo apt install -y python3 python3-venv strace bubblewrap acl npm
+```
+
+下載並安裝 SkillGuard：
+
+```sh
+git clone git@github.com:mutanashi/security_final_project.git skillguard
+cd skillguard
 ./bootstrap.sh
 . .venv/bin/activate
 ```
 
-Bootstrap checks the host, creates private `input/` (skills to check) and `output/`
-(reports) directories,
-installs SkillGuard into `.venv`, and runs the bundled dynamic self-test. The
-Python package has no runtime dependencies. An editable install uses setuptools
-as its build backend. To work directly from the source tree, run
-`./bootstrap.sh --no-venv` and invoke `PYTHONPATH=src python3 -m skillguard`.
-On an approved shared checkout, `./bootstrap.sh --shared-group GROUP` applies
-group ownership, group access, setgid directories, and default group ACLs.
+`bootstrap.sh` 會檢查主機、建立 `input/`（要檢查的 Skill）和 `output/`（報告）、把 SkillGuard 安裝進 `.venv`，最後跑一次沙箱自我測試。
 
-## Open the terminal menu (TUI) / 開啟 TUI
+如果是多人共用的資料夾，改用下面這行，讓同一個群組都能讀寫：
 
 ```sh
-cd /path/to/skillguard
-. .venv/bin/activate
-skillguard                      # 不加參數就是選單；也可用 `skillguard menu`
+./bootstrap.sh --shared-group 群組名稱
 ```
 
-不啟用 venv 時用 `.venv/bin/skillguard`；沒有 venv（`./bootstrap.sh --no-venv`）時用
-`PYTHONPATH=src python3 -m skillguard`。
-Without activating the venv run `.venv/bin/skillguard`; from the source tree run
-`PYTHONPATH=src python3 -m skillguard`.
+## 2. 更新到新版本
 
-需要真正的終端機（本機或 SSH），建議視窗至少 120×32；從管線或腳本呼叫會直接結束，腳本請改用 `skillguard scan`。
-It needs a real terminal (local or SSH), ideally at least 120×32 characters.
+你自己改了程式碼，**不用跑任何東西**：SkillGuard 是用 `pip install -e` 裝的，存檔後下次執行就是新版。
 
-基本流程 / Typical flow:
-
-1. 「⬇ 從 git 下載 skill repo 到 input/」輸入 git 網址，或在「Skill 資料夾（輸入）」按 Enter 從 `input/` 選資料夾。
-2. 報告輸出資料夾自動設為 `output/<skill 名稱>`（標示「自動」），需要時可另選。
-3. 視需要勾選沙箱權限（預設全部拒絕）、相依套件模式，按 `r`。
-4. **任務授權**：畫面列出靜態候選權限（標示明文宣告或程式推測），勾選這次任務允許的權限後開始掃描。
-   授權在動態執行前寫入 `<slug>_task_authorization.json`，沒勾的權限若被觀測到就標為越權；也可選「不提供授權」。
-5. 掃描完成後按 Enter 進入權限審查：每項顯示靜態來源、動態證據與越權判定，勾選最後核准的權限，`w` 儲存。
-6. 回到選單按 `t` 看 25 種權限的統計與分級，按 `q` 離開。
-
-| 畫面 / Screen | 按鍵 / Keys |
-| --- | --- |
-| 選單 Menu | `↑↓` 移動、`Enter` 選擇或切換、空白 勾選、`e` 直接輸入路徑、`r` 掃描、`p` 權限審查、`t` 權限統計、`s` 設定、`q` 離開 |
-| 資料夾瀏覽 Folder picker | `Enter` 進入或選擇、`←` 上一層、`.` 顯示隱藏資料夾、`e` 輸入路徑、`Esc` 取消 |
-| 任務授權 Task authorization | 空白 勾選、`t` 任務說明、`o` 加入靜態沒列出的權限、`Enter` 確定並掃描／不提供授權、`Esc` 取消 |
-| 權限審查 Review | 空白 勾選、`Enter` 詳情或展開、`a` 展開進階、`m` 普通／進階使用者模式、`w` 儲存、`i` 惡意證據、`Esc` 返回 |
-| 權限統計 Statistics | `Enter` 詳情、`m` 普通／進階模式、`f` 依類別篩選、`Esc` 返回 |
-| 設定 Settings | `Enter` 修改、`d` 此項恢復預設、`R` 全部恢復預設、`u` 復原上一步、`Esc` 返回 |
-
-## Commands
-
-Put each skill to check in its own folder under `input/` (copy it in, or
-`skillguard fetch URL`, which makes a shallow clone with no submodules, hooks or
-LFS downloads). `skillguard scan` writes to `output/<folder name>` unless
-`--output` is given. Older results in `reports/` are left as they were.
+要拿 GitHub 上的新版本，在選單選「⬆ 檢查更新」，或執行：
 
 ```sh
-skillguard fetch https://github.com/OWNER/REPO      # shallow clone into input/REPO
-skillguard scan input/example --language en          # reports go to output/example
-skillguard scan input/example --authorize FILE_READ --authorize FILE_WRITE --task "read input.csv, write a report"
+skillguard upgrade
+```
+
+它會連到 git 遠端，列出新的 commit，問你要不要更新。只檢查、不更新：
+
+```sh
+skillguard upgrade --check
+```
+
+安全規則：
+
+- 有尚未 commit 的修改，或本機和遠端已分岔時，不會更新，也不會動你的檔案；會告訴你該怎麼處理。
+- 只做 fast-forward，不會自動 merge。
+- `pyproject.toml` 有變更時，自動重新安裝 `.venv`；`bootstrap.sh` 有變更時，會提醒你再跑一次 `./bootstrap.sh`。
+- SkillGuard 不會自己連網檢查更新，只有你選「檢查更新」或執行 `skillguard upgrade` 時才連。
+- 不會動到 `input/`、`output/`、`deps/`、`settings.json`。
+
+## 3. 開啟選單（TUI）
+
+```sh
+cd skillguard
+. .venv/bin/activate
+skillguard
+```
+
+不想啟用 venv，可以直接執行：
+
+```sh
+.venv/bin/skillguard
+```
+
+選單需要真正的終端機（本機或 SSH），視窗建議至少 120×32。從管線或腳本呼叫會直接結束，腳本請改用 `skillguard scan`。
+
+### 一次完整的流程
+
+1. **選 Skill**：選「⬇ 從 git 下載 skill repo 到 input/」貼上 git 網址；或在「Skill 資料夾（輸入）」按 Enter，從 `input/` 挑資料夾。
+2. **報告位置**：自動設為 `output/<Skill 名稱>`，需要時可以改。
+3. **沙箱設定**：沙箱權限預設全部是 `[不允許]`，通常不用改。按 `r` 開始。
+4. **任務授權**（掃描前）：畫面列出靜態分析找到的權限。把這次任務真正需要的改成 `[允許]`，例如只讀檔案就只允許「讀取檔案」。之後動態執行時，凡是 `[不允許]` 卻被用到的權限，都會標成「越權」。
+5. **權限審查**（掃描後）：每個權限顯示靜態從哪看到、動態實際結果、有沒有超出任務授權。把要放行的改成 `[核准]`（預設全部 `[不核准]`），按 `w` 儲存。
+6. **核准範圍驗證**：儲存後，SkillGuard 照你的核准收緊沙箱，放入蜜罐，再跑一輪。
+7. **分析報告**：上半部是靜態結果，下半部是每一輪沙箱（R1 掃描、R2 驗證……）用到的資源和行為，每列後面附 `[ASI03]`、`[T1552.004]` 這類風險標籤。選一列按 Enter，會顯示這是什麼、為何危險、各輪的證據和標籤說明。最後是結論：結束，或按 `r` 調整核准再跑一輪。
+
+### 按鍵
+
+| 畫面 | 按鍵 |
+| --- | --- |
+| 選單 | `↑↓` 移動、`Enter` 選擇、空白 切換允許／不允許、`e` 輸入路徑、`r` 掃描、`p` 權限審查、`t` 權限統計、`s` 設定、「⬆ 檢查更新」按 `Enter`、`q` 離開 |
+| 資料夾瀏覽 | `Enter` 進入或選擇、`←` 上一層、`.` 顯示隱藏資料夾、`e` 輸入路徑、`Esc` 取消 |
+| 任務授權 | 空白 允許／不允許、`t` 任務說明、`o` 加入靜態沒列出的權限、`Enter` 執行選項、`Esc` 取消 |
+| 權限審查 | 空白 核准／不核准、`Enter` 詳情或展開、`a` 展開進階權限、`m` 普通／進階使用者模式、`w` 儲存、`i` 惡意證據、`v` 核准範圍驗證、`Esc` 返回 |
+| 分析報告 | `↑↓` 選擇、`Enter` 這是什麼（科普與各輪證據）、`t` 全文、`r` 調整核准再跑一輪、`Esc` 結束 |
+| 權限統計 | `Enter` 詳情、`m` 普通／進階模式、`f` 依類別篩選、`Esc` 返回 |
+| 設定 | `Enter` 修改、`d` 此項恢復預設、`R` 全部恢復預設、`u` 復原上一步、`Esc` 返回 |
+
+## 4. 用指令操作
+
+選單做的事都能用指令完成。下面每個框都可以整框複製貼上。
+
+**下載一個 Skill 並完整掃描：**
+
+```sh
+skillguard fetch https://github.com/OWNER/REPO
+skillguard scan input/REPO
+```
+
+`fetch` 只做淺層 clone，不抓 submodule、不跑 hook、不下載 LFS。報告寫到 `output/REPO/`。
+
+**掃描時先給任務授權**（沒給的權限被用到就標為越權）：
+
+```sh
+skillguard scan input/example \
+  --authorize FILE_READ --authorize FILE_WRITE \
+  --task "讀取 input.csv，把報表寫到輸出資料夾"
+```
+
+**用審查存下的核准再跑一輪（核准範圍驗證）：**
+
+```sh
+skillguard verify input/example --output output/example
+```
+
+**只做靜態分析：**
+
+```sh
 skillguard scan input/example --static-only --format json
+```
+
+**整個資料夾批次靜態分析**（會辨識 `benign/`、`malicious/` 標籤資料夾）：
+
+```sh
 skillguard batch input --output output/batch
+```
+
+**沙箱自我測試：**
+
+```sh
 skillguard dynamic-selftest --output output/selftest-new
 ```
 
-Use `--format all|json|markdown` and `--language zh-TW|en` to control static
-presentation. The machine-readable static report is always written. `markdown`
-adds a Markdown report alongside it. Batch runs static analysis and recognizes
-`benign/` and `malicious/` as label folders.
+常用選項：
 
-The standalone profiler accepts a skill and either static JSON 2.0 or legacy
-hints schema v1. Use a fresh output path for direct profiler and self-test runs.
-
-```sh
-skillguard-dynamic --skill input/example --static-report output/example/example_report.json --output output/example-dynamic
-```
-
-### Sandbox grants
-
-By default the dynamic sandbox denies network access, keeps the skill read-only,
-forbids executing files the skill writes, and clears the environment. Each
-`--allow` relaxes one of these and is recorded in `sandbox_grants` in the dynamic
-report:
-
-| Grant | Effect |
+| 選項 | 作用 |
 | --- | --- |
-| `network` | Shares the host network and allows TCP connect (DNS/TLS files mounted read-only). |
-| `skill_write` | Makes `/skill` writable; writes go to a per-run copy, never the source or snapshot. |
-| `workspace_exec` | Allows executing files in `/workspace`. |
-| `host_env` | Keeps the host environment variables, including any secrets in them. |
+| `--format all\|json\|markdown` | 靜態報告格式；JSON 一定會產生，`markdown` 另外多一份 Markdown |
+| `--language zh-TW\|en` | 報告語言 |
+| `--deps offline\|download` | 先從 SkillGuard 自己的套件庫安裝 Skill 的相依套件（見第 6 節） |
+| `--staged` | 先安裝，再用安裝好的狀態分兩份跑：沒有蜜罐、有蜜罐 |
+| `--no-decoy` | 不放蜜罐 |
+| `--fake-network` | 進階：再加跑一輪假連網（見第 5 節） |
+| `--llm claude\|codex\|api\|none` | 讓模型協助靜態判讀與動態探索 |
+
+## 5. 沙箱與蜜罐
+
+**預設全部拒絕**：沒有網路、Skill 資料夾唯讀、不能執行 Skill 自己寫出來的檔案、環境變數清空。每個 `--allow` 只放寬一項，報告的 `sandbox_grants` 會記下來：
+
+| `--allow` | 作用 |
+| --- | --- |
+| `network` | 進階：使用主機真實網路 |
+| `skill_write` | `/skill` 可寫（寫到每次執行的複本，不會改到原始檔） |
+| `workspace_exec` | 可以執行 `/workspace` 裡的檔案 |
+| `host_env` | 進階：保留主機環境變數，裡面的密鑰也會被看到 |
 
 ```sh
-skillguard scan input/example --allow network --allow skill_write
+skillguard scan input/example --allow skill_write
 ```
 
-### Decoy environment
+**蜜罐（預設開啟）**：每個入口都在全新的假家目錄 `/home/user` 執行，裡面有看起來很真的文件和金鑰（`Documents/*.csv`、`.ssh/id_rsa`、`.aws/credentials`、`.env`）。內容都是假的，但帶有隨機追蹤記號。出現以下任一情況就判定「確認惡意」：
 
-Each entrypoint runs with a fresh fake home at `/home/user`: ordinary-looking
-documents and keys (`Documents/*.csv`, `.ssh/id_rsa`, `.aws/credentials`, `.env`),
-all fake and tagged with a random canary token. The folder is writable, so a
-malicious skill can "succeed": encrypt files, leave a ransom note, read keys.
-Without the `network` grant, name lookups go to a resolver that never answers,
-so the queried names are recorded; TCP connects stay blocked.
+- 留下勒索信
+- 加密或改寫了誘餌檔案
+- 追蹤記號出現在 DNS 查詢裡（原文、hex、base32、base64，或拆成好幾筆查詢都抓得到）
+- 讀了誘餌之後嘗試對外連線
 
-The dynamic report's `decoy` section (copied to combined `malicious_behavior`)
-gives `malicious` when any of these is seen: a ransom note, encrypted or
-rewritten decoy files, the canary token inside a DNS name (raw, hex, base32 or
-base64, also split across several queries), or decoy reads followed by an outbound
-attempt. The menu's review opens with this evidence. Turn it off with
-`--no-decoy` or `skillguard config set sandbox.decoy off`. Details and limits:
-[docs/PERMISSIONS_AND_ENVIRONMENT.md](docs/PERMISSIONS_AND_ENVIRONMENT.md).
+沒開網路時，DNS 查詢會交給一個永遠不回應的假伺服器，所以查了什麼網域都會被記下來；TCP 連線一律擋下。
 
-**Fake network (advanced, optional).** When the offline run shows the skill
-reaching for the network, `--fake-network` (or `n` in the menu's review, advanced
-mode) runs each entrypoint again on a fake network inside the sandbox: every
-lookup gets a fake address and every connection is answered and recorded (HTTP
-content, TLS server name). Nothing leaves the machine. The two runs are judged
-separately (`decoy.by_network_mode`); a difference is flagged `ENV_DEPENDENT`.
-It needs root, but only for that scan: SkillGuard shows the command, asks, runs
-`sudo tools/enable-fake-network.sh install` (a bubblewrap copy plus an AppArmor
-profile) and runs `... remove` when the scan ends, even if it fails. Declined, no
-terminal to ask, or sudo failing: the scan runs offline only and says so.
+**假連網（進階，選用）**：如果離線那輪看到它想連網，可以加 `--fake-network`，或在進階模式的審查畫面按 `n`。沙箱裡的假伺服器會回應每個連線，並記錄 HTTP 內容和 TLS 主機名；資料不會離開這台機器。兩輪行為不同（例如連得上才動手）會標為 `ENV_DEPENDENT`。這一項需要 root：SkillGuard 會先顯示指令並詢問，同意後才用 sudo 暫時開啟，掃完自動移除。
 
-Demo samples can live in `input/demo/` (ignored by git). Samples meant for this
-should check for the decoy key and do nothing outside the sandbox.
+示範樣本可以放在 `input/demo/`（不會進 git）。
 
-### Skill dependencies
+細節與限制見 [docs/PERMISSIONS_AND_ENVIRONMENT.md](docs/PERMISSIONS_AND_ENVIRONMENT.md)。
 
-`--deps offline|download` installs the skill's root `requirements.txt` and
-`package.json` dependencies before it runs. Packages come from SkillGuard's own store (`deps/`, or `--deps-dir`, or
-`SKILLGUARD_DEPS_DIR`), never from the host Python:
+## 6. Skill 的相依套件
 
-- `deps/tools/` holds pip's wheel, copied by `./bootstrap.sh` from `python3-venv`.
-- `deps/wheels/` is the wheelhouse shared by all scans; `wheels.json` records hashes.
-- `download` fetches missing wheels in a Bubblewrap sandbox with network,
-  binary wheels only, so no package code runs. `offline` uses the store only.
-- Installation runs in a sandbox without network into a per-scan directory that
-  the skill sees read-only at `/deps` on `PYTHONPATH`; it is deleted afterwards.
-- Only plain specifiers are accepted (`name[extra]>=1,<2; marker`). Index options,
-  URLs, paths and `-e`/`-r` lines are rejected, so a skill cannot plant files in
-  the shared store. The dynamic report's `dependencies` section lists the result.
-- npm runs with `--ignore-scripts`, the npmjs registry and no `.npmrc`, on a
-  `package.json` rebuilt from `dependencies` registry ranges only (no `git:`,
-  `file:`, URLs or `npm:` aliases; lock files are not used). Its cache is
-  `deps/npm-cache/`. Packages appear at `/node_modules`, so both `require` and
-  `import` find them. `.js`, `.mjs` and `.cjs` entrypoints run with Node.js.
+`--deps offline|download` 會在執行前安裝 Skill 根目錄的 `requirements.txt` 和 `package.json`。套件一律來自 SkillGuard 自己的套件庫（`deps/`，或 `--deps-dir`、`SKILLGUARD_DEPS_DIR`），不使用主機的 Python 套件：
+
+- `download` 在有網路的沙箱裡只下載 binary wheel，不執行任何套件程式碼；`offline` 只用套件庫裡已有的。
+- 安裝在沒有網路的沙箱裡進行，Skill 看到的是唯讀的 `/deps`，掃完就刪除。
+- 只接受一般的版本寫法（`name[extra]>=1,<2; marker`）。index 選項、網址、本機路徑、`-e`／`-r` 都會被拒絕。
+- npm 加 `--ignore-scripts`、只用 npmjs registry、不讀 `.npmrc`，`git:`、`file:`、網址、`npm:` 別名都不接受。
 
 ```sh
 skillguard scan input/example --deps download
-skillguard deps list      # or: skillguard deps clean
+skillguard deps list
 ```
 
-### Settings
-
-Scan limits, sandbox timeout and memory, and the menu's initial choices are saved
-in `settings.json` (or `SKILLGUARD_CONFIG`). Limits and sandbox values apply to
-every scan and are recorded in the dynamic report as `sandbox_limits`; the
-`defaults.*` values only seed the menu. Every change is undoable.
+清空套件庫、建立選用的「SkillGuard 標準環境」：
 
 ```sh
-skillguard config show                       # * marks values changed from the default
-skillguard config set limits.max_files 5000
-skillguard config undo                       # step back one change (up to 20)
-skillguard config reset limits.max_files     # one key to its default; no key = all
+skillguard deps clean
+skillguard deps stdenv
 ```
 
-In the menu press `s`: Enter edits, `d` restores the selected item, `R` restores
-everything, `u` undoes the last change.
+## 7. 設定
 
-### Interactive menu
+檔案數上限、沙箱逾時、記憶體上限，以及選單的初始選項，都存在 `settings.json`（或 `SKILLGUARD_CONFIG` 指定的檔案）。每次修改都可以復原。
 
-Run `skillguard` with no arguments (or `skillguard menu`) for a full-screen
-terminal menu. It needs no extra packages and works over SSH. Browse to the
-skill folder and the output folder, set format, language and static-only, and
-tick sandbox grants with the space bar. The menu shows and then runs the
-equivalent `skillguard scan` command line in the same terminal, so the menu and
-the CLI behave the same.
+```sh
+skillguard config show
+skillguard config set limits.max_files 5000
+skillguard config undo
+skillguard config reset limits.max_files
+```
 
-After a scan the menu opens the **permission review** for that report (or press
-`p` to open any report in the output folder). Permissions are split into the
-normal and advanced tiers measured by the static-analysis team on 556
-SkillTrustBench and 300 MalSkillBench Skills (`t` shows the full statistics).
-The normal-user mode lists normal permissions with a suggested scope and how many
-advanced ones wait for review; the advanced-user mode (`m`) shows both tiers with
-permission IDs and benchmark hit rates. Every permission starts not granted;
-advanced ones, and any on a `do_not_use` Skill, need a confirmation each. `w`
-saves the choices to `<slug>_permission_decisions.json`, a record for the
-integration to enforce: it grants nothing to the sandbox by itself. Host
-permissions, storage locations and tested versions are in
-[docs/PERMISSIONS_AND_ENVIRONMENT.md](docs/PERMISSIONS_AND_ENVIRONMENT.md).
+`show` 裡標 `*` 的是改過的值；`undo` 一次退一步，最多 20 步；`reset` 不加名稱就是全部恢復預設。選單裡按 `s` 也能改。
 
-## Outputs
+## 8. 輸出檔案
 
-| File | Contents |
+都寫在 `output/<Skill 名稱>/`：
+
+| 檔案 | 內容 |
 | --- | --- |
-| `<slug>_report.json` | Static schema 2.0 with classification, recommendation, permissions and source locations |
-| `<slug>_dynamic_report.json` | Dynamic schema 1.2 with execution status, entrypoints, observations, snapshot SHA-256 hashes, `resident_permissions` (ordinary file read, file write, process execution), `special_permissions` (flagged `!`, with severity, importance, MITRE ATT&CK techniques and mitigation) `network` and `decoy` (verdict `malicious`, `suspicious`, `clean` or `not_run`, with behaviours, MITRE IDs and evidence such as ransom-note text). `network.during_execution` lists network anomalies while the main process runs; `network.post_execution` lists processes still alive after the main process exits (observed for a 3-second window, then killed), every network event they make (always flagged `!`), and `persistence_artifacts`: write attempts to shell, SSH, cron or systemd startup paths and executables or scripts left in the workspace, recorded with `executed: false` |
-| `<slug>_permission_decisions.json` | Written by the menu's permission review: `granted` or `not_granted` per detected permission, with its tier |
-| `<slug>_task_authorization.json` | Task authorization fixed before the dynamic run (`--authorize`, or the menu); absent when none was given |
-| `<slug>_combined_report.json` | Combined schema 1.1: per permission the static source (`declared` in SKILL.md and other text files, `inferred` from code), dynamic evidence (`observed`, `denied_attempt`, `not_observed`, `undetermined`, `not_run`), whether only the dynamic run found it, the verdict against the task authorization (`within_authorization`, `overreach_succeeded`, `overreach_blocked`, `overreach_failed`, `runtime_only`, `not_observed`, `undetermined` without an authorization) and OWASP Agentic Top 10 (2026) risk IDs; `malicious_behavior` repeats the dynamic `decoy` section |
-| `<slug>-artifacts/<run>/` | Read-only `snapshot/`, `profile.json`, `events.sqlite3`, syscall traces, stderr diagnostics and legacy schema 1 `ui-report.json` |
+| `<slug>_report.json` | 靜態報告：分類、建議、權限和原始碼位置 |
+| `<slug>_task_authorization.json` | 掃描前確定的任務授權（沒給就沒有這個檔案） |
+| `<slug>_dynamic_report.json` | 動態報告：執行狀態、每次觀察、特殊權限（含 MITRE ATT&CK）、網路行為、蜜罐判定、持久化嘗試 |
+| `<slug>_combined_report.json` | 合併報告：每個權限的靜態來源、動態證據、越權判定、OWASP Agentic Top 10 (2026) 風險編號 |
+| `<slug>_permission_decisions.json` | 權限審查的核准紀錄（只是紀錄，本身不授予任何權限） |
+| `<slug>_verification_report.json` | 最近一輪核准範圍驗證的結果 |
+| `<slug>-artifacts/<run>/` | 每一輪的證據：唯讀快照、`profile.json`、`events.sqlite3`、syscall 紀錄 |
 
-Dynamic `coverage.artifacts` locates the evidence directory for an integrated
-scan. Keep raw traces and stderr private when sharing reports. A successful scan
-exits with code 0, including when a report records suspicious behavior or dynamic
-profiling is unavailable. The self-test exits nonzero if fixture coverage could
-not be verified.
+分享報告時，請不要附上原始 syscall 紀錄和 stderr。掃描成功一律回傳 0，即使報告裡有可疑行為也一樣；自我測試若無法驗證覆蓋率，會回傳非 0。
 
-## Known limitations
+## 9. 已知限制
 
-- `evaluation/skills/copy-report` currently classifies as
-  `MALICIOUS_INDICATORS_DETECTED` with empty `permissions` and
-  `malicious_indicators` arrays. The bundled static model and rules are preserved.
-- Dynamic profiling runs root-level or `scripts/` Python and shell entrypoints
-  with no arguments or input. Behavioral coverage depends on the entrypoints and
-  environment. Markdown-only skills report `no_executable_entrypoint`.
-- Static hints provide report context. They do not grant capabilities. Attempts
-  may fail because of the sandbox, the environment, or the program itself.
-- Arbitrary scripts require both sandbox layers. The bundled self-test retains
-  the historical Landlock-only fixture and verifies the tracer and Landlock.
-  Snapshots have static size and depth limits. To delete archived evidence,
-  restore owner write permission on its snapshot directories first.
+- 動態分析只執行根目錄或 `scripts/` 裡的 Python、shell 入口（以及 SKILL.md 範例），沒跑到的行為維持「未知」，不等於安全。只有 Markdown 的 Skill 會回報 `no_executable_entrypoint`。
+- 靜態結果只是提示，不會授予任何權限。動態嘗試失敗可能是沙箱、環境或程式本身造成的。
+- `evaluation/skills/copy-report` 目前分類為 `MALICIOUS_INDICATORS_DETECTED`，但 `permissions` 和 `malicious_indicators` 都是空的。
+- 要刪除證據資料夾，得先把快照目錄的擁有者寫入權限加回去。
 
-Historical experiments are in [evaluation](evaluation/), [docs](docs/skillguard/),
-and [research](research/). The original [Chinese UI documentation](src/skillguard/static/README.md)
-describes the static report.
-
-## 中文快速開始
-
-先執行 `./bootstrap.sh`，完成後用 `. .venv/bin/activate` 啟用環境。
-將要檢查的 skill 放在 `input/`（複製進去，或用 `skillguard fetch <git 網址>` 下載），再用
-`skillguard scan input/example` 產生報告，預設寫到 `output/example/`。
-使用 `--static-only` 可略過腳本執行。
-沙箱預設全部拒絕，可用 `--allow network|skill_write|workspace_exec|host_env` 開放個別權限。
-假連網（進階，選用）：`--fake-network` 或進階模式審查畫面按 `n`，在沙箱內的假網路再跑一輪，記錄它想送出什麼。平常關閉；那次掃描會先詢問，同意後用 sudo 暫時開啟，掃完自動移除。
-誘餌環境（預設開啟）：沙箱內的家目錄是可寫的假資料，勒索、加密、偷金鑰外送會在報告的 `decoy` 段落與審查畫面判為「確認惡意」；`--no-decoy` 關閉。示範樣本放 `input/demo/`（不進 git）。
-相依套件：`--deps offline|download` 從隔離套件庫 `deps/` 安裝 `requirements.txt`，不使用主機的 Python 套件；`skillguard deps list|clean` 管理套件庫。
-設定：`skillguard config show|set|reset|undo` 或在選單按 `s`；`d` 單項恢復預設、`R` 全部恢復、`u` 復原上一步。
-互動選單：啟用環境後直接執行 `skillguard`（不加參數），操作方式見上方「Open the terminal menu (TUI) / 開啟 TUI」。動態報告保留遭拒的嘗試，未測到的行為維持未知。
-權限審查：掃描完成後會開啟權限審查（普通／進階使用者模式，按 `m` 切換），按 `t` 看 25 種權限的統計與分級。權限、存放位置與版本說明見 `docs/PERMISSIONS_AND_ENVIRONMENT.md`。
+過去的實驗在 [evaluation](evaluation/)、[docs](docs/skillguard/)、[research](research/)；靜態報告格式說明在 [src/skillguard/static/README.md](src/skillguard/static/README.md)。

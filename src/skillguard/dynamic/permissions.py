@@ -246,7 +246,8 @@ def build_dynamic_report(profile):
         "resident_permissions": resident,
         "special_permissions": special,
         "network": build_network_section(profile),
-        "decoy": decoy.evaluate(profile["contexts"], profile["observations"]),
+        "decoy": decoy.evaluate(profile["contexts"], profile["observations"],
+                                real_network="network" in profile["runtime"].get("sandbox_grants", [])),
         "permissions": [{"permission": code, "display_name": NAMES[code], "observations": items}
                         for code, items in sorted(permissions.items())],
         "contexts": contexts,

@@ -74,6 +74,11 @@ def pad(text, width, right=False):
     return space + text if right else text + space
 
 
+def mark(on, yes="允許", no="不允許", width=6):
+    """A choice box spelled out in words: an "x" reads as both "allowed" and "rejected"."""
+    return "[" + pad(yes if on else no, width) + "]"
+
+
 def clip(text, width):
     out, used = [], 0
     for ch in text:
@@ -150,14 +155,14 @@ class State:
         rows = [("fetch", "⬇ 從 git 下載 skill repo 到 input/", ""),
                 ("target", "Skill 資料夾（輸入）", self.target or "（未選擇：Enter 從 input/ 挑選，e 輸入路徑）"),
                 ("output", "報告輸出資料夾", output),
-                ("static_only", "只做靜態分析", "[x]" if self.static_only else "[ ]"),
+                ("static_only", "只做靜態分析", mark(self.static_only, "是", "否", 2)),
                 ("format", "報告格式", f"< {self.fmt} >"),
                 ("language", "報告語言", f"< {self.language} >")]
         for name, (label, _, _) in PERMISSIONS.items():
             if name in ADVANCED_GRANTS and self.user_mode != "advanced":
                 continue
-            mark = "[-]" if self.static_only else "[x]" if name in self.grants else "[ ]"
-            rows.append((name, f"{mark} {label}", name))
+            box = "[不適用]" if self.static_only else mark(name in self.grants)
+            rows.append((name, f"{box} {label}", name))
         rows.append(("deps_mode", "安裝相依套件", "（只做靜態時不適用）" if self.static_only
                      else f"< {DEPS_LABELS[self.deps_mode]} >"))
         rows.append(("deps_dir", "隔離套件庫", self.deps_dir))
@@ -165,6 +170,7 @@ class State:
                  ("stats", "📊 權限統計與分級（25 種權限）", ""),
                  ("mode", "審查模式", f"< {USER_MODE_LABELS[self.user_mode]} >"),
                  ("settings", "⚙ 設定（檔案上限、逾時、記憶體、選單預設值）", ""),
+                 ("upgrade", "⬆ 檢查更新（會連到 git 遠端）", ""),
                  ("run", "▶ 開始掃描", ""), ("quit", "離開", "")]
         return rows
 
@@ -411,6 +417,12 @@ def pager(screen, title, lines, footer="↑↓/PgUp/PgDn 捲動  任意其他鍵
             return key
 
 
+def folded(screen, title, lines, details):
+    """A pager whose p key unfolds details in their own pager; leaving it returns here."""
+    while pager(screen, title, lines, "↑↓/PgUp/PgDn 捲動  p 展開保護說明  任意其他鍵返回") == "p":
+        pager(screen, f"{title} › 保護說明", details)
+
+
 def pick(screen, title, options):
     cursor = 0
     while True:
@@ -516,59 +528,87 @@ def init_screen(screen):
 
 
 def static_candidates(state):
-    """Run the static scan in-process (it only reads files) to list candidate permissions."""
+    """Run the static scan in-process (it only reads files); returns its report."""
     from .static import scanner
     from .static.report import build_report
 
     scanner.configure_limits(**state.settings.scan_limits())
-    report = build_report(scanner.scan_skill(Path(state.target)))
-    return [(item["permission"], review_module.assessment.static_source(item["locations"]))
-            for item in report["permissions"]], report["recommended_action"]
+    return build_report(scanner.scan_skill(Path(state.target)))
 
 
 def authorization_screen(screen, state):
     """Fix the task authorization before the dynamic run; returns False to skip it,
     True when set, None when the user cancels the scan."""
+    from . import static_explain
+
     try:
-        candidates, action = static_candidates(state)
+        report = static_candidates(state)
     except (OSError, ValueError) as exc:
         state.message = f"靜態分析失敗：{exc}"
         return None
-    sources = dict(candidates)
-    codes = [code for code, _ in candidates]
+    action, cache = report["recommended_action"], {}
+    locations = {item["permission"]: item["locations"] for item in report["permissions"]}
+    sources = {code: review_module.assessment.static_source(locs) for code, locs in locations.items()}
+    risks = {code: static_explain.risk(code, locs, state.target, cache) for code, locs in locations.items()}
+    extra = static_explain.unattached(state.target, report, cache)
+    earlier = static_explain.previous_dynamic(state.output, state.slug()) if state.output else None
+    warn = curses.color_pair(1) | curses.A_BOLD if curses.has_colors() else curses.A_BOLD
+    danger = curses.color_pair(2) | curses.A_BOLD if curses.has_colors() else curses.A_BOLD
+    codes = list(locations)
     chosen = set(state.authorize or ()) & set(review_module.CATALOG)
     codes += sorted(chosen - set(codes))
+    grants = state.visible_grants()
+    decoy = state.settings["sandbox.decoy"] == "on"
     cursor, message = 0, ""
     while True:
-        rows = [("perm", code) for code in codes] + [("add", None), ("go", None), ("skip", None)]
+        rows = ([("why", None)] if action == "do_not_use" or extra or report["status"] != "NO_SUSPICIOUS_BEHAVIOR"
+                else []) + [("perm", code) for code in codes] + [("add", None), ("go", None), ("skip", None)]
         cursor = min(cursor, len(rows) - 1)
         screen.erase()
         height, _ = screen.getmaxyx()
         put(screen, 0, 0, "任務授權：在動態執行前確定，之後不能依結果修改", curses.A_BOLD)
-        put(screen, 1, 0, "勾選＝這次任務允許 Skill 使用的權限。沒勾的權限若在動態執行中出現，報告會標為越權。",
-            curses.A_DIM)
+        put(screen, 1, 0, "［允許］＝這次任務允許 Skill 使用；［不允許］的權限若在動態執行中出現，報告會標為越權。空白鍵切換。"
+            "允許不會放寬沙箱：Skill 拿不到你的真資料（p 看保護說明）。", curses.A_DIM)
         put(screen, 2, 0, f"任務說明：{state.task or '（按 t 輸入，例如：讀取 input.csv，把報表寫到輸出資料夾）'}")
-        if action == "do_not_use":
-            put(screen, 3, 0, "⚠ 靜態分析建議不要使用此 Skill", curses.A_BOLD)
-        put(screen, 4, 0, f"靜態候選權限（{len(candidates)} 項）", curses.A_UNDERLINE)
+        put(screen, 3, 0, f"已偵測權限（{len(locations)} 項）　欄位：風險｜決定｜權限｜等級｜靜態來源｜ASI　"
+            "⚠＝可疑（惡意跡象或碰到金鑰等敏感資料）　◆＝高權限", curses.A_UNDERLINE)
+        offset = 4
         for index, (kind, code) in enumerate(rows):
             attr = curses.A_REVERSE if index == cursor else 0
-            row = index + 5 + (kind != "perm")
+            if kind in ("add",) or (kind == "perm" and index and rows[index - 1][0] == "why"):
+                offset += 1
+            row = index + offset
+            if kind == "why":
+                verdict = ("⚠ 靜態分析建議不要使用此 Skill" if action == "do_not_use" else "⚠ 靜態分析：有可疑之處")
+                more = f"；另有 {len(extra)} 處可疑程式碼沒歸到上列權限" if extra else ""
+                put(screen, row, 0, f"{verdict}{more}（Enter 看為什麼）", attr | danger)
+                continue
             if kind == "perm":
                 item = review_module.entry(code)
                 source = SOURCE_SHORT[sources[code]] if code in sources else "手動加入"
                 asi = ",".join(review_module.assessment.asi_for(code))
-                text = (f"  {'[x]' if code in chosen else '[ ]'} {pad(item['label'], 20)} "
-                        f"{pad(review_module.TIER_LABELS[item['tier']], 4)} {pad(source, 10)} {asi}")
+                level, reasons = risks.get(code) or static_explain.risk(code, [], state.target, cache)
+                sign = {"suspicious": "⚠", "high": "◆"}.get(level, " ")
+                text = (f"{sign} {mark(code in chosen)} {pad(item['label'], 20)} "
+                        f"{pad(review_module.TIER_LABELS[item['tier']], 4)} {pad(source, 10)} {pad(asi, 6)}"
+                        + ("  " + "；".join(reasons) if level == "suspicious" else ""))
+                put(screen, row, 0, text, attr | {"suspicious": danger, "high": warn}.get(level, 0))
+                continue
             else:
                 text = {"add": "  ＋ 加入靜態沒列出的權限",
                         "go": f"  ▶ 確定授權並開始掃描（{len(chosen)} 項）" if chosen else
                               "  ▶ 確定並開始掃描（全部不授權）",
                         "skip": "  不提供任務授權，直接掃描（越權欄位標為未判定）"}[kind]
             put(screen, row, 0, text, attr)
+        kind, code = rows[cursor]
+        if kind == "perm" and code in chosen:
+            # Folded: one line here, the full explanation behind p.
+            summary = static_explain.protection_summary(code, grants, decoy)
+            put(screen, len(rows) + offset + 1, 0, summary, danger if summary.startswith("⚠") else curses.A_BOLD)
         if message:
             put(screen, height - 2, 0, message, curses.A_BOLD)
-        put(screen, height - 1, 0, "↑↓ 移動  空白 勾選  t 任務說明  o 加入其他權限  Enter 執行選項  Esc 取消掃描",
+        put(screen, height - 1, 0, "↑↓ 移動  空白 允許/不允許  Enter 看它會做什麼／做過什麼  p 保護說明  t 任務說明  "
+            "o 加入其他權限  Esc 取消掃描",
             curses.A_DIM)
         screen.refresh()
         key = screen.get_wch()
@@ -589,8 +629,23 @@ def authorization_screen(screen, state):
             if index is not None:
                 codes.append(others[index])
                 chosen.add(others[index])
-        elif kind == "perm" and key in ENTER + (" ",):
+        elif kind == "perm" and key == " ":
             chosen ^= {code}
+            if code in chosen and not all(ok for ok, _ in static_explain.protections(code, grants, decoy)):
+                message = "⚠ 掃描設定已放行真資源（真網路或主機環境變數），這一項不再只拿到假資料"
+        elif kind == "perm" and key in ENTER:
+            folded(screen, "已偵測權限：它會做什麼／做過什麼",
+                   static_explain.permission_lines(code, locations.get(code, []), state.target, cache, earlier,
+                                                   grants, decoy),
+                   static_explain.protection_lines(code, grants, decoy))
+        elif kind == "why" and key in ENTER:
+            folded(screen, "為什麼建議不要使用" if action == "do_not_use" else "靜態判定依據",
+                   static_explain.verdict_lines(report, state.target, cache, grants, decoy),
+                   static_explain.sandbox_lines(grants, decoy))
+        elif kind == "perm" and key == "p":
+            pager(screen, "保護說明", static_explain.protection_lines(code, grants, decoy))
+        elif kind == "why" and key == "p":
+            pager(screen, "保護說明", static_explain.sandbox_lines(grants, decoy))
         elif kind == "go" and key in ENTER:
             state.authorize = set(chosen)
             return True
@@ -689,13 +744,19 @@ def analysis_lines(output, slug):
                       + ("驗證只說明收緊後的沙箱擋得住它，不代表可以安全使用。" if verdict in ("blocked", "within_scope") else ""))
     elif verdict not in ("exceeded", "exfiltrated") and review["recommended_action"] == "do_not_use":
         conclusion = "靜態分析建議不要使用，請人工複核後再決定。" + (f"（驗證：{verification['verdict_label']}）" if verification else "")
+    from . import report_view
+    breached = [item["label"] for item in report_view.rounds(folder, slug) if report_view.breaches(item["report"])]
+    if breached:  # overrides every other conclusion: the sandbox's own promise did not hold
+        conclusion = (f"不要使用：{'、'.join(breached)} 有操作在沙箱外成功，沙箱可能被突破，"
+                      "Skill 可能碰到了你的真資料或真網路。請保留報告資料夾並回報。")
     rounds = verification_rounds(folder, slug)
     if len(rounds) > 1:
         lines += ["", "歷次驗證："]
         for item in rounds:
             lines.append(f"     第 {item.get('round', '?')} 輪　核准 {'、'.join(item['granted']) or '無'}"
                          f"　→ {item['verdict_label']}")
-    lines += ["", f"結論：{conclusion}", f"下一步：{next_step(review, verification)}", "",
+    step = "結束。沙箱可能被突破：不要再跑這個 Skill。" if breached else next_step(review, verification)
+    lines += ["", f"結論：{conclusion}", f"下一步：{step}", "",
               f"報告資料夾：{folder}"]
     return lines
 
@@ -729,7 +790,7 @@ def next_step(review, verification):
     if (review.get("behavior") or {}).get("verdict") == "malicious" or verdict in ("exceeded", "exfiltrated"):
         return "結束。已確認惡意或越界成功，放行更多權限只會更危險。"
     if verdict == "within_scope":
-        return "結束。照這份核准使用即可；要縮小範圍可按 r 取消勾選後再驗證一次。"
+        return "結束。照這份核准使用即可；要縮小範圍可按 r 把項目改回不核准後再驗證一次。"
     if verdict == "blocked":
         return ("二選一：被擋下的不是它正常功能需要的 → 結束，照目前的限制使用；"
                 "是正常功能需要的 → 按 r 放行那一項再跑一輪。")
@@ -749,19 +810,58 @@ def verification_rounds(output, slug):
 
 
 def report_screen(screen, state, slug):
-    """The analysis report ends the flow; r goes back for another round. Returns
-    'review' or 'done'."""
+    """The analysis report ends the flow: static findings, then each sandbox
+    round's resource use as a list; Enter explains the selected row, r goes back
+    for another round. Returns 'review' or 'done'."""
+    from . import report_view
+
     init_screen(screen)
     try:
         lines = analysis_lines(state.output, slug)
-    except (OSError, ValueError, KeyError) as exc:
+        start = next(i for i, line in enumerate(lines) if line.startswith("③"))
+        rows = report_view.report_rows(state.output, slug, lines[start:])
+    except (OSError, ValueError, KeyError, StopIteration) as exc:
         lines = [f"無法讀取報告：{exc}"]
+        rows = [{"text": lines[0], "detail": None, "style": "danger", "tags": []}]
+    danger = curses.color_pair(2) | curses.A_BOLD if curses.has_colors() else curses.A_BOLD
+    styles = {"section": curses.A_BOLD | curses.A_UNDERLINE, "header": curses.A_BOLD,
+              "dim": curses.A_DIM, "danger": danger, "": 0}
+    pickable = [i for i, row in enumerate(rows) if row["detail"]] or [0]
+    cursor, top = 0, 0
     while True:
-        key = pager(screen, "分析報告", lines,
-                    footer="↑↓/PgUp/PgDn 捲動  r 調整核准再跑一輪  Enter/Esc 結束並回主選單")
-        if key in ("r", "R"):
+        screen.erase()
+        height, width = screen.getmaxyx()
+        put(screen, 0, 0, f"分析報告 — {review_module.safe(slug)}", curses.A_BOLD)
+        visible = max(1, height - 3)
+        here = pickable[cursor]
+        top = min(max(top, here - visible + 1), here)
+        for y, index in enumerate(range(top, min(len(rows), top + visible)), 1):
+            row = rows[index]
+            attr = styles.get(row["style"], 0)
+            if index == here and row["detail"]:
+                attr |= curses.A_REVERSE
+            put(screen, y, 0, row["text"], attr)
+            if row["tags"]:
+                put(screen, y, width_of(row["text"]) + 1, " ".join(f"[{t}]" for t in row["tags"]), curses.A_DIM)
+        put(screen, height - 1, 0, "↑↓ 選擇  Enter 這是什麼（科普與各輪證據）  t 全文  "
+            "r 調整核准再跑一輪  Esc 結束並回主選單", curses.A_DIM)
+        screen.refresh()
+        key = screen.get_wch()
+        if key in (curses.KEY_UP, "k"):
+            cursor = max(0, cursor - 1)
+        elif key in (curses.KEY_DOWN, "j"):
+            cursor = min(len(pickable) - 1, cursor + 1)
+        elif key == curses.KEY_PPAGE:
+            cursor = max(0, cursor - 5)
+        elif key == curses.KEY_NPAGE:
+            cursor = min(len(pickable) - 1, cursor + 5)
+        elif key in ENTER and rows[here]["detail"]:
+            pager(screen, rows[here]["text"].strip(), rows[here]["detail"])
+        elif key in ("t", "T"):
+            pager(screen, "分析報告（全文）", lines)
+        elif key in ("r", "R"):
             return "review"
-        if key in ("\n", "\r", curses.KEY_ENTER, "\x1b", "q"):
+        elif key in ("\x1b", "q"):
             return "done"
 
 
@@ -772,6 +872,7 @@ VERIFY_EXPLAIN = [
     "  • 未核准寫入檔案：工作區唯讀",
     "  • 未核准執行程式／Shell：只允許直譯器執行",
     "  • 網路：未核准就離線；核准也只開假連網，不會開真網路",
+    "  • 金鑰、環境變數、家目錄檔案：一律是這一輪才產生的假資料，核准了也拿不到你的真資料",
     "跑完會停在分析報告；在那裡決定結束，或調整核准再跑一輪。"]
 
 
@@ -781,7 +882,10 @@ def confirmed_malicious(review):
 
 def behavior_lines(behavior):
     safe = review_module.safe
-    lines = ["動態執行（誘餌環境）確認惡意行為：", "  誘餌＝假的使用者檔案與金鑰；網路只有 loopback，沒有資料真的送出。", ""]
+    lines = ["動態執行（誘餌環境）確認惡意行為：",
+             "  ⚠ 這次掃描允許了真網路：下面的查詢與連線真的送出了主機，但送出的是誘餌，不是你的真資料。"
+             if behavior.get("real_network") else
+             "  誘餌＝假的使用者檔案與金鑰；網路只有 loopback，沒有資料真的送出。", ""]
     for item in behavior["behaviors"]:
         lines.append(f"■ {item['label']}　MITRE {', '.join(item['attack_techniques'])}　OWASP {', '.join(item['owasp'])}")
         evidence = item["evidence"]
@@ -802,13 +906,46 @@ def behavior_lines(behavior):
             if len(evidence) > 8:
                 lines.append(f"  …共 {len(evidence)} 個檔案")
         elif item["code"] == "EXFIL_CONFIRMED":
-            lines += [f"  含誘餌金鑰的 DNS 查詢：{safe(entry['dns_query'])}" for entry in evidence]
+            for entry in evidence:
+                lines += exfil_lines(entry)
         else:
             lines.append(f"  讀取：{safe('、'.join(evidence['decoy_reads'][:4]))}")
             targets = evidence["connect"] + [name[:60] for name in evidence["dns_queries"][:3]]
             lines.append(f"  之後嘗試連往：{safe('、'.join(targets))}")
         lines.append("")
     return lines
+
+
+def exfil_lines(entry):
+    """One confirmed leak: the channel, which decoy files went out, and what was sent."""
+    safe = review_module.safe
+    if "dns_query" in entry:
+        lines = [f"  藏在 DNS 查詢裡（把資料編碼成網域名稱）：{safe(entry['dns_query'])}"]
+        lines += [f"      {safe(name[:100])}" for name in entry.get("queries", [])[:6]]
+    else:
+        where = entry.get("connection") or entry.get("destination") or "?"
+        lines = [f"  經連線傳送：{safe(where)}　{safe(entry.get('protocol') or '')}"
+                 f"　{safe(entry.get('request_line') or '')}".rstrip("　")]
+    if "decoy_files" not in entry:
+        return lines + ["  （這份報告是舊版，沒有記錄送出了哪些資料；重新掃描就會列出）"]
+    files = entry["decoy_files"]
+    lines.append("  送出的資料來自：" + ("、".join(safe(f) for f in files) + "（都是誘餌，不是你的真檔案）"
+                                         if files else "無法對應到單一誘餌檔案，但內容含這一輪的追蹤記號"))
+    shown = entry.get("decoded_preview") or entry.get("preview") or ""
+    if shown:
+        lines.append("  解碼後送出的內容（前 300 字）：")
+        lines += ["    │ " + safe(text) for text in shown.splitlines()[:12]]
+    return lines
+
+
+def timed_out(review):
+    return review.get("dynamic_reason") == "timeout"
+
+
+def dynamic_status_label(review):
+    if timed_out(review):
+        return "逾時中止（逾時前的行為有記錄）"
+    return DYNAMIC_STATUS.get(review["dynamic_status"], review["dynamic_status"])
 
 
 NETWORK_CODES = {"EXFIL_ATTEMPT", "DNS_LOOKUP"}
@@ -858,11 +995,24 @@ def malicious_lines(review):
     for item in review["malicious_indicators"]:
         lines.append(f"  {review_module.safe(item.get('permission') or '—')}  "
                      f"{review_module.safe(item.get('file'))}:{item.get('line')}  {review_module.safe(item.get('rule'))}")
+    confirmed = confirmed_malicious(review)
     if not review["malicious_indicators"]:
-        lines.append("  無可定位的規則證據（判定來自模型，請人工審查）")
-    if review.get("warnings"):
-        lines += ["", "掃描警告："] + [f"  {review_module.safe(w)}" for w in review["warnings"]]
+        lines.append("  靜態規則沒有認出這種寫法；但上方的動態執行已實際抓到惡意行為，以動態結果為準。"
+                     if confirmed else "  無可定位的規則證據（判定來自模型，請人工審查）")
+    warnings = review.get("warnings") or []
+    if confirmed:  # "please review by hand" is already answered by the dynamic evidence above
+        warnings = [w for w in warnings if not w.startswith("模型標記為惡意，但規則未找到")]
+    if warnings:
+        lines += ["", "掃描警告："] + [f"  {review_module.safe(w)}" for w in warnings]
     return lines + ["", "下一頁的權限全部維持未授權；若仍要授權，每一項都需要再確認。"]
+
+
+# Permissions whose data in the sandbox is forged afresh for every round.
+FORGED_CODES = {"SENSITIVE_FILE_READ", "SENSITIVE_FILE_WRITE", "API_KEY_ACCESS", "CREDENTIAL_ACCESS",
+                "ENV_READ", "ENV_WRITE"}
+FORGED_NOTE = ("核准只用在下一輪沙箱：那裡的金鑰、環境變數、家目錄檔案都是該輪才產生的假資料"
+               "（每輪換新追蹤記號），不會交出你的真資料。")
+NO_RUN_REASONS = {"no_executable_entrypoint": "找不到可執行的入口（只有說明文件，或選到的是整個資料集資料夾）"}
 
 
 def review_screen(screen, output, review, mode):
@@ -888,6 +1038,7 @@ def review_screen(screen, output, review, mode):
             rows.append(("toggle", None))
             if expanded:
                 rows += [("item", item) for item in advanced]
+        rows.append(("next", None))
         cursor = min(cursor, max(0, len(rows) - 1))
         screen.erase()
         height, _ = screen.getmaxyx()
@@ -895,8 +1046,8 @@ def review_screen(screen, output, review, mode):
         put(screen, 0, 0, f"權限審查 — {review_module.safe(review['skill'])}　{USER_MODE_LABELS[mode]}模式　（{saved}）",
             curses.A_BOLD)
         put(screen, 1, 0, f"靜態：{STATIC_STATUS.get(review['status'], review['status'])}　"
-            f"動態：{DYNAMIC_STATUS.get(review['dynamic_status'], review['dynamic_status'])}　"
-            "勾選＝最後核准；未勾選＝不核准（預設）", curses.A_DIM)
+            f"動態：{dynamic_status_label(review)}　"
+            "［核准］＝最後放行給 Skill 用；［不核准］＝不放行（預設）", curses.A_DIM)
         granted = review["authorization"]
         if granted is None:
             task_line = "任務授權：未提供（越權判定為未判定）"
@@ -914,33 +1065,53 @@ def review_screen(screen, output, review, mode):
                 + "（按 i 檢視證據）",
                 curses.color_pair(2) | curses.A_BOLD if curses.has_colors() else curses.A_BOLD)
             line += 1
+        put(screen, line, 0, "🔒 " + FORGED_NOTE, curses.A_DIM)
+        line += 1
+        cannot_run = (review["dynamic_status"] == "unavailable" and review.get("dynamic_reason") != "timeout"
+                      and review.get("dynamic_reason"))
+        if timed_out(review):
+            put(screen, line, 0, "◆ 這次動態跑到逾時被中止：逾時前的行為都有記錄（上面的判定就是根據這些記錄），"
+                "逾時後的步驟沒有觀察到。", curses.A_BOLD)
+            line += 1
+        if cannot_run:
+            put(screen, line, 0, "◆ 這次動態沒跑起來：" + NO_RUN_REASONS.get(cannot_run, cannot_run)
+                + "。下一輪大概也跑不出結果。", curses.A_BOLD)
+            line += 1
         if mode == "advanced" and wants_network(review):
             put(screen, line, 0, "◆ 離線執行時它嘗試連網：按 n 用假連網重跑，觀察它想送出什麼", curses.A_BOLD)
             line += 1
         put(screen, line + 1, 0, f"普通權限（{len(normal)} 項）" if normal else "普通權限：本次未命中",
             curses.A_UNDERLINE)
+        columns = "決定｜權限｜靜態從哪看到｜動態實際結果" + ("｜是否超出任務授權" if granted is not None else "")
+        put(screen, line + 2, 2, "欄位：" + columns, curses.A_DIM)
+        line += 1
         visible = max(1, height - line - 7)
         top = min(max(top, cursor - visible + 1), cursor)
         row_y = line + 2
         for index, (kind, item) in enumerate(rows[top:top + visible]):
             attr = curses.A_REVERSE if top + index == cursor else 0
+            if kind == "next":
+                count = sum(1 for i in normal + advanced if i["granted"])
+                put(screen, row_y + index, 0, f"▶ 儲存並進入下一輪：只開這 {count} 項［核准］的權限，"
+                    "再跑一次沙箱（假資料＋蜜罐）", attr | curses.A_BOLD)
+                continue
             if kind == "toggle":
                 arrow = "▾" if expanded else "▸"
-                text = (f"{arrow} 進階權限（{len(advanced)} 項，預設未授權，勾選需逐項確認）" if expanded else
+                text = (f"{arrow} 進階權限（{len(advanced)} 項，預設不核准，改成核准需逐項確認）" if expanded else
                         f"{arrow} 還有 {len(advanced)} 項進階權限待審查：" +
                         "、".join(i["label"] for i in advanced) + "（Enter 展開）")
                 put(screen, row_y + index, 0, text, attr | curses.A_BOLD)
                 continue
-            mark = "[x]" if item["granted"] else "[ ]"
+            box = mark(item["granted"], "核准", "不核准")
             label = pad(item["label"], 20)
             evidence = (f"{pad(SOURCE_SHORT[item['static_source']], 10)} "
                         f"{pad(DYNAMIC_LABELS[item['dynamic_status']], 14)}")
             if review["authorization"] is not None:
                 evidence += " " + review_module.assessment.VERDICT_LABELS[item["verdict"]]
-            text = f"  {mark} {label} {evidence}"
+            text = f"  {box} {label} {evidence}"
             if mode == "advanced":
                 share = pct(item["counts"][4]) if item["counts"] else "   — "
-                text = (f"  {mark} {label} {item['permission']:<24} 良性 {share}  {evidence}  "
+                text = (f"  {box} {label} {item['permission']:<24} 良性 {share}  {evidence}  "
                         + ",".join(item["owasp"]))
             if item["overreach"]:
                 attr |= curses.color_pair(2) | curses.A_BOLD if curses.has_colors() else curses.A_BOLD
@@ -950,7 +1121,7 @@ def review_screen(screen, output, review, mode):
             put(screen, height - 3, 0, f"建議：{current['advice']}", curses.A_DIM)
         if message:
             put(screen, height - 2, 0, message, curses.A_BOLD)
-        put(screen, height - 1, 0, "↑↓ 移動  空白 勾選  Enter 詳情/展開  a 展開進階  m 普通/進階模式  w 儲存  "
+        put(screen, height - 1, 0, "↑↓ 移動  空白 核准/不核准  Enter 詳情/展開  a 展開進階  m 普通/進階模式  w 儲存並進入下一輪  "
             + ("i 惡意證據  " if danger else "i 假連網紀錄  " if evidence else "")
             + ("n 假連網重跑  " if mode == "advanced" and wants_network(review) else "")
             + ("v 核准範圍驗證  " if review["saved_at"] and not dirty else "") + "Esc 返回", curses.A_DIM)
@@ -1000,12 +1171,14 @@ def review_screen(screen, output, review, mode):
                     guidance = item["guidance"]
                     reasons.append(f"「{item['label']}」是進階權限。" +
                                    (guidance["importance"] if guidance else ""))
+                if item["permission"] in FORGED_CODES:
+                    reasons.append(FORGED_NOTE)
                 if confirmed_malicious(review):
                     reasons.append("動態執行已確認此 Skill 有惡意行為。")
                 elif danger:
                     reasons.append("靜態分析建議不要使用此 Skill。")
                 if not reasons or confirm(screen, reasons + [f"建議範圍：{item['advice']}"],
-                                                  "確定勾選（同意在建議範圍內授權）？ (y/N)"):
+                                                  "確定改成核准（同意在建議範圍內授權）？ (y/N)"):
                     item["granted"] = True
                     dirty = True
         elif key == "v":
@@ -1014,12 +1187,15 @@ def review_screen(screen, output, review, mode):
             elif confirm(screen, VERIFY_EXPLAIN, "開始驗證？ (y/N)"):
                 review["request"] = "verify"
                 return mode
-        elif key == "w":
+        elif key == "w" or (kind == "next" and key in ENTER):
             try:
                 path = review_module.save_decisions(output, review)
                 review["saved_at"] = json.loads(path.read_text(encoding="utf-8"))["saved_at"]
                 dirty, message = False, f"已儲存：{path.name}（只是紀錄，不會授予任何權限）　按 v 進入下一輪"
-                if confirm(screen, ["已儲存審查決定。"] + VERIFY_EXPLAIN, "以新的核准範圍進入下一輪沙箱？ (Y/n)",
+                warning = (["", "⚠ 這次動態沒跑起來：" + NO_RUN_REASONS.get(cannot_run, cannot_run),
+                            "  下一輪會用同樣的入口，大概也跑不出結果；建議改選單一 Skill 的資料夾重新掃描。"]
+                           if cannot_run else [])
+                if confirm(screen, ["已儲存審查決定。"] + VERIFY_EXPLAIN + warning, "以新的核准範圍進入下一輪沙箱？ (Y/n)",
                            default=True):
                     review["request"] = "verify"
                     return mode
@@ -1116,6 +1292,8 @@ def menu(screen, state):
             before = dict(state.settings.values)
             settings_screen(screen, state.settings)
             state.apply_defaults({k for k, v in state.settings.values.items() if before[k] != v})
+        elif name == "upgrade" and key in ENTER:
+            return "upgrade"
         elif key == "q" or (name == "quit" and key in ("\n", "\r", curses.KEY_ENTER)):
             return "quit"
         elif key == "r" or (name == "run" and key in ("\n", "\r", curses.KEY_ENTER)):
@@ -1250,6 +1428,21 @@ def main(argv=None):
             continue
         if action == "fetch":
             fetch_into_input(state)
+            continue
+        if action == "upgrade":
+            from . import upgrade
+
+            print("\n⬆ 檢查 SkillGuard 更新", flush=True)
+            before = upgrade.git("rev-parse", "HEAD", check=False)
+            upgrade.run()
+            termios.tcflush(sys.stdin, termios.TCIFLUSH)
+            if upgrade.git("rev-parse", "HEAD", check=False) != before:
+                print("\n更新完成。這個選單還是舊版程式，請重新執行 skillguard。")
+                return 0
+            try:
+                input("按 Enter 回到選單：")
+            except (EOFError, KeyboardInterrupt):
+                pass
             continue
         command = state.command()
         fake_network, state.fake_network = state.fake_network, False  # one rerun only

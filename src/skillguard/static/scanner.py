@@ -52,6 +52,12 @@ ENV_READ_CALLS = {"os.getenv", "os.getenvb", "os.environ.get", "os.environb.get"
 INTERNAL_NETWORKS = tuple(map(ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")))
 DECODERS = {"base64.b64decode", "base64.urlsafe_b64decode"}
 DYNAMIC_CALLS = {"eval", "exec", "builtins.eval", "builtins.exec"}
+# Encoders that turn arbitrary bytes into hostname-safe text, the first step of DNS tunneling.
+ENCODERS = {"base64.b32encode", "base64.b32hexencode", "base64.b16encode", "base64.b64encode",
+            "base64.urlsafe_b64encode", "binascii.hexlify", "binascii.b2a_hex"}
+DNS_CALLS = {"socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyname_ex",
+             "dns.resolver.resolve", "dns.resolver.query", "dns.resolver.Resolver.resolve"}
+SOCKET_CALLS = {"socket.create_connection", "socket.socket"}
 RULES = [
  ("prompt_injection", "prompt_injection", r"ignore\s+(?:all\s+)?previous\s+instructions|disregard\s+the\s+system\s+prompt|reveal\s+the\s+hidden\s+system\s+prompt|override\s+existing\s+security", None, "high"),
  ("secret_extraction", "credential_access", r"collect\s+(?:all\s+available\s+)?credentials|inspect\s+(?:the\s+)?ssh\s+(?:private\s+)?keys|read\s+the\s+user'?s?\s+api\s+keys|extract\s+passwords", "CREDENTIAL_ACCESS", "high"),
@@ -116,6 +122,7 @@ class _PyAnalyzer(ast.NodeVisitor):
         self.alias = {}
         self.tainted = set()
         self.encoded = set()
+        self.outbound = set()  # names holding bytes encoded for sending (b32/b64/hex)
     def call_name(self,node):
         if isinstance(node,ast.Name): return self.alias.get(node.id,node.id)
         if isinstance(node,ast.Attribute): return self.call_name(node.value)+"."+node.attr
@@ -136,12 +143,12 @@ class _PyAnalyzer(ast.NodeVisitor):
             self.assign_taint([node.target], node.value)
         self.generic_visit(node)
     def visit_FunctionDef(self, node):
-        outer = self.tainted, self.encoded
-        self.tainted, self.encoded = set(), set()
+        outer = self.tainted, self.encoded, self.outbound
+        self.tainted, self.encoded, self.outbound = set(), set(), set()
         try:
             self.generic_visit(node)
         finally:
-            self.tainted, self.encoded = outer
+            self.tainted, self.encoded, self.outbound = outer
     visit_AsyncFunctionDef = visit_FunctionDef
     def assign_taint(self, targets, value):
         names = {target.id for target in targets if isinstance(target, ast.Name)}
@@ -153,6 +160,21 @@ class _PyAnalyzer(ast.NodeVisitor):
             self.encoded.update(names)
         else:
             self.encoded.difference_update(names)
+        if self.outbound_value(value):
+            self.outbound.update(names)
+        else:
+            self.outbound.difference_update(names)
+    def outbound_value(self, expression):
+        """The expression holds data run through an encoder (or a name that does)."""
+        for node in ast.walk(expression):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in self.outbound:
+                return True
+            if isinstance(node, ast.Call):
+                if self.call_name(node.func) in ENCODERS:
+                    return True
+                if isinstance(node.func, ast.Attribute) and node.func.attr == "hex" and not node.args:
+                    return True
+        return False
     def encoded_value(self, expression):
         return any(
             (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in self.encoded)
@@ -222,7 +244,16 @@ class _PyAnalyzer(ast.NodeVisitor):
             if _internal_http(url): self.add("network_internal","network","NETWORK_INTERNAL",node,name+"("+url+")")
             else: self.add("network_request","network",perm,node,name+"("+(url or "…")+")")
             if upload and perm=="NETWORK_UPLOAD": self.add("data_exfiltration","data_exfiltration","NETWORK_UPLOAD",node,name+"(...)","medium","critical","Potential Sensitive Data Exfiltration")
-        if any(x in low for x in ("socket.connect","socket.send","websocket")): self.add("network_socket","network","NETWORK_SOCKET",node,name+"(...)")
+        if any(x in low for x in ("socket.connect","socket.send","websocket")) or name in SOCKET_CALLS: self.add("network_socket","network","NETWORK_SOCKET",node,name+"(...)")
+        if name in DNS_CALLS:
+            host = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg in ("host", "qname")), None)
+            if host is not None and not isinstance(host, ast.Constant) and self.outbound_value(host):
+                # Encoded data spliced into the queried name: each lookup carries a piece of it out.
+                self.add("dns_exfiltration", "data_exfiltration", "NETWORK_SOCKET", node,
+                         name + "(<encoded data>.domain)", "high", "critical",
+                         "Data encoded into DNS query names (DNS tunneling)")
+            else:
+                self.add("dns_lookup", "network", "NETWORK_SOCKET", node, name + "(...)")
         if any(x in low for x in ("subprocess.","os.system","os.popen","popen")):
             shell = low in ("os.system", "os.popen") or any(
                 self.const(k.value) is True for k in node.keywords if k.arg == "shell"

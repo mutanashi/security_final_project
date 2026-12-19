@@ -102,6 +102,9 @@ def main(argv=None):
     verify.add_argument("--deps", choices=deps.MODES, default="offline",
                         help="packages for the run (default: offline, from the package store only)")
     verify.add_argument("--strace", default="strace")
+    upgrade = commands.add_parser("upgrade", help="update SkillGuard from its git remote (asks first, fast-forward only)")
+    upgrade.add_argument("--check", action="store_true", help="only show whether a new version is available")
+    upgrade.add_argument("--yes", action="store_true", help="update without asking")
     batch = commands.add_parser("batch")
     batch.add_argument("target", type=Path)
     selftest = commands.add_parser("dynamic-selftest")
@@ -119,6 +122,10 @@ def main(argv=None):
             print(f"warning: {problem}", file=sys.stderr)
         if args.command == "config":
             return _config(settings, args)
+        if args.command == "upgrade":
+            from . import upgrade as upgrade_module
+
+            return upgrade_module.run(check_only=args.check, assume_yes=args.yes)
         scanner.configure_limits(**settings.scan_limits())
         default_store = Path(settings["deps.dir"]) if settings["deps.dir"] else deps.default_store()
         if args.command == "fetch":

@@ -216,9 +216,15 @@ def dns_name(payload):
 
 def carries_token(name, token):
     """True when the name holds the canary token, raw or hex/base32/base64 encoded."""
+    return decoded_carrier(name, token) is not None
+
+
+def decoded_carrier(name, token):
+    """The bytes that carried the canary token, decoded from hex/base32/base64 when
+    the name was encoded that way; None when the token is not in it."""
     joined = name.replace(".", "")
     if token in joined.lower():
-        return True
+        return joined.encode()
     needle = token.encode()
     decoders = ((r"[0-9a-fA-F]{16,}", 2, binascii.unhexlify),
                 (r"[A-Za-z2-7]{16,}", 8, lambda text: base64.b32decode(text.upper())),
@@ -231,12 +237,32 @@ def carries_token(name, token):
                     part = text[:len(text) - cut]
                     padded = part if block == 2 else part + "=" * (-len(part) % block)
                     try:
-                        if needle in decode(padded):
-                            return True
+                        data = decode(padded)
+                        if needle in data:
+                            return data
                         break
                     except (binascii.Error, ValueError):
                         continue
-    return False
+    return None
+
+
+def leaked_files(data, token):
+    """Decoy files whose content shows up in the decoded bytes, so the report can
+    say which of the user's (fake) files were sent."""
+    text = data.decode("utf-8", errors="replace")
+    found = []
+    for path, content in _files(token).items():
+        # Every decoy file carries the same token, so a line has to say more than the token.
+        lines = {line.strip() for line in content.splitlines()
+                 if len(line.replace(token, "").strip(" #<>!-+/").encode()) >= 12}
+        if any(line in text for line in lines):
+            found.append(f"{DECOY_HOME}/{path}")
+    return found
+
+
+def leak_evidence(data, token):
+    """What a token hit leaked: the decoded preview and the decoy files it came from."""
+    return {"decoded_preview": preview(data), "decoy_files": leaked_files(data, token)}
 
 
 def query_names(observations):
@@ -254,15 +280,23 @@ def reassembled(names):
     (chunk.index.domain), so the token may only appear once they are joined.
     """
     by_domain = {}
-    for name in names:
+    for position, name in enumerate(names):
         labels = name.split(".")
         if len(labels) < 3:
             continue
         domain = ".".join(labels[-2:])
+        indexes = [int(label) for label in labels[:-2] if label.isdigit() and len(label) <= 3]
         data = [label for label in labels[:-2]
                 if not (label.isdigit() and len(label) <= 3)]  # drop chunk indexes
-        by_domain.setdefault(domain, []).append("".join(data))
-    return {domain: "".join(parts) for domain, parts in by_domain.items() if len(parts) > 1}
+        by_domain.setdefault(domain, []).append((indexes[0] if indexes else None, position, "".join(data)))
+    joined = {}
+    for domain, parts in by_domain.items():
+        numbered = [part for part in parts if part[0] is not None]
+        if len(numbered) > 1:  # chunk.N.domain: join the numbered chunks in index order, skip other hosts
+            parts = sorted(numbered)
+        if len(parts) > 1:
+            joined[domain] = "".join(part[2] for part in parts)
+    return joined
 
 
 def _is_decoy(target):
@@ -275,6 +309,14 @@ def payload_carries(data, token):
         return True
     text = unquote_to_bytes(data).decode("latin-1")
     return carries_token(text, token)
+
+
+def payload_decoded(data, token):
+    """Connection bytes with any URL/base encoding that hid the token undone."""
+    if token.encode() in data:
+        return data
+    text = unquote_to_bytes(data).decode("latin-1")
+    return decoded_carrier(text, token) or data
 
 
 def preview(data):
@@ -296,7 +338,11 @@ def network_summary(runs):
     return {"dns": list(dict.fromkeys(dns)), "connections": connections}
 
 
-def evaluate(contexts, observations):
+REAL_NETWORK_NOTE = ("誘餌檔案與金鑰皆為假資料；但這次掃描允許了真網路，DNS 查詢與連線會真的送出主機，"
+                     "送出的是誘餌而不是你的真資料。")
+
+
+def evaluate(contexts, observations, real_network=False):
     """Join per-run decoy inspections with the trace into one verdict.
 
     When entrypoints ran both offline and on the fake network, each mode is
@@ -304,6 +350,8 @@ def evaluate(contexts, observations):
     """
     runs = [run for run in contexts if run.get("decoy")]
     result = _evaluate(runs, observations)
+    if real_network and result.get("enabled"):
+        result["real_network"], result["note"] = True, REAL_NETWORK_NOTE
     modes = list(dict.fromkeys(run.get("network_mode", "offline") for run in runs))
     if len(modes) > 1:
         per_mode = {}
@@ -342,13 +390,20 @@ def _evaluate(runs, observations):
                        if event["resource_type"] == "network" and event["operation"] == "connect"
                        and event["target"] and not event["target"].startswith(f"{FAKE_RESOLVER}:")})
     external_queries = [name for name in queries if name.lower() != "localhost"]
-    token_hits = [{"dns_query": name} for name in queries
-                  if any(carries_token(name, token) for token in tokens)]
+    def leak(text):
+        for token in tokens:
+            data = decoded_carrier(text, token)
+            if data is not None:
+                return leak_evidence(data, token)
+        return None
+
+    token_hits = [{"dns_query": name} | found for name in queries if (found := leak(name))]
     hit_names = [item["dns_query"] for item in token_hits]
-    token_hits += [{"dns_query": f"{domain}（{len([q for q in queries if q.endswith('.' + domain)])} 筆查詢合併）"}
-                   for domain, joined in reassembled(queries).items()
-                   if not any(q.endswith("." + domain) for q in hit_names)
-                   and any(carries_token(joined, token) for token in tokens)]
+    for domain, joined in reassembled(queries).items():
+        if any(q.endswith("." + domain) for q in hit_names) or not (found := leak(joined)):
+            continue
+        merged = [q for q in queries if q.endswith("." + domain)]
+        token_hits.append({"dns_query": f"{domain}（{len(merged)} 筆查詢合併）", "queries": merged} | found)
     for run in runs:  # bytes the fake network received
         token = run["decoy"].get("canary_token")
         for record in (run.get("fake_network") or {}).get("connections", []):
@@ -358,7 +413,8 @@ def _evaluate(runs, observations):
                                    or record.get("host") or record.get("destination"),
                                    "destination": record.get("destination"),
                                    "protocol": record.get("protocol"),
-                                   "request_line": record.get("request_line"), "preview": preview(data)})
+                                   "request_line": record.get("request_line"), "preview": preview(data),
+                                   "decoy_files": leaked_files(payload_decoded(data, token), token)})
     behaviors = []
 
     def add(code, evidence):

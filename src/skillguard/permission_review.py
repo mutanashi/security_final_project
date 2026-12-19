@@ -127,6 +127,15 @@ def report_paths(output, slug):
             "model": output / f"{slug}_llm_report.json"}
 
 
+def with_network_mode(behavior, grants):
+    """Mark a decoy verdict from a real-network run, also in reports written before
+    the decoy section recorded it, so no screen claims nothing was sent."""
+    if not behavior or "network" not in grants or behavior.get("real_network"):
+        return behavior
+    from .dynamic.decoy import REAL_NETWORK_NOTE
+    return dict(behavior, real_network=True, note=REAL_NETWORK_NOTE)
+
+
 def find_skills(output):
     """Slugs that have a static report in the output folder, newest first."""
     try:
@@ -194,7 +203,8 @@ def build_review(static, dynamic=None, decisions=None, authorization=None, model
         "malicious_indicators": static.get("malicious_indicators", []),
         "warnings": static.get("warnings", []),
         "dynamic_status": dynamic.get("status") if dynamic else "not_run",
-        "behavior": (dynamic or {}).get("decoy"),
+        "dynamic_reason": (dynamic or {}).get("reason"),
+        "behavior": with_network_mode((dynamic or {}).get("decoy"), (dynamic or {}).get("sandbox_grants", [])),
         "authorization": authorization,
         "normal": sorted((i for i in items if i["tier"] == "normal"), key=key),
         "advanced": sorted((i for i in items if i["tier"] == "advanced"), key=key),
@@ -240,7 +250,7 @@ def detail_lines(item):
         lines.append("基準資料沒有此權限的統計，依進階權限審查。")
     if "static_locations" in item:
         source = assessment.STATIC_SOURCE_LABELS[item["static_source"]]
-        lines += ["", f"① 靜態候選：{source}（SKILL.md 等說明檔＝明文宣告；程式碼＝推測），"
+        lines += ["", f"① 靜態已偵測：{source}（SKILL.md 等說明檔＝明文宣告；程式碼＝推測），"
                       f"{len(item['static_locations'])} 處"]
         for loc in item["static_locations"][:50]:
             tag = "惡意跡象" if loc.get("classification") == "malicious_indicator" else "權限審查"

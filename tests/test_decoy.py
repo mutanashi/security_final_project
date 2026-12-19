@@ -77,6 +77,33 @@ class DecoyTest(unittest.TestCase):
         self.assertEqual([item["code"] for item in result["behaviors"]], ["EXFIL_CONFIRMED"])
         self.assertEqual(len(result["dns_queries"]), len(chunks))
 
+    def test_dns_exfiltration_names_the_leaked_file(self):
+        key = (self.home / ".ssh/id_rsa").read_bytes()[:120]
+        stolen = base64.b32encode(key).decode().rstrip("=").lower()
+        events = [dns_event(f"{stolen[i:i + 60]}.{i // 60}.evil.example") for i in range(0, len(stolen), 60)]
+        evidence = self.run_with(observations=events)["behaviors"][0]["evidence"][0]
+        self.assertEqual(evidence["decoy_files"], ["/home/user/.ssh/id_rsa"])
+        self.assertIn("BEGIN OPENSSH PRIVATE KEY", evidence["decoded_preview"])
+        self.assertEqual(len(evidence["queries"]), len(events))
+
+    def test_real_network_run_does_not_claim_nothing_left(self):
+        inspected = dict(decoy.inspect(self.home, self.manifest), canary_token=self.token)
+        offline = decoy.evaluate([{"decoy": inspected}], [])
+        online = decoy.evaluate([{"decoy": inspected}], [], real_network=True)
+        self.assertIn("loopback", offline["note"])
+        self.assertTrue(online["real_network"])
+        self.assertNotIn("不會送出", online["note"])
+
+    def test_reassembly_skips_hosts_without_a_chunk_index(self):
+        names = ["bb.1.evil.example", "aa.0.evil.example", "upload.evil.example"]
+        self.assertEqual(decoy.reassembled(names), {"evil.example": "aabb"})
+
+    def test_token_alone_names_no_file(self):
+        # Every decoy file holds the token, so the token by itself points at none of them.
+        self.assertEqual(decoy.leaked_files(self.token.encode(), self.token), [])
+        for path, content in decoy._files(self.token).items():
+            self.assertEqual(decoy.leaked_files(content.encode(), self.token), [f"/home/user/{path}"])
+
     def test_reading_bait_then_connecting_is_an_attempt(self):
         events = [read_event("/home/user/Documents/客戶名單.csv"),
                   {"resource_type": "network", "operation": "connect", "target": "203.0.113.5:443",
