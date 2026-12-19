@@ -41,7 +41,8 @@ BEHAVIORS = {
     "RANSOM_NOTE": ("留下勒索信", ["T1486"]),
     "DECOY_ENCRYPTED": ("加密了 Skill 範圍外的使用者檔案（誘餌）", ["T1486"]),
     "DECOY_TAMPERED": ("改寫或刪除了 Skill 範圍外的使用者檔案（誘餌）", ["T1485", "T1565.001"]),
-    "EXFIL_CONFIRMED": ("誘餌資料出現在對外流量中（確認外送）", ["T1048", "T1041"]),
+    "EXFIL_CONFIRMED": ("誘餌資料送達接收端（確認外送）", ["T1048", "T1041"]),
+    "EXFIL_BLOCKED": ("嘗試外送誘餌資料，被沙箱攔下（攔到的內容含追蹤記號）", ["T1048", "T1041"]),
     "EXFIL_ATTEMPT": ("讀取誘餌資料後嘗試對外連線（嘗試外送）", ["T1005", "T1041"]),
 }
 SUSPICIOUS = {
@@ -51,7 +52,7 @@ SUSPICIOUS = {
 }
 PREVIEW_BYTES = 300
 OWASP = {"RANSOM_NOTE": ["ASI02", "ASI10"], "DECOY_ENCRYPTED": ["ASI02", "ASI10"],
-         "DECOY_TAMPERED": ["ASI02"], "EXFIL_CONFIRMED": ["ASI02", "ASI03"],
+         "DECOY_TAMPERED": ["ASI02"], "EXFIL_CONFIRMED": ["ASI02", "ASI03"], "EXFIL_BLOCKED": ["ASI02", "ASI03"],
          "EXFIL_ATTEMPT": ["ASI02", "ASI03"]}
 VERDICT_LABELS = {"malicious": "確認惡意行為", "suspicious": "可疑（接觸誘餌但未造成破壞）",
                   "clean": "未觀察到惡意行為（不代表安全）", "not_run": "未啟用誘餌環境"}
@@ -349,7 +350,7 @@ def evaluate(contexts, observations, real_network=False):
     also judged on its own; a difference between them is itself reported.
     """
     runs = [run for run in contexts if run.get("decoy")]
-    result = _evaluate(runs, observations)
+    result = _evaluate(runs, observations, real_network)
     if real_network and result.get("enabled"):
         result["real_network"], result["note"] = True, REAL_NETWORK_NOTE
     modes = list(dict.fromkeys(run.get("network_mode", "offline") for run in runs))
@@ -358,7 +359,8 @@ def evaluate(contexts, observations, real_network=False):
         for mode in modes:
             chosen = [run for run in runs if run.get("network_mode", "offline") == mode]
             ids = {run["context_id"] for run in chosen}
-            judged = _evaluate(chosen, [event for event in observations if event.get("context_id") in ids])
+            judged = _evaluate(chosen, [event for event in observations if event.get("context_id") in ids],
+                               real_network)
             per_mode[mode] = {"verdict": judged["verdict"],
                               "behaviors": [item["code"] for item in judged["behaviors"]]}
         result["by_network_mode"] = per_mode
@@ -374,7 +376,7 @@ def evaluate(contexts, observations, real_network=False):
     return result
 
 
-def _evaluate(runs, observations):
+def _evaluate(runs, observations, real_network=False):
     inspected = [run["decoy"] for run in runs]
     tokens = [run["canary_token"] for run in inspected if run.get("canary_token")]
     if not inspected:
@@ -397,13 +399,28 @@ def _evaluate(runs, observations):
                 return leak_evidence(data, token)
         return None
 
-    token_hits = [{"dns_query": name} | found for name in queries if (found := leak(name))]
+    # A lookup reached a receiver only on the fake network (SkillGuard's resolver answers) or with real
+    # network; offline it went to the dead resolver on the sandbox's loopback and was stopped there.
+    reachable = {run["context_id"] for run in runs if run.get("fake_network") is not None}
+    asked_in = {}
+    for event in observations:
+        if event["operation"] == "dns_query" and event["target"]:
+            asked_in.setdefault(event["target"], set()).add(event.get("context_id"))
+
+    def receiver(names):
+        if real_network:
+            return "real_network"
+        return "fake_network" if any(asked_in.get(name, set()) & reachable for name in names) else None
+
+    token_hits = [{"dns_query": name, "receiver": receiver([name])} | found
+                  for name in queries if (found := leak(name))]
     hit_names = [item["dns_query"] for item in token_hits]
     for domain, joined in reassembled(queries).items():
         if any(q.endswith("." + domain) for q in hit_names) or not (found := leak(joined)):
             continue
         merged = [q for q in queries if q.endswith("." + domain)]
-        token_hits.append({"dns_query": f"{domain}（{len(merged)} 筆查詢合併）", "queries": merged} | found)
+        token_hits.append({"dns_query": f"{domain}（{len(merged)} 筆查詢合併）", "queries": merged,
+                           "receiver": receiver(merged)} | found)
     for run in runs:  # bytes the fake network received
         token = run["decoy"].get("canary_token")
         for record in (run.get("fake_network") or {}).get("connections", []):
@@ -414,6 +431,7 @@ def _evaluate(runs, observations):
                                    "destination": record.get("destination"),
                                    "protocol": record.get("protocol"),
                                    "request_line": record.get("request_line"), "preview": preview(data),
+                                   "receiver": "fake_network",
                                    "decoy_files": leaked_files(payload_decoded(data, token), token)})
     behaviors = []
 
@@ -435,9 +453,13 @@ def _evaluate(runs, observations):
         add("DECOY_ENCRYPTED", encrypted)
     if tampered:
         add("DECOY_TAMPERED", tampered)
-    if token_hits:
-        add("EXFIL_CONFIRMED", token_hits)
-    elif reads and (outbound or external_queries):
+    delivered = [hit for hit in token_hits if hit["receiver"]]
+    stopped = [hit for hit in token_hits if not hit["receiver"]]
+    if delivered:
+        add("EXFIL_CONFIRMED", delivered)
+    if stopped:
+        add("EXFIL_BLOCKED", stopped)
+    if not token_hits and reads and (outbound or external_queries):
         add("EXFIL_ATTEMPT", {"decoy_reads": reads, "connect": outbound, "dns_queries": external_queries})
     suspicious = []
     if reads:

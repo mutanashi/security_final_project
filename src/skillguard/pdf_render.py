@@ -52,7 +52,7 @@ class Report(FPDF):
 
     def clean(self, text):
         text = "".join(SWAP.get(ch, ch) for ch in str(text))
-        return "".join(ch if unicodedata.category(ch) not in ("Cc", "Cf") else " " for ch in text)
+        return "".join(ch if unicodedata.category(ch) not in ("Cc", "Cf", "Cs") else " " for ch in text)
 
     def grid_line(self, text, colour=INK, bold=False, indent=0, fill=None):
         """Draw text on the TUI grid, wrapping at the right margin."""

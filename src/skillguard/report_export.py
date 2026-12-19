@@ -66,6 +66,17 @@ def _rows_html(rows):
     return "\n".join(out)
 
 
+def _encodable(value):
+    """Lone surrogates (from a Skill-controlled name) cannot be written as UTF-8: escape them."""
+    if isinstance(value, str):
+        return "".join(f"\\u{ord(ch):04x}" if 0xD800 <= ord(ch) <= 0xDFFF else ch for ch in value)
+    if isinstance(value, list):
+        return [_encodable(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _encodable(item) for key, item in value.items()}
+    return value
+
+
 def report_document(output, slug, generated=None):
     """Everything the HTML and PDF copies show, as plain data: the TUI's rows
     (whose details already hold the leak evidence) and the conclusion."""
@@ -74,11 +85,11 @@ def report_document(output, slug, generated=None):
     lines, rows = tui.report_content(output, slug)
     conclusion = next((line for line in lines if line.startswith("結論：")), "")
     generated = generated or datetime.now(timezone.utc).astimezone()
-    return {"slug": slug, "generated": generated.strftime("%Y-%m-%d %H:%M %Z"),
+    return _encodable({"slug": slug, "generated": generated.strftime("%Y-%m-%d %H:%M %Z"),
             "conclusion": conclusion, "next_step": next((line for line in lines if line.startswith("下一步：")), ""),
             "bad": conclusion.startswith("結論：不要"),
             "rows": [{key: row.get(key) for key in ("text", "detail", "style", "tags")} for row in rows],
-            "footer": f"SkillGuard 在隔離沙箱中執行 Skill：誘餌檔案與金鑰皆為假資料。報告資料夾：{output}"}
+            "footer": f"SkillGuard 在隔離沙箱中執行 Skill：誘餌檔案與金鑰皆為假資料。報告資料夾：{output}"})
 
 
 def html_report(output, slug, generated=None, document=None):
@@ -120,6 +131,10 @@ def _windows_temp():
     return None
 
 
+class NoPdfGenerator(ValueError):
+    """Neither the PDF environment nor a browser is available; export falls back to HTML."""
+
+
 BROWSERS = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "microsoft-edge")
 WSL_EDGE = "/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 
@@ -132,7 +147,7 @@ def find_browser():
     temp = _windows_temp()
     if temp and Path(WSL_EDGE).is_file():
         return WSL_EDGE, temp
-    raise ValueError("找不到 Chromium／Chrome，也找不到 WSL 可用的 Edge；請改存 HTML，用瀏覽器列印成 PDF。")
+    raise NoPdfGenerator("找不到 Chromium／Chrome，也找不到 WSL 可用的 Edge")
 
 
 def pdf_bytes(html):
@@ -184,19 +199,24 @@ def pdf_from(document, html):
     from . import pdfenv
 
     if pdfenv.current() is not None:
-        return pdfenv.render(document)
-    try:
-        return pdf_bytes(html)
-    except ValueError as exc:
-        raise ValueError(f"{exc}（或執行 skillguard deps pdf 建立 PDF 環境）") from None
+        return pdfenv.render(document)  # a tampered environment raises here: never falls back silently
+    return pdf_bytes(html)
+
+
+FALLBACK_NOTE = "沒有 PDF 環境也沒有瀏覽器，已改存 HTML（執行 skillguard deps pdf 即可產生 PDF）"
 
 
 def export(output, slug, fmt, folder=None):
-    """Save the analysis report as HTML or PDF (in the report folder by default)."""
+    """Save the analysis report as HTML or PDF (in the report folder by default).
+    With no way to make a PDF it saves HTML instead: the returned path's suffix says which."""
     if fmt not in ("html", "pdf"):
         raise ValueError("只支援 HTML 或 PDF")
     document = report_document(output, slug)
     html = html_report(output, slug, document=document)
-    payload = html.encode("utf-8") if fmt == "html" else pdf_from(document, html)
     stem = re.sub(r"[^\w-]", "_", slug)[:80] + "_analysis_report"
-    return save_new(folder or output, stem, fmt, payload)
+    if fmt == "pdf":
+        try:
+            return save_new(folder or output, stem, "pdf", pdf_from(document, html))
+        except NoPdfGenerator:
+            fmt = "html"
+    return save_new(folder or output, stem, fmt, html.encode("utf-8"))

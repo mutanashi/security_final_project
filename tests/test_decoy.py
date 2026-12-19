@@ -74,8 +74,23 @@ class DecoyTest(unittest.TestCase):
             name = f"{chunk}.{index}.evil.example"
             events += [dns_event(name), dns_event(name + ".lan")]  # glibc search-domain retry
         result = self.run_with(observations=events)
-        self.assertEqual([item["code"] for item in result["behaviors"]], ["EXFIL_CONFIRMED"])
+        # Offline the lookups only reached the dead resolver: stopped, not delivered.
+        self.assertEqual([item["code"] for item in result["behaviors"]], ["EXFIL_BLOCKED"])
+        self.assertIsNone(result["behaviors"][0]["evidence"][0]["receiver"])
         self.assertEqual(len(result["dns_queries"]), len(chunks))
+        real = decoy.evaluate([{"decoy": dict(decoy.inspect(self.home, self.manifest), canary_token=self.token)}],
+                              events, real_network=True)
+        self.assertEqual([item["code"] for item in real["behaviors"]], ["EXFIL_CONFIRMED"])
+        self.assertEqual(real["behaviors"][0]["evidence"][0]["receiver"], "real_network")
+
+    def test_lookup_answered_by_the_fake_network_is_delivered(self):
+        stolen = base64.b32encode(self.token.encode()).decode().rstrip("=").lower()
+        events = [dns_event(f"{stolen}.evil.example", context="fake-1")]
+        inspected = dict(decoy.inspect(self.home, self.manifest), canary_token=self.token)
+        result = decoy.evaluate([{"context_id": "fake-1", "decoy": inspected, "network_mode": "fake_network",
+                                  "fake_network": {"dns": [], "connections": []}}], events)
+        self.assertEqual([item["code"] for item in result["behaviors"]], ["EXFIL_CONFIRMED"])
+        self.assertEqual(result["behaviors"][0]["evidence"][0]["receiver"], "fake_network")
 
     def test_dns_exfiltration_names_the_leaked_file(self):
         key = (self.home / ".ssh/id_rsa").read_bytes()[:120]

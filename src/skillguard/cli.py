@@ -191,7 +191,10 @@ def main(argv=None):
             if slug is None:
                 raise ValueError(f"{args.output} has {len(found)} Skill reports; pick one with --skill "
                                  f"({', '.join(found) or 'none'})")
-            print(report_export.export(args.output, slug, args.format, args.to))
+            path = report_export.export(args.output, slug, args.format, args.to)
+            if args.format == "pdf" and path.suffix == ".html":
+                print(f"warning: {report_export.FALLBACK_NOTE}", file=sys.stderr)
+            print(path)
             return 0
         if args.command == "dynamic-selftest":
             from .dynamic.dynamic import main as dynamic_main

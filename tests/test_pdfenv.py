@@ -27,12 +27,11 @@ class PdfEnvironmentTest(unittest.TestCase):
         self.assertIn(pdfenv.FONT_COMMIT, pdfenv.FONT_BASE)
         self.assertNotIn("/main/", pdfenv.FONT_BASE)
 
-    def test_without_environment_or_browser_the_error_names_both_ways_out(self):
-        with mock.patch.object(pdfenv, "current", return_value=None), \
-                mock.patch.object(report_export.shutil, "which", return_value=None), \
-                mock.patch.object(report_export, "_windows_temp", return_value=None):
-            with self.assertRaisesRegex(ValueError, "deps pdf"):
-                report_export.pdf_from(DOCUMENT, "<html></html>")
+    def test_requirements_pin_every_package_by_hash(self):
+        lines = pdfenv.requirements_text().splitlines()
+        self.assertEqual(len(lines), len(pdfenv.WHEELS))
+        for line in lines:
+            self.assertRegex(line, r"^[a-z0-9]+==[0-9.]+( --hash=sha256:[0-9a-f]{64})+$")
 
     @unittest.skipUnless(pdfenv.current(), "PDF environment not built (skillguard deps pdf)")
     def test_renders_cjk_report_in_the_isolated_environment(self):

@@ -24,6 +24,7 @@ import shutil
 import tempfile
 
 from .stdenv import declared_requirements as _declared, module_sources
+from .. import assessment
 from . import decoy, deps
 from .permissions import build_dynamic_report, mark_incidental
 from .sandbox import public_target, run_skill_context
@@ -40,6 +41,7 @@ VERDICT_LABELS = {
     "blocked": "嘗試越界，已全部被擋下",
     "exceeded": "超出核准範圍且成功",
     "exfiltrated": "未超出核准範圍，但確認把誘餌資料送出",
+    "malicious_contained": "未超出核准範圍；有惡意行為（例如嘗試外送誘餌資料），但被沙箱攔下",
     "not_run": "沒有成功執行任何步驟，無法判斷",
 }
 
@@ -103,7 +105,11 @@ def judge(report, granted, restrict):
         code = entry["permission"]
         if code in granted:
             continue
-        items = [item for item in entry["observations"] if item.get("phase", "during") != "pre"]
+        # Interpreter/runtime reads, the Skill reading its own files and the interpreter opening its
+        # working directory are not the Skill using a permission (as in the analysis report).
+        items = [item for item in entry["observations"] if item.get("phase", "during") != "pre"
+                 and not assessment.is_exempt(code, item)
+                 and not (code == "FILE_READ" and item.get("target") == "/workspace")]
         if not items:
             continue
         acted = [item for item in items if item.get("operation") not in NOT_COMMUNICATION]
@@ -208,8 +214,10 @@ def profile_verify(skill, output, slug, decisions, strace="strace", deps_mode="o
         verdict = "not_run"
     elif any(v["succeeded"] for v in violations):
         verdict = "exceeded"
-    elif decoy_verdict == "malicious":
+    elif any(item["code"] == "EXFIL_CONFIRMED" for item in (report.get("decoy") or {}).get("behaviors", [])):
         verdict = "exfiltrated"
+    elif decoy_verdict == "malicious":
+        verdict = "malicious_contained"
     elif violations:
         verdict = "blocked"
     else:

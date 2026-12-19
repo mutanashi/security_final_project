@@ -48,11 +48,17 @@ class ReportExportTest(unittest.TestCase):
             path = report_export.export(self.folder, "demo", "pdf")
         self.assertTrue(path.read_bytes().startswith(b"%PDF-"))
 
-    def test_no_browser_says_to_save_html(self):
+    def test_no_generator_saves_html_instead(self):
         with mock.patch.object(report_export.shutil, "which", return_value=None), \
                 mock.patch.object(report_export, "_windows_temp", return_value=None):
-            with self.assertRaisesRegex(ValueError, "HTML"):
-                report_export.export(self.folder, "demo", "pdf")
+            path = report_export.export(self.folder, "demo", "pdf")
+        self.assertEqual(path.suffix, ".html")
+
+    def test_lone_surrogate_from_a_skill_does_not_break_the_html(self):
+        rows = [{"text": "目標 \ud800bad", "detail": ["\udcff"], "style": "", "tags": []}]
+        with mock.patch("skillguard.tui.report_content", return_value=(LINES, rows)):
+            path = report_export.export(self.folder, "demo", "html")
+        self.assertIn("\\ud800", path.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

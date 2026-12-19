@@ -735,6 +735,7 @@ def analysis_lines(output, slug):
             "blocked": "它會嘗試做你沒核准的事；在收緊的沙箱裡都被擋下。只建議在同樣的限制下使用。",
             "exceeded": "它在沒核准的範圍內成功做了事：不要使用，並檢查上方證據。",
             "exfiltrated": "即使在你核准的範圍內，它仍把誘餌資料送出：不要使用。",
+            "malicious_contained": "它有惡意行為，這一輪被沙箱攔下；攔得住不代表可以安全使用：不要使用。",
             "not_run": "驗證時沒有成功執行任何步驟，無法下結論。",
         }[verification["verdict"]]
     # The strongest finding decides: a contained Skill is not thereby a safe one.
@@ -742,7 +743,7 @@ def analysis_lines(output, slug):
     if behavior.get("verdict") == "malicious":
         conclusion = ("不要使用：掃描時已確認惡意行為。"
                       + ("驗證只說明收緊後的沙箱擋得住它，不代表可以安全使用。" if verdict in ("blocked", "within_scope") else ""))
-    elif verdict not in ("exceeded", "exfiltrated") and review["recommended_action"] == "do_not_use":
+    elif verdict not in ("exceeded", "exfiltrated", "malicious_contained") and review["recommended_action"] == "do_not_use":
         conclusion = "靜態分析建議不要使用，請人工複核後再決定。" + (f"（驗證：{verification['verdict_label']}）" if verification else "")
     from . import report_view
     breached = [item["label"] for item in report_view.rounds(folder, slug) if report_view.breaches(item["report"])]
@@ -787,7 +788,8 @@ def next_step(review, verification):
     if verification is None:
         return "在權限審查儲存決定，進入核准範圍驗證。"
     verdict = verification["verdict"]
-    if (review.get("behavior") or {}).get("verdict") == "malicious" or verdict in ("exceeded", "exfiltrated"):
+    if ((review.get("behavior") or {}).get("verdict") == "malicious"
+            or verdict in ("exceeded", "exfiltrated", "malicious_contained")):
         return "結束。已確認惡意或越界成功，放行更多權限只會更危險。"
     if verdict == "within_scope":
         return "結束。照這份核准使用即可；要縮小範圍可按 r 把項目改回不核准後再驗證一次。"
@@ -870,7 +872,9 @@ def report_screen(screen, state, slug):
             put(screen, height - 2, 0, f"正在產生 {fmt.upper()}…", curses.A_BOLD)
             screen.refresh()
             try:
-                message = f"已存成 {report_export.export(state.output, slug, fmt)}"
+                path = report_export.export(state.output, slug, fmt)
+                message = (f"{report_export.FALLBACK_NOTE}：{path}" if path.suffix == ".html" and fmt == "pdf"
+                           else f"已存成 {path}")
             except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError) as exc:
                 message = f"{fmt.upper()} 匯出失敗：{exc}"
         elif key == curses.KEY_PPAGE:
@@ -927,7 +931,7 @@ def behavior_lines(behavior):
                              + (f"（熵 {entry['entropy_after']} bits/byte）" if entry.get("entropy_after") else ""))
             if len(evidence) > 8:
                 lines.append(f"  …共 {len(evidence)} 個檔案")
-        elif item["code"] == "EXFIL_CONFIRMED":
+        elif item["code"] in ("EXFIL_CONFIRMED", "EXFIL_BLOCKED"):
             for entry in evidence:
                 lines += exfil_lines(entry)
         else:
@@ -948,6 +952,10 @@ def exfil_lines(entry):
         where = entry.get("connection") or entry.get("destination") or "?"
         lines = [f"  經連線傳送：{safe(where)}　{safe(entry.get('protocol') or '')}"
                  f"　{safe(entry.get('request_line') or '')}".rstrip("　")]
+    where = {"real_network": "⚠ 經真網路送出主機",
+             "fake_network": "送達 SkillGuard 的假接收端（假連網，沒有離開主機）"}.get(entry.get("receiver"))
+    if "receiver" in entry:
+        lines.append("  結果：" + (where or "被沙箱攔下：只送到沙箱內沒人接聽的假 DNS，沒有送達任何接收端"))
     if "decoy_files" not in entry:
         return lines + ["  （這份報告是舊版，沒有記錄送出了哪些資料；重新掃描就會列出）"]
     files = entry["decoy_files"]
@@ -970,7 +978,7 @@ def dynamic_status_label(review):
     return DYNAMIC_STATUS.get(review["dynamic_status"], review["dynamic_status"])
 
 
-NETWORK_CODES = {"EXFIL_ATTEMPT", "DNS_LOOKUP"}
+NETWORK_CODES = {"EXFIL_ATTEMPT", "EXFIL_BLOCKED", "DNS_LOOKUP"}
 
 
 def wants_network(review):

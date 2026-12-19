@@ -30,9 +30,22 @@ SINKHOLE_LOG = "/run/skillguard/sinkhole.log"
 POST_WINDOW_SECONDS = 3.0
 PR_SET_CHILD_SUBREAPER = 36
 DEVICE_READS = ("/dev/zero", "/dev/random", "/dev/urandom")
-# With an exec allowlist only these run (the ELF loader is opened for execution too).
-INTERPRETERS = ("/usr/bin/python3", "/usr/bin/node", "/bin/bash", "/bin/sh",
-                "/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1")
+# With an exec allowlist only the entrypoint's own interpreter runs, plus the ELF loader
+# (opened for execution too). A Python or Node Skill gets no shell: /bin/sh is allowed
+# only when the entrypoint is itself a shell script.
+LOADERS = ("/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1")
+
+
+def entry_interpreters(entrypoint):
+    """What may run under an exec allowlist for this entrypoint."""
+    suffix = Path(entrypoint).suffix
+    if suffix == ".py":
+        own = ("/usr/bin/python3",)
+    elif suffix in NODE_SUFFIXES:
+        own = ("/usr/bin/node",)
+    else:
+        own = ("/bin/bash", "/bin/sh")
+    return own + LOADERS
 
 
 def shell_for(script):
@@ -88,7 +101,8 @@ def main():
             rules.append((path.resolve(), rights))
     if allowlist:
         rules.extend((Path(name).resolve(), READ_FILE | EXECUTE)
-                     for name in dict.fromkeys(str(Path(n).resolve()) for n in INTERPRETERS if Path(n).exists()))
+                     for name in dict.fromkeys(str(Path(n).resolve()) for n in entry_interpreters(entrypoint)
+                                               if Path(n).exists()))
     staged = bool(options.get("staged"))
     if staged:
         # Staged runs keep the Skill's folder, /usr/local and the home between runs and

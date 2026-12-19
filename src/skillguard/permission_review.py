@@ -112,9 +112,10 @@ def _width(text):
 
 def safe(text):
     """Make report text from an untrusted Skill safe to draw: control and format
-    characters (newlines, bidi overrides, zero-width) are shown as escapes."""
+    characters (newlines, bidi overrides, zero-width) and lone surrogates, which
+    cannot even be encoded, are shown as escapes."""
     text = str(text)
-    return "".join(f"\\u{ord(ch):04x}" if unicodedata.category(ch) in {"Cc", "Cf"} else ch
+    return "".join(f"\\u{ord(ch):04x}" if unicodedata.category(ch) in {"Cc", "Cf", "Cs"} else ch
                    for ch in text)
 
 
