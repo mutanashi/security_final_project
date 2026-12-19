@@ -857,7 +857,7 @@ def report_screen(screen, state, slug):
         if message:
             put(screen, height - 2, 0, message, curses.A_BOLD)
         put(screen, height - 1, 0, "↑↓ 選擇  Enter 這是什麼（科普與各輪證據）  t 全文  h 存 HTML  p 存 PDF  "
-            "r 調整核准再跑一輪  Esc 結束並回主選單", curses.A_DIM)
+            "d 產生 Docker 執行指令  r 調整核准再跑一輪  Esc 結束並回主選單", curses.A_DIM)
         screen.refresh()
         key = screen.get_wch()
         message = ""
@@ -877,6 +877,8 @@ def report_screen(screen, state, slug):
                            else f"已存成 {path}")
             except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError) as exc:
                 message = f"{fmt.upper()} 匯出失敗：{exc}"
+        elif key in ("d", "D"):
+            message = docker_command(screen, state, slug)
         elif key == curses.KEY_PPAGE:
             cursor = max(0, cursor - 5)
         elif key == curses.KEY_NPAGE:
@@ -889,6 +891,31 @@ def report_screen(screen, state, slug):
             return "review"
         elif key in ("\x1b", "q"):
             return "done"
+
+
+DOCKER_INTRO = [
+    "為什麼要用 Docker 跑：",
+    "  有些惡意 Skill 會偵測自己是不是在分析環境裡（被追蹤、在沙箱或容器中），偵測到就裝乖。",
+    "  SkillGuard 沒看到惡意行為，不代表到了你的電腦上也不會有；實際使用時也要隔離。",
+    "  下面的指令依這份報告的核准決定產生：沒核准的網路、寫檔、金鑰、環境變數、執行程式，容器裡都不給。",
+    ""]
+
+
+def docker_command(screen, state, slug):
+    """Show and save a `docker run` script for the approved scope; returns the status line."""
+    from . import docker_run
+
+    skill = state.target if state.target and state.slug() == slug else None
+    try:
+        path, text = docker_run.save(state.output, slug, skill)
+    except docker_run.DoNotRun as exc:
+        pager(screen, "Docker 執行指令", [str(exc)])
+        return "不產生 Docker 指令：掃描已確認惡意"
+    except (OSError, ValueError) as exc:
+        return f"產生 Docker 指令失敗：{exc}"
+    pager(screen, "Docker 執行指令", [*DOCKER_INTRO, f"已存成 {path}（sh {path.name} <參數> 執行）", "",
+                                      *text.splitlines()])
+    return f"已存成 {path}"
 
 
 VERIFY_EXPLAIN = [

@@ -50,3 +50,14 @@ class WhereItLandedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DecoyDetailTest(unittest.TestCase):
+    def test_attempt_evidence_is_a_dict_and_still_renders(self):
+        found = [{"label": "R1掃描"}]
+        hits = [{"code": "EXFIL_ATTEMPT", "label": "讀取誘餌後嘗試外送",
+                 "evidence": {"decoy_reads": ["/home/user/.ssh/id_rsa"], "connect": ["203.0.113.10:80"],
+                              "dns_queries": []}}]
+        lines = report_view._decoy_detail("EXFIL_ATTEMPT", hits[0], found, hits, [], "behaviors")
+        self.assertTrue(any("/home/user/.ssh/id_rsa" in line for line in lines))
+        self.assertTrue(any("203.0.113.10:80" in line for line in lines))

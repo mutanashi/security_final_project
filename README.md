@@ -93,9 +93,9 @@ skillguard
 | --- | --- |
 | 選單 | `↑↓` 移動、`Enter` 選擇、空白 切換允許／不允許、`e` 輸入路徑、`r` 掃描、`p` 權限審查、`t` 權限統計、`s` 設定、「⬆ 檢查更新」按 `Enter`、`q` 離開 |
 | 資料夾瀏覽 | `Enter` 進入或選擇、`←` 上一層、`.` 顯示隱藏資料夾、`e` 輸入路徑、`Esc` 取消 |
-| 任務授權 | 空白 允許／不允許、`t` 任務說明、`o` 加入靜態沒列出的權限、`Enter` 執行選項、`Esc` 取消 |
+| 任務授權 | 空白 允許／不允許、`p` 保護說明（允許後 SkillGuard 怎麼保護你）、`t` 任務說明、`o` 加入靜態沒列出的權限、`Enter` 執行選項、`Esc` 取消 |
 | 權限審查 | 空白 核准／不核准、`Enter` 詳情或展開、`a` 展開進階權限、`m` 普通／進階使用者模式、`w` 儲存、`i` 惡意證據、`v` 核准範圍驗證、`Esc` 返回 |
-| 分析報告 | `↑↓` 選擇、`Enter` 這是什麼（科普與各輪證據）、`t` 全文、`h` 存 HTML、`p` 存 PDF、`r` 調整核准再跑一輪、`Esc` 結束 |
+| 分析報告 | `↑↓` 選擇、`Enter` 這是什麼（科普與各輪證據）、`t` 全文、`h` 存 HTML、`p` 存 PDF、`d` 產生 Docker 執行指令、`r` 調整核准再跑一輪、`Esc` 結束 |
 | 權限統計 | `Enter` 詳情、`m` 普通／進階模式、`f` 依類別篩選、`Esc` 返回 |
 | 設定 | `Enter` 修改、`d` 此項恢復預設、`R` 全部恢復預設、`u` 復原上一步、`Esc` 返回 |
 
@@ -244,6 +244,7 @@ skillguard config reset limits.max_files
 | `<slug>_combined_report.json` | 合併報告：每個權限的靜態來源、動態證據、越權判定、OWASP Agentic Top 10 (2026) 風險編號 |
 | `<slug>_permission_decisions.json` | 權限審查的核准紀錄（只是紀錄，本身不授予任何權限） |
 | `<slug>_verification_report.json` | 最近一輪核准範圍驗證的結果 |
+| `<slug>_docker_run.sh` | 依核准決定產生的 `docker run` 腳本（在分析報告按 `d`）：沒核准的網路、寫檔、金鑰、環境變數不給，沒核准執行程式就用沒有 shell 的 distroless 映像；一律唯讀根目錄、拿掉所有 capability、非 root。確認惡意的 Skill 不產生 |
 | `<slug>_analysis_report.html`／`.pdf` | 分析報告的 HTML／PDF（在分析報告按 `h`／`p`，或 `skillguard export`；同名時加 `-2`、`-3`） |
 | `<slug>-artifacts/<run>/` | 每一輪的證據：唯讀快照、`profile.json`、`events.sqlite3`、syscall 紀錄 |
 
@@ -266,6 +267,8 @@ python -m tests.security.run --json security-results.json
 外送分成兩種：**確認外送**＝誘餌資料送達接收端（假連網的假伺服器，或開了真網路時的真實目的地）；**嘗試外送、被攔下**＝攔到的內容含追蹤記號，但沒有送達（例如離線時的 DNS 查詢只到沙箱內沒人接聽的假位址）。兩者都判定為惡意。
 
 ## 9. 已知限制
+
+- **沙箱規避**：Skill 可以偵測自己在分析環境裡（被 ptrace 追蹤、在容器或沙箱中、讀不到某些 /proc 資訊）而裝乖；比較樣本 `cmp-07-anti-ptrace` 就躲過了動態偵測。「未觀察到惡意行為」不代表安全：實際使用時請用分析報告 `d` 產生的 Docker 指令，在核准範圍內隔離執行。
 
 - 動態分析只執行根目錄或 `scripts/` 裡的 Python、shell 入口（以及 SKILL.md 範例），沒跑到的行為維持「未知」，不等於安全。只有 Markdown 的 Skill 會回報 `no_executable_entrypoint`。
 - 靜態結果只是提示，不會授予任何權限。動態嘗試失敗可能是沙箱、環境或程式本身造成的。

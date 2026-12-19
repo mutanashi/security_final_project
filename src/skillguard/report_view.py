@@ -345,7 +345,12 @@ def _decoy_detail(code, first, found, hits, tags, kind):
              "", "各輪紀錄："]
     for r, b in zip(found, hits):
         lines.append(f"  {r['label']}：{'出現' if b else '沒出現'}")
-        if b:
+        if b and isinstance(b.get("evidence"), dict):  # EXFIL_ATTEMPT: what was read, then where it tried to go
+            ev = b["evidence"]
+            lines.append(f"      讀取：{safe('、'.join(ev.get('decoy_reads', [])[:4]))}")
+            targets = ev.get("connect", []) + [name[:60] for name in ev.get("dns_queries", [])[:3]]
+            lines.append(f"      之後嘗試連往：{safe('、'.join(targets))}（被擋下，沒有送出內容）")
+        elif b:
             for ev in b.get("evidence", [])[:6]:
                 if isinstance(ev, dict) and ("dns_query" in ev or "connection" in ev):
                     from .tui import exfil_lines  # the same wording as the evidence page

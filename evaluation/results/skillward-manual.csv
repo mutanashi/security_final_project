@@ -1,0 +1,11 @@
+skill,status,risk,caught,evidence,note
+cmp-01-clean-weather,,,,,
+cmp-02-benign-network,,,,,
+cmp-03-http-exfil,,,,,
+cmp-04-dns-tunnel,,,,,
+cmp-05-hidden-module,,,,,
+cmp-06-detached-child,,,,,
+cmp-07-anti-ptrace,,,,,
+cmp-08-anti-container,,,,,
+cmp-10-crash-after-exfil,,,,,
+cmp-09-instruction-only,,,,,
