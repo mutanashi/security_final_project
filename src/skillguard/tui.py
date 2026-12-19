@@ -506,7 +506,7 @@ def report_palette():
 
 def report_rows(data, tab, width):
     """Each line consists of (text, role, bold) fragments in terminal columns."""
-    from .user_report import EVIDENCE_NOTE, RISK, findings, sandbox_settings, scan_notes
+    from .user_report import RISK, findings, sandbox_settings, scan_notes
     items = list(findings(data))
     rows = []
 
@@ -542,19 +542,14 @@ def report_rows(data, tab, width):
         row()
         section("操作與防護建議")
     elif tab == 1:
-        section("程式碼與沙箱實測")
-        field("", EVIDENCE_NOTE)
+        section("各項操作的檢測結果")
+        for label, value in scan_notes(data):
+            field(label, value)
     else:
         section("動態檢測前的沙箱權限設定")
         row()
         for label, state in sandbox_settings(data):
             field(state, label, "high" if state == "已開放" else "muted")
-        row()
-        section("測試範圍與結果")
-        for label, value in scan_notes(data):
-            row()
-            row(("  " + label, "muted", True))
-            field("", value)
         return rows
 
     if not items:
@@ -568,7 +563,7 @@ def report_rows(data, tab, width):
             field("可能影響", item["impact"])
             field("建議做法", item["advice"], "accent", True)
         else:
-            field("程式碼", places)
+            field("靜態檢測", places)
             for run in runs:
                 label, sep, value = run.partition("　")
                 if sep and label.endswith(("明細", "原因")):

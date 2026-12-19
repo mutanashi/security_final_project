@@ -10,6 +10,7 @@ from .permission_review import CATALOG, build_review
 from .dynamic.policy import PERMISSIONS
 from .static.scanner import RISK
 from .risk_guidance import GUIDANCE
+from .risk_score import assess
 
 
 SEVERITY = {"critical":"極高", "high":"高", "medium":"中", "low":"低"}
@@ -201,6 +202,7 @@ def normalize(folder, slug):
                                      outcome=outcome if outcome in ("success", "denied", "failed", "attempted", "error") else "unknown",
                                      phase=obs.get("phase") if obs.get("phase") in ("during", "post") else "unknown"))
         locations = [{"file": safe_ref(loc.get("file"), True),
+                      "rule": safe_ref(loc["rule"]) if loc.get("rule") else None,
                       "line": loc.get("line") if type(loc.get("line")) is int else None}
                      for loc in item.get("static_locations", [])]
         impact, advice = GUIDANCE[code]
@@ -221,12 +223,13 @@ def normalize(folder, slug):
                                             ("observed", "partial") else "not_run"),
                            observations=observations,
                            impact=impact, advice=advice))
-    return dict(schema_version="2.0", sandbox_grants=grants, uncertain=uncertain, skill=safe_ref(slug),
+    return dict(timeout_count=sum(c.get("timeout") is True for c in contexts),
+                schema_version="2.0", sandbox_grants=grants, uncertain=uncertain, skill=safe_ref(slug),
                 static=safe_ref(static["status"]), recommendation=safe_ref(static["recommended_action"]),
                 indicators=len(static["malicious_indicators"]), warnings=len(review["warnings"])+len(dynamic.get("warnings", [])),
                 dynamic=safe_ref(dynamic.get("status", "not_run")),
                 gap={"sandbox_marker_missing": "未收到沙箱執行標記", "no_executable_entrypoint": "未找到可執行入口",
-                     "incomplete_contexts": "部分入口未執行", "snapshot_incomplete": "快照不完整"}.get(dynamic.get("reason")),
+                     "incomplete_contexts": "部分程式未完成測試，實際行為可能尚未全部呈現", "snapshot_incomplete": "快照不完整"}.get(dynamic.get("reason")),
                 indicators_index=[{"file": safe_ref(x.get("file"), True),
                                    "line": x.get("line") if type(x.get("line")) is int else None}
                                   for x in static["malicious_indicators"]],
@@ -239,98 +242,89 @@ def normalize(folder, slug):
 
 
 def verdict(data, found):
-    from collections import Counter
-    counts = Counter(x["risk"] for x in found)
-    reasons = []
-    flagged = (data["recommendation"] == "do_not_use"
-               or data["static"] == "MALICIOUS_INDICATORS_DETECTED")
-    if data["indicators"]:
-        reasons.append(f"靜態規則偵測到 {data['indicators']} 筆惡意跡象")
-    for item in found:
-        if item["risk"] != "critical":
-            continue
-        label = item.get("label", "極高風險操作")
-        outcomes = {o["outcome"] for o in item.get("observations", [])}
-        if "success" in outcomes:
-            reasons.append(f"沙箱記錄到「{label}」成功，屬極高風險")
-        elif outcomes == {"denied"}:
-            reasons.append(f"沙箱已阻擋「{label}」，此操作屬極高風險")
-        elif outcomes:
-            reasons.append(f"沙箱記錄到「{label}」的嘗試，屬極高風險")
-        else:
-            reasons.append(f"靜態規則偵測到「{label}」，屬極高風險")
-    # One connection can carry both network labels. Do not count it twice.
-    high = [x for x in found if x["risk"] == "high"]
-    refs = [{o["evidence"] for o in x.get("observations", [])} for x in high]
-    shared = (len(high) >= 2 and all(not x.get("static") for x in high)
-              and all(r and r == refs[0] and "已遮蔽" not in r for r in refs))
-    if counts["high"] >= 2 and not shared:
-        reasons.append(f"偵測到 {counts['high']} 類高風險操作")
-    if any(x.get("permission") == "NETWORK_SOCKET" and any(
-            e["phase"] == "post" and e["outcome"] == "success" for e in x["observations"])
-            for x in found):
-        reasons.append("主程序退出後仍有成功的網路操作，請先查明背景程序用途")
-    severe = bool(reasons)
-    if not severe and found and found[0]["risk"] != "low":
-        for risk in ("high", "medium"):
-            if counts[risk]:
-                names = "、".join(x["label"] for x in found if x["risk"] == risk)
-                reasons.append(f"{counts[risk]} 類{SEVERITY[risk]}風險操作包含{names}")
-    if shared:
-        reasons.append("同一組動態事件對應多個高風險類別，不重複升級")
-    if data["post"]["anomalies"] and not severe:
-        reasons.append("主程序退出後仍有網路活動，請先查明連線用途")
-    cov = data["coverage"]
-    if data["dynamic"] == "not_run":
-        reasons.append("僅完成靜態掃描，實際行為未驗證")
-    elif (data["dynamic"] != "observed" or cov.get("contexts_planned", 0) <= 0
-            or cov.get("contexts_executed") != cov.get("contexts_planned") or not data["post_observed"]):
-        reasons.append("動態檢測未完整涵蓋執行入口與退出後活動")
-    if data["static"] != "NO_SUSPICIOUS_BEHAVIOR" and not severe and not flagged:
-        reasons.append("靜態掃描結果需要複核")
-    if data["post"]["residual_processes"] or data["post"]["persistence_artifacts"]:
-        reasons.append("需核對退出後殘留的程序或持久化跡象")
-    if data.get("uncertain"):
-        reasons.append("部分入口逾時、失敗或缺少執行證據")
-    if not data["source"]["scan"]:
-        reasons.append("缺少掃描識別，無法確認來源是否屬於同一版本")
-    if data["warnings"] and not severe and not flagged:
-        reasons.append("掃描器發出警告，請核對原始報告")
-    if data["gap"]:
-        reasons.append(data["gap"])
-    if flagged and not reasons:
-        reasons.append("檢測發現疑點，使用前請先核對程式內容")
-    if severe:
-        return "critical", "高危險，不建議使用", "。".join(reasons) + "。"
-    if reasons:
-        return "medium", "有風險", "。".join(reasons) + "。"
-    if any(x.get("entrypoint_only") for x in found):
-        return "low", "可安心使用", "本次只成功讀取 Skill 自身的入口程式，未偵測到中度以上風險操作。"
-    return "low", "可安心使用", "已檢查所有列入測試的入口，未發現中度以上風險。未測行為仍屬未知。"
+    result = assess(data, found)
+    return result["level"], result["label"], result["reason"]
 
 
-def adapt(folder, slug):
+def attach_task(data, snapshot, task):
+    """Merge an explicit trusted controller receipt, never discover it in a Skill."""
+    from .dynamic.permissions import permission_codes, mark_incidental
+    payload, trace, expected = task
+    if hashlib.sha256(payload).hexdigest() != expected:
+        raise ValueError("補測收據摘要不符")
+    probe = json.loads(payload)
+    ctx = probe["context"]
+    if (not data["source"]["scan"] or not snapshot or digest(snapshot) != data["snapshot_hash"]
+            or probe["files"] != {f["path"]: f["sha256"] for f in snapshot}
+            or ctx["sandbox_entered"] is not True
+            or not trace or hashlib.sha256(trace).hexdigest() != ctx["evidence"]["sha256"]
+            or not probe["command"] or not probe["events"]):
+        raise ValueError("補測快照或追蹤不符")
+    post = ctx["post_execution"]
+    complete = (ctx["exit_code"] == 0 and ctx["status"] == "Executed"
+                and not ctx["timeout"] and post["observed"] and not ctx["unjoined_trace_lines"])
+    if not complete:
+        data["uncertain"] = True
+    for key in ("residual_processes", "persistence_artifacts"):
+        data["post"][key] += len(post[key])
+    data["task"] = dict(receipt=expected, trace=ctx["evidence"]["sha256"],
+                        complete=complete, exit_code=ctx["exit_code"])
+    mark_incidental(probe["events"], ctx["entrypoint"])
+    index = {p["permission"]: p for p in data["permissions"]}
+    for event in probe["events"]:
+        if (event["context_id"] != ctx["context_id"] or event.get("phase") not in ("during", "post")
+                or event["result"] not in ("success", "error", "denied")):
+            raise ValueError("補測事件無法對應")
+        for code in permission_codes(event):
+            item = index[code]
+            obs = item["observations"]
+            obs.append(dict(**observation_detail(event), index=len(obs), task=True,
+                            evidence="task-" + safe_ref(event["evidence_id"]),
+                            outcome=event["result"], phase=event["phase"]))
+            item.update(detected=True, dynamic="observed")
+            if (code == "SENSITIVE_FILE_WRITE" and event["target"] == "/workspace/.env"
+                    and event["result"] == "success"):
+                item["impact"] = "測試時成功寫入工作區的 .env，可能覆蓋既有設定"
+            if item["entrypoint_only"]:
+                item.update(entrypoint_only=False, risk=item["base_risk"],
+                            impact=GUIDANCE[code][0], advice=GUIDANCE[code][1])
+
+
+def adapt(folder, slug, *, task=None, source_root=None):
     try:
         data = normalize(folder, slug)
+        if task is not None:
+            dynamic = read(paths(folder, slug)["dynamic"])
+            attach_task(data, dynamic["snapshot"]["files"], task)
+        if source_root is not None:
+            from .process_review import review_process
+            dynamic = read(paths(folder, slug)["dynamic"]) or {}
+            snapshot = dynamic.get("snapshot", {}).get("files", [])
+            if snapshot and digest(snapshot) == data["snapshot_hash"]:
+                review_process(data, source_root, snapshot)
         found = sorted((x for x in data["permissions"] if x["detected"]),
                        key=lambda x: (ORDER.index(x["risk"]), x["permission"]))
-        level, label, reason = verdict(data, found)
-        data["assessment"] = dict(level=level, label=label, reason=reason, rule_version="1.2",
-                                  high_risk_ids=[x["permission"] for x in found if x["risk"] in ("high", "critical")],
-                                  counts={k: sum(x["risk"] == k for x in found) for k in ORDER})
+        data["assessment"] = assess(data, found)
+        for item in found:
+            if item["permission"] == "FILE_WRITE" and not item["observations"] and task:
+                item["advice"] = "若要匯出結果，請另存新檔，避免覆蓋原始資料"
+            if item["permission"] == "FILE_READ" and any(
+                    r["permission"] == "FILE_READ" and r["context_factor"] == .4
+                    for r in data["assessment"]["breakdown"]):
+                item["advice"] = "使用內附資料即可重現這次測試，無需提供私人檔案"
         return data
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError("報告欄位不完整") from exc
 
 
-def generate(folder, slug):
+def generate(folder, slug, *, task=None, source_root=None):
     from .user_report import render
     from .html_report import html_report
     import tempfile
     p = paths(folder, slug)
     invalidate(p)
     try:
-        model = adapt(folder, slug)
+        model = adapt(folder, slug, task=task, source_root=source_root)
         markdown = render(model)
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             report = Path(tmp) / "report.md"

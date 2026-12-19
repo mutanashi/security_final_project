@@ -205,4 +205,4 @@ describes the static report.
 相依套件：`--deps offline|download` 從隔離套件庫 `deps/` 安裝 `requirements.txt`，不使用主機的 Python 套件；`skillguard deps list|clean` 管理套件庫。
 設定：`skillguard config show|set|reset|undo` 或在選單按 `s`；`d` 單項恢復預設、`R` 全部恢復、`u` 復原上一步。
 互動選單：啟用環境後直接執行 `skillguard`（不加參數），操作方式見上方「Open the terminal menu (TUI) / 開啟 TUI」。動態報告保留遭拒的嘗試，未測到的行為維持未知。
-檢測結果：掃描後自動顯示風險判斷，按 `p` 選擇既有報表或內建範例，Enter 預覽。按 `d` 開啟下載區，`h` 匯出 HTML、`p` 匯出 PDF、`e` 更改下載位置。以 `skillguard report output/example` 離線重建報表，詳見[使用說明](docs/POLICY_REPORT.md)。
+檢測結果：掃描後自動顯示風險判斷，按 `p` 選擇既有報表，Enter 預覽。按 `d` 開啟下載區，`h` 匯出 HTML、`p` 匯出 PDF、`e` 更改下載位置。以 `skillguard report output/example` 離線重建報表，詳見[使用說明](docs/POLICY_REPORT.md)。

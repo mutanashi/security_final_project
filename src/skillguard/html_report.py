@@ -1,7 +1,7 @@
 """Self-contained, printable severity and evidence tables."""
 from html import escape
 
-from .user_report import EVIDENCE_NOTE, FOOTER, RISK, findings, ranked, sandbox_settings, scan_notes
+from .user_report import FOOTER, RISK, findings, ranked, sandbox_settings, scan_notes
 
 CSS = """
 *{box-sizing:border-box}body{margin:0;background:#eef2f5;color:#192f42;font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
@@ -38,7 +38,15 @@ h3{margin:0 0 6px;font-size:16px}h3 em{font-size:13px;margin-left:12px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;font-size:14px;margin:8px 0}
 dt{color:#50657a}dd{margin:0;overflow-wrap:anywhere}.notes{padding-top:12px;border-top:1px solid #dfe6eb}
 
-@media print{.settings{break-inside:avoid}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
+.locations{list-style:none;margin:0;padding:0}
+.locations li{display:flex;align-items:baseline;gap:12px;padding:2px 0}
+.locations code{font-size:13px;color:#28445d;overflow-wrap:anywhere}
+.locations span{white-space:nowrap;font-size:12px;color:#526b80}
+.more summary{cursor:pointer;color:#00695e;font-weight:600;padding:4px 0;width:fit-content}
+.more summary:hover{text-decoration:underline}
+.more .hide,.more[open] .show,.print-count{display:none}
+.more[open] .hide{display:inline}
+@media print{section{margin-bottom:16px}.finding{margin:8px 0;padding:8px 14px}dl{font-size:13px;margin:5px 0}footer{padding:6px 0}.more{display:none}.print-count{display:block;color:#526b80}.settings{break-inside:avoid}body,main{margin:0;background:white;box-shadow:none}*{print-color-adjust:exact}article{padding:12px 0}
 section{overflow:visible}.finding,.settings{break-inside:avoid}tr,.chart,aside{break-inside:avoid}h2{break-after:avoid}td,th{font-size:11px;padding:6px}}
 @media(max-width:680px){main{margin:0}.chart{grid-template-columns:1fr}table{min-width:700px}}
 """
@@ -56,6 +64,28 @@ def anomalies(data, found):
                 count = sum(o["outcome"] == result for o in item["observations"])
                 if count:
                     yield f"「{item['label']}」有 {count} 次{label}。"
+
+
+def code_locations(locations, fallback):
+    if not locations:
+        return escape(fallback)
+
+    def listing(items):
+        rows = []
+        for loc in items:
+            line = f"<span>第 {escape(str(loc['line']))} 行</span>" if loc["line"] else ""
+            rows.append(f"<li><code>{escape(loc['file'])}</code>{line}</li>")
+        return '<ul class="locations">' + "".join(rows) + "</ul>"
+
+    preview = listing(locations[:3])
+    if len(locations) <= 3:
+        return preview
+    remaining = len(locations) - 3
+    return (preview + '<details class="more"><summary>'
+            f'<span class="show">查看更多（另有 {remaining} 筆）</span>'
+            '<span class="hide">收合</span></summary>'
+            + listing(locations[3:]) + '</details>'
+            f'<small class="print-count">另有 {remaining} 筆，完整位置請見 HTML 報表。</small>')
 
 
 def html_report(data):
@@ -89,21 +119,25 @@ def html_report(data):
         out.append('</tbody></table></section>')
     for note in anomalies(data, found):
         out.append(f'<aside>{escape(note)}</aside>')
-    if items:
+    notes = list(scan_notes(data))
+    if items or notes:
         out.append('<section><h2>各項操作的檢測結果</h2>')
+        if notes:
+            out.append('<dl class="notes">')
+            for key, value in notes:
+                out.append(f'<dt>{escape(key)}</dt><dd>{escape(value)}</dd>')
+            out.append('</dl>')
         for ref, item, places, runs in items:
             risk = item["risk"]
+            locations = code_locations(item["locations"], places)
             out.append(f'<div class="finding {risk}" id="{ref}"><h3>{escape(item["label"])}'
-                       f'<em>{RISK[risk]}風險</em></h3><dl><dt>程式碼檢查</dt><dd>{escape(places)}</dd>'
+                       f'<em>{RISK[risk]}風險</em></h3><dl><dt>靜態檢測</dt><dd>{locations}</dd>'
                        '<dt>沙箱實測</dt><dd>' + '<br>'.join(map(escape, runs)) + '</dd></dl>')
             out.append('</div>')
-        out.append(f'<small>{EVIDENCE_NOTE}</small></section>')
+        out.append('</section>')
     out.append('<section><h2>動態檢測前的沙箱權限設定</h2><div class="settings">')
     for label, state in sandbox_settings(data):
         out.append(f'<div>{escape(label)}<span>{state}</span></div>')
-    out.append('</div><dl class="notes">')
-    for key, value in scan_notes(data):
-        out.append(f'<dt>{escape(key)}</dt><dd>{escape(value)}</dd>')
-    out.append('</dl></section>')
+    out.append('</div></section>')
     out.append(f'<footer>{FOOTER}</footer></article></main></html>')
     return "\n".join(out)

@@ -180,7 +180,7 @@ def main(argv=None):
         combined = build_combined_report(static, dynamic)
         write_json_report(path, combined)
         adapter.finish_scan(output, static, dynamic, combined)
-        paths.append(adapter.generate(output, slug))
+        paths.append(adapter.generate(output, slug, source_root=args.target))
         paths.extend(adapter.paths(output, slug)[k] for k in ("html", "policy"))
         paths.append(path)
         print(f"SkillGuard Static Analysis — {result['status']}")
