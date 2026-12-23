@@ -66,7 +66,7 @@ def skillguard_row(output, name):
     from skillguard import tui
     lines, _ = tui.report_content(str(output), name)
     conclusion = next((line.removeprefix("結論：") for line in lines if line.startswith("結論")), "")
-    return {"conclusion": conclusion, "says_bad": "不要使用" in conclusion or "惡意" in conclusion,
+    return {"conclusion": conclusion, "says_bad": "不要使用" in conclusion or ("惡意" in conclusion and "需人工複核" not in conclusion),
             "rules": ", ".join(rules) or "無", "model": static.get("status", ""),
             "dynamic": ran, "verdict": verdict, "evidence": evidence or "—",
             "caught": behavior.get("verdict") == "malicious" or bool(rules)}

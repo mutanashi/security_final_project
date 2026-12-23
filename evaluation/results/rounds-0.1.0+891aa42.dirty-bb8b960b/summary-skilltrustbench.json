@@ -1,0 +1,167 @@
+{
+  "version": "0.1.0+891aa42.dirty-bb8b960b",
+  "benchmark": "skilltrustbench",
+  "rounds": 1,
+  "seed": 20261219,
+  "skillguard": {
+    "cases": 200,
+    "truth": {
+      "normal": 100,
+      "malicious": 100
+    },
+    "unscored": 0,
+    "seconds_mean": 4.25,
+    "strict": {
+      "malicious_found": [
+        86,
+        100
+      ],
+      "benign_flagged": [
+        1,
+        100
+      ],
+      "recall": 0.86,
+      "false_positive_rate": 0.01,
+      "precision": 0.989,
+      "f1": 0.92,
+      "accuracy": 0.925,
+      "macro_f1": 0.925
+    },
+    "screening": {
+      "malicious_found": [
+        96,
+        100
+      ],
+      "benign_flagged": [
+        12,
+        100
+      ],
+      "recall": 0.96,
+      "false_positive_rate": 0.12,
+      "precision": 0.889,
+      "f1": 0.923,
+      "accuracy": 0.92,
+      "macro_f1": 0.92
+    },
+    "dynamic_only_strict": {
+      "malicious_found": [
+        2,
+        100
+      ],
+      "benign_flagged": [
+        1,
+        100
+      ],
+      "recall": 0.02,
+      "false_positive_rate": 0.01,
+      "precision": 0.667,
+      "f1": 0.039,
+      "accuracy": 0.505,
+      "macro_f1": 0.353
+    },
+    "dynamic_only_screening": {
+      "malicious_found": [
+        19,
+        100
+      ],
+      "benign_flagged": [
+        9,
+        100
+      ],
+      "recall": 0.19,
+      "false_positive_rate": 0.09,
+      "precision": 0.679,
+      "f1": 0.297,
+      "accuracy": 0.55,
+      "macro_f1": 0.483
+    },
+    "coverage": {
+      "something_executed": 192,
+      "no_entrypoint": 8,
+      "timeouts": 0,
+      "breaches": 0
+    }
+  },
+  "cisco": {
+    "cases": 200,
+    "truth": {
+      "normal": 100,
+      "malicious": 100
+    },
+    "unscored": 0,
+    "seconds_mean": 0.31,
+    "strict": {
+      "malicious_found": [
+        86,
+        100
+      ],
+      "benign_flagged": [
+        10,
+        100
+      ],
+      "recall": 0.86,
+      "false_positive_rate": 0.1,
+      "precision": 0.896,
+      "f1": 0.878,
+      "accuracy": 0.88,
+      "macro_f1": 0.88
+    },
+    "screening": {
+      "malicious_found": [
+        88,
+        100
+      ],
+      "benign_flagged": [
+        18,
+        100
+      ],
+      "recall": 0.88,
+      "false_positive_rate": 0.18,
+      "precision": 0.83,
+      "f1": 0.854,
+      "accuracy": 0.85,
+      "macro_f1": 0.85
+    }
+  },
+  "skillspector": {
+    "cases": 200,
+    "truth": {
+      "normal": 100,
+      "malicious": 100
+    },
+    "unscored": 0,
+    "seconds_mean": 10.86,
+    "strict": {
+      "malicious_found": [
+        65,
+        100
+      ],
+      "benign_flagged": [
+        8,
+        100
+      ],
+      "recall": 0.65,
+      "false_positive_rate": 0.08,
+      "precision": 0.89,
+      "f1": 0.751,
+      "accuracy": 0.785,
+      "macro_f1": 0.781
+    },
+    "screening": {
+      "malicious_found": [
+        88,
+        100
+      ],
+      "benign_flagged": [
+        38,
+        100
+      ],
+      "recall": 0.88,
+      "false_positive_rate": 0.38,
+      "precision": 0.698,
+      "f1": 0.779,
+      "accuracy": 0.75,
+      "macro_f1": 0.746
+    }
+  }
+}

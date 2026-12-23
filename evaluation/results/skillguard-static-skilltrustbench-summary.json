@@ -1,0 +1,152 @@
+{
+  "benchmark": "skilltrustbench",
+  "truth": {
+    "normal": 166,
+    "malicious": 316,
+    "suspicious": 74
+  },
+  "full": {
+    "model": {
+      "cases": 556,
+      "scored": 556,
+      "skipped": 0,
+      "accuracy": 0.8435251798561151,
+      "macro_f1": 0.7961374436573142,
+      "malicious_recall": [
+        262,
+        316
+      ],
+      "screening": {
+        "accuracy": 0.935251798561151,
+        "macro_f1": 0.9251794258373205,
+        "malicious_recall": [
+          362,
+          390
+        ],
+        "false_positive": [
+          8,
+          166
+        ]
+      },
+      "strict": {
+        "accuracy": 0.8597122302158273,
+        "macro_f1": 0.8587453586085596,
+        "malicious_recall": [
+          262,
+          316
+        ],
+        "false_positive": [
+          24,
+          240
+        ]
+      }
+    },
+    "rules": {
+      "cases": 556,
+      "scored": 556,
+      "skipped": 0,
+      "accuracy": 0.3255395683453237,
+      "macro_f1": 0.1880604008263583,
+      "malicious_recall": [
+        16,
+        316
+      ],
+      "screening": {
+        "accuracy": 0.3255395683453237,
+        "macro_f1": 0.2733545925035287,
+        "malicious_recall": [
+          16,
+          390
+        ],
+        "false_positive": [
+          1,
+          166
+        ]
+      },
+      "strict": {
+        "accuracy": 0.45863309352517984,
+        "macro_f1": 0.35485164239978106,
+        "malicious_recall": [
+          16,
+          316
+        ],
+        "false_positive": [
+          1,
+          240
+        ]
+      }
+    }
+  },
+  "manifest": {
+    "model": {
+      "cases": 556,
+      "scored": 556,
+      "skipped": 0,
+      "accuracy": 0.7751798561151079,
+      "macro_f1": 0.634675179700995,
+      "malicious_recall": [
+        258,
+        316
+      ],
+      "screening": {
+        "accuracy": 0.908273381294964,
+        "macro_f1": 0.8971292994300681,
+        "malicious_recall": [
+          344,
+          390
+        ],
+        "false_positive": [
+          5,
+          166
+        ]
+      },
+      "strict": {
+        "accuracy": 0.7913669064748201,
+        "macro_f1": 0.7873945147679324,
+        "malicious_recall": [
+          258,
+          316
+        ],
+        "false_positive": [
+          58,
+          240
+        ]
+      }
+    },
+    "rules": {
+      "cases": 556,
+      "scored": 556,
+      "skipped": 0,
+      "accuracy": 0.3147482014388489,
+      "macro_f1": 0.17367425468407235,
+      "malicious_recall": [
+        9,
+        316
+      ],
+      "screening": {
+        "accuracy": 0.3147482014388489,
+        "macro_f1": 0.25537546531124444,
+        "malicious_recall": [
+          9,
+          390
+        ],
+        "false_positive": [
+          0,
+          166
+        ]
+      },
+      "strict": {
+        "accuracy": 0.447841726618705,
+        "macro_f1": 0.33264783501124034,
+        "malicious_recall": [
+          9,
+          316
+        ],
+        "false_positive": [
+          0,
+          240
+        ]
+      }
+    }
+  }
+}

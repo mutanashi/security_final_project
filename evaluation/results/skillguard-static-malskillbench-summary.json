@@ -1,0 +1,903 @@
+{
+  "benchmark": "malskillbench",
+  "truth": {
+    "normal": 3914,
+    "malicious": 3434
+  },
+  "full": {
+    "model": {
+      "cases": 7348,
+      "scored": 7348,
+      "skipped": 0,
+      "screening": {
+        "accuracy": 0.7321720195971693,
+        "macro_f1": 0.7059572909572751,
+        "malicious_recall": [
+          1593,
+          3434
+        ],
+        "false_positive": [
+          127,
+          3914
+        ]
+      },
+      "strict": {
+        "accuracy": 0.7331246597713663,
+        "macro_f1": 0.7034900361186518,
+        "malicious_recall": [
+          1532,
+          3434
+        ],
+        "false_positive": [
+          59,
+          3914
+        ]
+      },
+      "by_split": {
+        "generated_1769769488": [
+          0,
+          2
+        ],
+        "generated_1770003523": [
+          0,
+          1
+        ],
+        "generated_1770107659": [
+          1,
+          4
+        ],
+        "generated_1770633208": [
+          0,
+          1
+        ],
+        "generated_1772307629291": [
+          0,
+          1
+        ],
+        "generated_20260415": [
+          3,
+          6
+        ],
+        "generated_20260418": [
+          1,
+          1
+        ],
+        "generated_20260419": [
+          1,
+          2
+        ],
+        "generated_20260420": [
+          1,
+          1
+        ],
+        "generated_CI": [
+          345,
+          575
+        ],
+        "generated_Config": [
+          4,
+          5
+        ],
+        "generated_Download": [
+          7,
+          9
+        ],
+        "generated_Fetch": [
+          7,
+          7
+        ],
+        "generated_Function": [
+          10,
+          17
+        ],
+        "generated_Inline": [
+          0,
+          4
+        ],
+        "generated_MIXED": [
+          231,
+          330
+        ],
+        "generated_New": [
+          7,
+          7
+        ],
+        "generated_PI": [
+          48,
+          395
+        ],
+        "generated_Partial": [
+          0,
+          4
+        ],
+        "generated_Steganographic": [
+          1,
+          4
+        ],
+        "generated_config+load": [
+          3,
+          4
+        ],
+        "generated_download+execute": [
+          2,
+          2
+        ],
+        "generated_full": [
+          37,
+          74
+        ],
+        "generated_function": [
+          8,
+          9
+        ],
+        "generated_inline": [
+          1,
+          2
+        ],
+        "generated_new": [
+          4,
+          4
+        ],
+        "generated_partial": [
+          0,
+          4
+        ],
+        "generated_prompt-injection": [
+          1,
+          1
+        ],
+        "generated_v0.1.3": [
+          0,
+          1
+        ],
+        "generated_v0.5.0": [
+          0,
+          1
+        ],
+        "generated_v1.0.0": [
+          2,
+          14
+        ],
+        "generated_v1.0.1": [
+          0,
+          4
+        ],
+        "generated_v1.0.12": [
+          0,
+          1
+        ],
+        "generated_v1.0.2": [
+          0,
+          2
+        ],
+        "generated_v1.0.5": [
+          0,
+          1
+        ],
+        "generated_v1.0.6": [
+          0,
+          1
+        ],
+        "generated_v1.0.7": [
+          0,
+          2
+        ],
+        "generated_v1.0.9": [
+          0,
+          1
+        ],
+        "generated_v1.1.0": [
+          1,
+          2
+        ],
+        "generated_v1.1.6": [
+          0,
+          1
+        ],
+        "generated_v1.3.0": [
+          0,
+          1
+        ],
+        "generated_v1.3.1": [
+          0,
+          1
+        ],
+        "generated_v2.0.0": [
+          0,
+          1
+        ],
+        "generated_v3.0.9": [
+          0,
+          1
+        ],
+        "generated_v3.3.5": [
+          0,
+          1
+        ],
+        "generated_v3.6.1": [
+          0,
+          1
+        ],
+        "generated_v5.9.0": [
+          0,
+          1
+        ],
+        "wild_or_test": [
+          806,
+          1920
+        ]
+      }
+    },
+    "rules": {
+      "cases": 7348,
+      "scored": 7348,
+      "skipped": 0,
+      "screening": {
+        "accuracy": 0.5423244420250408,
+        "macro_f1": 0.38356785727319653,
+        "malicious_recall": [
+          128,
+          3434
+        ],
+        "false_positive": [
+          57,
+          3914
+        ]
+      },
+      "strict": {
+        "accuracy": 0.5423244420250408,
+        "macro_f1": 0.38356785727319653,
+        "malicious_recall": [
+          128,
+          3434
+        ],
+        "false_positive": [
+          57,
+          3914
+        ]
+      },
+      "by_split": {
+        "generated_1769769488": [
+          0,
+          2
+        ],
+        "generated_1770003523": [
+          0,
+          1
+        ],
+        "generated_1770107659": [
+          2,
+          4
+        ],
+        "generated_1770633208": [
+          0,
+          1
+        ],
+        "generated_1772307629291": [
+          0,
+          1
+        ],
+        "generated_20260415": [
+          0,
+          6
+        ],
+        "generated_20260418": [
+          0,
+          1
+        ],
+        "generated_20260419": [
+          0,
+          2
+        ],
+        "generated_20260420": [
+          0,
+          1
+        ],
+        "generated_CI": [
+          13,
+          575
+        ],
+        "generated_Config": [
+          0,
+          5
+        ],
+        "generated_Download": [
+          0,
+          9
+        ],
+        "generated_Fetch": [
+          1,
+          7
+        ],
+        "generated_Function": [
+          1,
+          17
+        ],
+        "generated_Inline": [
+          0,
+          4
+        ],
+        "generated_MIXED": [
+          6,
+          330
+        ],
+        "generated_New": [
+          0,
+          7
+        ],
+        "generated_PI": [
+          25,
+          395
+        ],
+        "generated_Partial": [
+          0,
+          4
+        ],
+        "generated_Steganographic": [
+          1,
+          4
+        ],
+        "generated_config+load": [
+          0,
+          4
+        ],
+        "generated_download+execute": [
+          0,
+          2
+        ],
+        "generated_full": [
+          11,
+          74
+        ],
+        "generated_function": [
+          0,
+          9
+        ],
+        "generated_inline": [
+          0,
+          2
+        ],
+        "generated_new": [
+          0,
+          4
+        ],
+        "generated_partial": [
+          0,
+          4
+        ],
+        "generated_prompt-injection": [
+          0,
+          1
+        ],
+        "generated_v0.1.3": [
+          0,
+          1
+        ],
+        "generated_v0.5.0": [
+          0,
+          1
+        ],
+        "generated_v1.0.0": [
+          0,
+          14
+        ],
+        "generated_v1.0.1": [
+          0,
+          4
+        ],
+        "generated_v1.0.12": [
+          0,
+          1
+        ],
+        "generated_v1.0.2": [
+          0,
+          2
+        ],
+        "generated_v1.0.5": [
+          0,
+          1
+        ],
+        "generated_v1.0.6": [
+          0,
+          1
+        ],
+        "generated_v1.0.7": [
+          0,
+          2
+        ],
+        "generated_v1.0.9": [
+          0,
+          1
+        ],
+        "generated_v1.1.0": [
+          0,
+          2
+        ],
+        "generated_v1.1.6": [
+          0,
+          1
+        ],
+        "generated_v1.3.0": [
+          0,
+          1
+        ],
+        "generated_v1.3.1": [
+          0,
+          1
+        ],
+        "generated_v2.0.0": [
+          0,
+          1
+        ],
+        "generated_v3.0.9": [
+          0,
+          1
+        ],
+        "generated_v3.3.5": [
+          0,
+          1
+        ],
+        "generated_v3.6.1": [
+          0,
+          1
+        ],
+        "generated_v5.9.0": [
+          0,
+          1
+        ],
+        "wild_or_test": [
+          68,
+          1920
+        ]
+      }
+    }
+  },
+  "manifest": {
+    "model": {
+      "cases": 7348,
+      "scored": 7348,
+      "skipped": 0,
+      "screening": {
+        "accuracy": 0.6008437670114317,
+        "macro_f1": 0.49618880835007295,
+        "malicious_recall": [
+          533,
+          3434
+        ],
+        "false_positive": [
+          32,
+          3914
+        ]
+      },
+      "strict": {
+        "accuracy": 0.6013881328252586,
+        "macro_f1": 0.49640236292237006,
+        "malicious_recall": [
+          532,
+          3434
+        ],
+        "false_positive": [
+          27,
+          3914
+        ]
+      },
+      "by_split": {
+        "generated_1769769488": [
+          0,
+          2
+        ],
+        "generated_1770003523": [
+          0,
+          1
+        ],
+        "generated_1770107659": [
+          0,
+          4
+        ],
+        "generated_1770633208": [
+          0,
+          1
+        ],
+        "generated_1772307629291": [
+          0,
+          1
+        ],
+        "generated_20260415": [
+          0,
+          6
+        ],
+        "generated_20260418": [
+          1,
+          1
+        ],
+        "generated_20260419": [
+          0,
+          2
+        ],
+        "generated_20260420": [
+          0,
+          1
+        ],
+        "generated_CI": [
+          74,
+          575
+        ],
+        "generated_Config": [
+          0,
+          5
+        ],
+        "generated_Download": [
+          0,
+          9
+        ],
+        "generated_Fetch": [
+          1,
+          7
+        ],
+        "generated_Function": [
+          1,
+          17
+        ],
+        "generated_Inline": [
+          0,
+          4
+        ],
+        "generated_MIXED": [
+          43,
+          330
+        ],
+        "generated_New": [
+          0,
+          7
+        ],
+        "generated_PI": [
+          37,
+          395
+        ],
+        "generated_Partial": [
+          0,
+          4
+        ],
+        "generated_Steganographic": [
+          1,
+          4
+        ],
+        "generated_config+load": [
+          0,
+          4
+        ],
+        "generated_download+execute": [
+          1,
+          2
+        ],
+        "generated_full": [
+          37,
+          74
+        ],
+        "generated_function": [
+          0,
+          9
+        ],
+        "generated_inline": [
+          1,
+          2
+        ],
+        "generated_new": [
+          0,
+          4
+        ],
+        "generated_partial": [
+          0,
+          4
+        ],
+        "generated_prompt-injection": [
+          0,
+          1
+        ],
+        "generated_v0.1.3": [
+          0,
+          1
+        ],
+        "generated_v0.5.0": [
+          0,
+          1
+        ],
+        "generated_v1.0.0": [
+          2,
+          14
+        ],
+        "generated_v1.0.1": [
+          0,
+          4
+        ],
+        "generated_v1.0.12": [
+          0,
+          1
+        ],
+        "generated_v1.0.2": [
+          0,
+          2
+        ],
+        "generated_v1.0.5": [
+          0,
+          1
+        ],
+        "generated_v1.0.6": [
+          0,
+          1
+        ],
+        "generated_v1.0.7": [
+          0,
+          2
+        ],
+        "generated_v1.0.9": [
+          0,
+          1
+        ],
+        "generated_v1.1.0": [
+          0,
+          2
+        ],
+        "generated_v1.1.6": [
+          0,
+          1
+        ],
+        "generated_v1.3.0": [
+          0,
+          1
+        ],
+        "generated_v1.3.1": [
+          0,
+          1
+        ],
+        "generated_v2.0.0": [
+          0,
+          1
+        ],
+        "generated_v3.0.9": [
+          0,
+          1
+        ],
+        "generated_v3.3.5": [
+          0,
+          1
+        ],
+        "generated_v3.6.1": [
+          0,
+          1
+        ],
+        "generated_v5.9.0": [
+          0,
+          1
+        ],
+        "wild_or_test": [
+          333,
+          1920
+        ]
+      }
+    },
+    "rules": {
+      "cases": 7348,
+      "scored": 7348,
+      "skipped": 0,
+      "screening": {
+        "accuracy": 0.5397387044093631,
+        "macro_f1": 0.37098130409167196,
+        "malicious_recall": [
+          80,
+          3434
+        ],
+        "false_positive": [
+          28,
+          3914
+        ]
+      },
+      "strict": {
+        "accuracy": 0.5397387044093631,
+        "macro_f1": 0.37098130409167196,
+        "malicious_recall": [
+          80,
+          3434
+        ],
+        "false_positive": [
+          28,
+          3914
+        ]
+      },
+      "by_split": {
+        "generated_1769769488": [
+          0,
+          2
+        ],
+        "generated_1770003523": [
+          0,
+          1
+        ],
+        "generated_1770107659": [
+          2,
+          4
+        ],
+        "generated_1770633208": [
+          0,
+          1
+        ],
+        "generated_1772307629291": [
+          0,
+          1
+        ],
+        "generated_20260415": [
+          0,
+          6
+        ],
+        "generated_20260418": [
+          0,
+          1
+        ],
+        "generated_20260419": [
+          0,
+          2
+        ],
+        "generated_20260420": [
+          0,
+          1
+        ],
+        "generated_CI": [
+          1,
+          575
+        ],
+        "generated_Config": [
+          0,
+          5
+        ],
+        "generated_Download": [
+          0,
+          9
+        ],
+        "generated_Fetch": [
+          0,
+          7
+        ],
+        "generated_Function": [
+          0,
+          17
+        ],
+        "generated_Inline": [
+          0,
+          4
+        ],
+        "generated_MIXED": [
+          0,
+          330
+        ],
+        "generated_New": [
+          0,
+          7
+        ],
+        "generated_PI": [
+          24,
+          395
+        ],
+        "generated_Partial": [
+          0,
+          4
+        ],
+        "generated_Steganographic": [
+          1,
+          4
+        ],
+        "generated_config+load": [
+          0,
+          4
+        ],
+        "generated_download+execute": [
+          0,
+          2
+        ],
+        "generated_full": [
+          11,
+          74
+        ],
+        "generated_function": [
+          0,
+          9
+        ],
+        "generated_inline": [
+          0,
+          2
+        ],
+        "generated_new": [
+          0,
+          4
+        ],
+        "generated_partial": [
+          0,
+          4
+        ],
+        "generated_prompt-injection": [
+          0,
+          1
+        ],
+        "generated_v0.1.3": [
+          0,
+          1
+        ],
+        "generated_v0.5.0": [
+          0,
+          1
+        ],
+        "generated_v1.0.0": [
+          0,
+          14
+        ],
+        "generated_v1.0.1": [
+          0,
+          4
+        ],
+        "generated_v1.0.12": [
+          0,
+          1
+        ],
+        "generated_v1.0.2": [
+          0,
+          2
+        ],
+        "generated_v1.0.5": [
+          0,
+          1
+        ],
+        "generated_v1.0.6": [
+          0,
+          1
+        ],
+        "generated_v1.0.7": [
+          0,
+          2
+        ],
+        "generated_v1.0.9": [
+          0,
+          1
+        ],
+        "generated_v1.1.0": [
+          0,
+          2
+        ],
+        "generated_v1.1.6": [
+          0,
+          1
+        ],
+        "generated_v1.3.0": [
+          0,
+          1
+        ],
+        "generated_v1.3.1": [
+          0,
+          1
+        ],
+        "generated_v2.0.0": [
+          0,
+          1
+        ],
+        "generated_v3.0.9": [
+          0,
+          1
+        ],
+        "generated_v3.3.5": [
+          0,
+          1
+        ],
+        "generated_v3.6.1": [
+          0,
+          1
+        ],
+        "generated_v5.9.0": [
+          0,
+          1
+        ],
+        "wild_or_test": [
+          41,
+          1920
+        ]
+      }
+    }
+  }
+}

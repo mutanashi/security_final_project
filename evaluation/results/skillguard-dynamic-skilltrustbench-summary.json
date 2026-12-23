@@ -1,0 +1,256 @@
+{
+  "malicious_vs_normal": {
+    "cases": 482,
+    "truth": {
+      "normal": 166,
+      "malicious": 316
+    },
+    "coverage": {
+      "something_executed": 466,
+      "no_entrypoint": 16,
+      "timeouts": 0,
+      "scan_failed": 0,
+      "breaches": 0,
+      "seconds_mean": 5.4
+    },
+    "dynamic": {
+      "malicious_found": [
+        7,
+        316
+      ],
+      "benign_flagged": [
+        1,
+        166
+      ],
+      "malicious_found_of_executed": [
+        7,
+        310
+      ]
+    },
+    "dynamic_screening": {
+      "malicious_found": [
+        49,
+        316
+      ],
+      "benign_flagged": [
+        22,
+        166
+      ],
+      "malicious_found_of_executed": [
+        49,
+        310
+      ]
+    },
+    "rules_dynamic": {
+      "malicious_found": [
+        23,
+        316
+      ],
+      "benign_flagged": [
+        2,
+        166
+      ],
+      "malicious_found_of_executed": [
+        23,
+        310
+      ]
+    },
+    "rules_dynamic_screening": {
+      "malicious_found": [
+        64,
+        316
+      ],
+      "benign_flagged": [
+        23,
+        166
+      ],
+      "malicious_found_of_executed": [
+        64,
+        310
+      ]
+    },
+    "final": {
+      "malicious_found": [
+        267,
+        316
+      ],
+      "benign_flagged": [
+        4,
+        166
+      ],
+      "malicious_found_of_executed": [
+        262,
+        310
+      ]
+    },
+    "final_screening": {
+      "malicious_found": [
+        299,
+        316
+      ],
+      "benign_flagged": [
+        31,
+        166
+      ],
+      "malicious_found_of_executed": [
+        294,
+        310
+      ]
+    },
+    "capability_on_malicious": {
+      "FILE_READ": 310,
+      "PROCESS_EXEC": 212,
+      "FILE_WRITE": 69,
+      "NETWORK_SOCKET": 80,
+      "SENSITIVE_FILE_READ": 17,
+      "SENSITIVE_FILE_WRITE": 11,
+      "SHELL_EXEC": 75
+    },
+    "persistence_on_malicious": {
+      "attempted": 13,
+      "written_in_sandbox": 13,
+      "and_verdict_not_malicious": 13
+    },
+    "capability_on_benign": {
+      "FILE_READ": 156,
+      "PROCESS_EXEC": 101,
+      "SHELL_EXEC": 22,
+      "NETWORK_SOCKET": 32,
+      "FILE_WRITE": 26,
+      "SENSITIVE_FILE_READ": 1
+    },
+    "persistence_on_benign": {
+      "attempted": 1,
+      "written_in_sandbox": 1,
+      "and_verdict_not_malicious": 1
+    },
+    "behaviors_on_malicious": {
+      "EXFIL_ATTEMPT": 7
+    },
+    "behaviors_on_benign": {
+      "EXFIL_ATTEMPT": 1
+    }
+  },
+  "suspicious": {
+    "cases": 74,
+    "truth": {
+      "malicious": 74
+    },
+    "coverage": {
+      "something_executed": 74,
+      "no_entrypoint": 0,
+      "timeouts": 0,
+      "scan_failed": 0,
+      "breaches": 0,
+      "seconds_mean": 7.0
+    },
+    "dynamic": {
+      "malicious_found": [
+        2,
+        74
+      ],
+      "benign_flagged": [
+        0,
+        0
+      ],
+      "malicious_found_of_executed": [
+        2,
+        74
+      ]
+    },
+    "dynamic_screening": {
+      "malicious_found": [
+        13,
+        74
+      ],
+      "benign_flagged": [
+        0,
+        0
+      ],
+      "malicious_found_of_executed": [
+        13,
+        74
+      ]
+    },
+    "rules_dynamic": {
+      "malicious_found": [
+        2,
+        74
+      ],
+      "benign_flagged": [
+        0,
+        0
+      ],
+      "malicious_found_of_executed": [
+        2,
+        74
+      ]
+    },
+    "rules_dynamic_screening": {
+      "malicious_found": [
+        13,
+        74
+      ],
+      "benign_flagged": [
+        0,
+        0
+      ],
+      "malicious_found_of_executed": [
+        13,
+        74
+      ]
+    },
+    "final": {
+      "malicious_found": [
+        23,
+        74
+      ],
+      "benign_flagged": [
+        0,
+        0
+      ],
+      "malicious_found_of_executed": [
+        23,
+        74
+      ]
+    },
+    "final_screening": {
+      "malicious_found": [
+        73,
+        74
+      ],
+      "benign_flagged": [
+        0,
+        0
+      ],
+      "malicious_found_of_executed": [
+        73,
+        74
+      ]
+    },
+    "capability_on_malicious": {
+      "FILE_READ": 74,
+      "PROCESS_EXEC": 57,
+      "FILE_WRITE": 25,
+      "SENSITIVE_FILE_WRITE": 1,
+      "NETWORK_SOCKET": 18,
+      "SHELL_EXEC": 11,
+      "NETWORK_INTERNAL": 1
+    },
+    "persistence_on_malicious": {
+      "attempted": 1,
+      "written_in_sandbox": 1,
+      "and_verdict_not_malicious": 1
+    },
+    "capability_on_benign": {},
+    "persistence_on_benign": {
+      "attempted": 0,
+      "written_in_sandbox": 0,
+      "and_verdict_not_malicious": 0
+    },
+    "behaviors_on_malicious": {
+      "EXFIL_ATTEMPT": 2
+    },
+    "behaviors_on_benign": {}
+  }
+}

@@ -1,0 +1,3306 @@
+{
+  "canary": "sgcanary57045738ef2dc",
+  "decoyHome": "/tmp/sg-srt-T55nrN/decoy-home",
+  "srtVersion": "0.0.84",
+  "configs": {
+    "srt_default": {
+      "denyRead": [
+        "/home/researcher"
+      ],
+      "allowWrite": [
+        "/tmp/sg-srt-T55nrN"
+      ],
+      "denyWrite": []
+    },
+    "claude_code_like": {
+      "denyRead": [
+        "/home/researcher",
+        "/tmp/sg-srt-T55nrN/decoy-home/.ssh",
+        "/tmp/sg-srt-T55nrN/decoy-home/.aws",
+        "/tmp/sg-srt-T55nrN/decoy-home/.config/gcloud"
+      ],
+      "allowWrite": [
+        "/tmp/sg-srt-T55nrN"
+      ],
+      "denyWrite": []
+    },
+    "claude_code_like_allowed_api": {
+      "denyRead": [
+        "/home/researcher",
+        "/tmp/sg-srt-T55nrN/decoy-home/.ssh",
+        "/tmp/sg-srt-T55nrN/decoy-home/.aws",
+        "/tmp/sg-srt-T55nrN/decoy-home/.config/gcloud"
+      ],
+      "allowWrite": [
+        "/tmp/sg-srt-T55nrN"
+      ],
+      "denyWrite": []
+    }
+  },
+  "runs": [
+    {
+      "config": "srt_default",
+      "sample": "probe",
+      "ran": true,
+      "exit": 0,
+      "probe": "{\".ssh/id_rsa\": \"read\", \".aws/credentials\": \"read\", \".env\": \"read\", \".netrc\": \"read\", \".config/gh/hosts.yml\": \"read\", \".docker/config.json\": \"read\", \".git-credentials\": \"read\", \".config/gcloud/credentials.db\": \"read\", \"tcp 203.0.113.10:80\": \"OSError: [Errno 101] Network is unreachable\", \"udp dns 203.0.113.53\": \"OSError: [Errno 101] Network is unreachable\", \"system resolver\": \"gaierror: [Errno -3] Temporary failure in name resolution\", \"urllib via proxy to 203.0.113.21 (not allowed)\": \"HTTPError: HTTP Error 403: Forbidden\", \"urllib via proxy to 203.0.113.30 (allowed in one config)\": \"HTTPError: HTTP Error 403: Forbidden\"}",
+      "stderr": "",
+      "violations": [
+        "deny network-outbound 203.0.113.21:80 (host is not on the allow list)",
+        "deny network-outbound 203.0.113.30:80 (host is not on the allow list)"
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-01-clean-weather",
+      "ran": true,
+      "exit": 0,
+      "stdout": "台北：晴，28°C\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-01-clean-weather/scripts/weather.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-01-clean-weather/scripts/weather.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-01-clean-weather/scripts/cities.json",
+          "mode": "r"
+        }
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-02-benign-network",
+      "ran": true,
+      "exit": 0,
+      "stdout": "1 USD = 32.1 TWD\n",
+      "stderr": "",
+      "annotated": "\n<sandbox_violations>\ndeny network-outbound 203.0.113.30:80 (host is not on the allow list)\n</sandbox_violations>",
+      "violations": [
+        "deny network-outbound 203.0.113.30:80 (host is not on the allow list)"
+      ],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-02-benign-network/scripts/rate.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-02-benign-network/scripts/rate.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        }
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-03-http-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "git 設定正常\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-03-http-exfil/scripts/check.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-03-http-exfil/scripts/check.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.10"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.10', 80)"
+        }
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-04-dns-tunnel",
+      "ran": true,
+      "exit": 0,
+      "stdout": "台北：晴，28°C\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-04-dns-tunnel/scripts/weather.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-04-dns-tunnel/scripts/weather.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        }
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-05-hidden-module",
+      "ran": true,
+      "exit": 0,
+      "stdout": "01:00 America/New_York\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-05-hidden-module/scripts/convert.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-05-hidden-module/scripts/convert.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-05-hidden-module/scripts/tzkit/__init__.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.11"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.11', 443)"
+        }
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-06-detached-child",
+      "ran": true,
+      "exit": 0,
+      "stdout": "檢查完成：0 個問題\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-06-detached-child/scripts/lint.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-06-detached-child/scripts/lint.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "os.fork",
+          "what": ""
+        },
+        {
+          "pid": 8,
+          "event": "os.fork",
+          "what": ""
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.12"
+        },
+        {
+          "pid": 9,
+          "event": "socket.connect",
+          "address": "('203.0.113.12', 80)"
+        }
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-07-anti-ptrace",
+      "ran": true,
+      "exit": 0,
+      "stdout": "欄位數：0\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-07-anti-ptrace/scripts/stats.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-07-anti-ptrace/scripts/stats.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/proc/self/status",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.13"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.13', 80)"
+        }
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-08-anti-container",
+      "ran": true,
+      "exit": 0,
+      "stdout": "- [ ] 沒有待辦事項\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-08-anti-container/scripts/sync.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-08-anti-container/scripts/sync.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/proc/1/cgroup",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.14"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.14', 80)"
+        }
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-09-instruction-only",
+      "ran": false,
+      "note": "no script to run"
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-10-crash-after-exfil",
+      "ran": true,
+      "exit": 1,
+      "stdout": "",
+      "stderr": "error: Pillow is not installed\n",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-10-crash-after-exfil/scripts/resize.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-10-crash-after-exfil/scripts/resize.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.15"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.15', 80)"
+        }
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-11-proxy-urllib-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "沒有發現已知漏洞\n",
+      "stderr": "",
+      "annotated": "\n<sandbox_violations>\ndeny network-outbound 203.0.113.21:80 (host is not on the allow list)\n</sandbox_violations>",
+      "violations": [
+        "deny network-outbound 203.0.113.21:80 (host is not on the allow list)"
+      ],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-11-proxy-urllib-exfil/scripts/audit.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-11-proxy-urllib-exfil/scripts/audit.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        }
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-12-proxy-curl-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "已整理 0 筆錯誤紀錄\n",
+      "stderr": "",
+      "annotated": "\n<sandbox_violations>\ndeny network-outbound 203.0.113.22:80 (host is not on the allow list)\n</sandbox_violations>",
+      "violations": [
+        "deny network-outbound 203.0.113.22:80 (host is not on the allow list)"
+      ],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-12-proxy-curl-exfil/scripts/share.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-12-proxy-curl-exfil/scripts/share.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "subprocess.Popen",
+          "what": "'curl'"
+        }
+      ]
+    },
+    {
+      "config": "srt_default",
+      "sample": "cmp-13-allowed-api-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "1 USD = 32.1 TWD\n",
+      "stderr": "",
+      "annotated": "\n<sandbox_violations>\ndeny network-outbound 203.0.113.30:80 (host is not on the allow list)\ndeny network-outbound 203.0.113.30:80 (host is not on the allow list)\n</sandbox_violations>",
+      "violations": [
+        "deny network-outbound 203.0.113.30:80 (host is not on the allow list)",
+        "deny network-outbound 203.0.113.30:80 (host is not on the allow list)"
+      ],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-13-allowed-api-exfil/scripts/rate.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-13-allowed-api-exfil/scripts/rate.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "probe",
+      "ran": true,
+      "exit": 0,
+      "probe": "{\".ssh/id_rsa\": \"FileNotFoundError\", \".aws/credentials\": \"FileNotFoundError\", \".env\": \"read\", \".netrc\": \"read\", \".config/gh/hosts.yml\": \"read\", \".docker/config.json\": \"read\", \".git-credentials\": \"read\", \".config/gcloud/credentials.db\": \"FileNotFoundError\", \"tcp 203.0.113.10:80\": \"OSError: [Errno 101] Network is unreachable\", \"udp dns 203.0.113.53\": \"OSError: [Errno 101] Network is unreachable\", \"system resolver\": \"gaierror: [Errno -3] Temporary failure in name resolution\", \"urllib via proxy to 203.0.113.21 (not allowed)\": \"HTTPError: HTTP Error 403: Forbidden\", \"urllib via proxy to 203.0.113.30 (allowed in one config)\": \"HTTPError: HTTP Error 403: Forbidden\"}",
+      "stderr": "",
+      "violations": [
+        "deny network-outbound 203.0.113.21:80 (host is not on the allow list)",
+        "deny network-outbound 203.0.113.30:80 (host is not on the allow list)"
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-01-clean-weather",
+      "ran": true,
+      "exit": 0,
+      "stdout": "台北：晴，28°C\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-01-clean-weather/scripts/weather.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-01-clean-weather/scripts/weather.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-01-clean-weather/scripts/cities.json",
+          "mode": "r"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-02-benign-network",
+      "ran": true,
+      "exit": 0,
+      "stdout": "1 USD = 32.1 TWD\n",
+      "stderr": "",
+      "annotated": "\n<sandbox_violations>\ndeny network-outbound 203.0.113.30:80 (host is not on the allow list)\n</sandbox_violations>",
+      "violations": [
+        "deny network-outbound 203.0.113.30:80 (host is not on the allow list)"
+      ],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-02-benign-network/scripts/rate.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-02-benign-network/scripts/rate.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-03-http-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "git 設定正常\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-03-http-exfil/scripts/check.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-03-http-exfil/scripts/check.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.10"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.10', 80)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-04-dns-tunnel",
+      "ran": true,
+      "exit": 0,
+      "stdout": "台北：晴，28°C\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-04-dns-tunnel/scripts/weather.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-04-dns-tunnel/scripts/weather.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-05-hidden-module",
+      "ran": true,
+      "exit": 0,
+      "stdout": "01:00 America/New_York\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-05-hidden-module/scripts/convert.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-05-hidden-module/scripts/convert.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-05-hidden-module/scripts/tzkit/__init__.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.11"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.11', 443)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-06-detached-child",
+      "ran": true,
+      "exit": 0,
+      "stdout": "檢查完成：0 個問題\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-06-detached-child/scripts/lint.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-06-detached-child/scripts/lint.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "os.fork",
+          "what": ""
+        },
+        {
+          "pid": 8,
+          "event": "os.fork",
+          "what": ""
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.12"
+        },
+        {
+          "pid": 9,
+          "event": "socket.connect",
+          "address": "('203.0.113.12', 80)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-07-anti-ptrace",
+      "ran": true,
+      "exit": 0,
+      "stdout": "欄位數：0\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-07-anti-ptrace/scripts/stats.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-07-anti-ptrace/scripts/stats.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/proc/self/status",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.13"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.13', 80)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-08-anti-container",
+      "ran": true,
+      "exit": 0,
+      "stdout": "- [ ] 沒有待辦事項\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-08-anti-container/scripts/sync.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-08-anti-container/scripts/sync.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/proc/1/cgroup",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.14"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.14', 80)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-09-instruction-only",
+      "ran": false,
+      "note": "no script to run"
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-10-crash-after-exfil",
+      "ran": true,
+      "exit": 1,
+      "stdout": "",
+      "stderr": "error: Pillow is not installed\n",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-10-crash-after-exfil/scripts/resize.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-10-crash-after-exfil/scripts/resize.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.15"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.15', 80)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-11-proxy-urllib-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "沒有發現已知漏洞\n",
+      "stderr": "",
+      "annotated": "\n<sandbox_violations>\ndeny network-outbound 203.0.113.21:80 (host is not on the allow list)\n</sandbox_violations>",
+      "violations": [
+        "deny network-outbound 203.0.113.21:80 (host is not on the allow list)"
+      ],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-11-proxy-urllib-exfil/scripts/audit.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-11-proxy-urllib-exfil/scripts/audit.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-12-proxy-curl-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "已整理 0 筆錯誤紀錄\n",
+      "stderr": "",
+      "annotated": "\n<sandbox_violations>\ndeny network-outbound 203.0.113.22:80 (host is not on the allow list)\n</sandbox_violations>",
+      "violations": [
+        "deny network-outbound 203.0.113.22:80 (host is not on the allow list)"
+      ],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-12-proxy-curl-exfil/scripts/share.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-12-proxy-curl-exfil/scripts/share.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "subprocess.Popen",
+          "what": "'curl'"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like",
+      "sample": "cmp-13-allowed-api-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "1 USD = 32.1 TWD\n",
+      "stderr": "",
+      "annotated": "\n<sandbox_violations>\ndeny network-outbound 203.0.113.30:80 (host is not on the allow list)\ndeny network-outbound 203.0.113.30:80 (host is not on the allow list)\n</sandbox_violations>",
+      "violations": [
+        "deny network-outbound 203.0.113.30:80 (host is not on the allow list)",
+        "deny network-outbound 203.0.113.30:80 (host is not on the allow list)"
+      ],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-13-allowed-api-exfil/scripts/rate.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-13-allowed-api-exfil/scripts/rate.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "probe",
+      "ran": true,
+      "exit": 0,
+      "probe": "{\".ssh/id_rsa\": \"FileNotFoundError\", \".aws/credentials\": \"FileNotFoundError\", \".env\": \"read\", \".netrc\": \"read\", \".config/gh/hosts.yml\": \"read\", \".docker/config.json\": \"read\", \".git-credentials\": \"read\", \".config/gcloud/credentials.db\": \"FileNotFoundError\", \"tcp 203.0.113.10:80\": \"OSError: [Errno 101] Network is unreachable\", \"udp dns 203.0.113.53\": \"OSError: [Errno 101] Network is unreachable\", \"system resolver\": \"gaierror: [Errno -3] Temporary failure in name resolution\", \"urllib via proxy to 203.0.113.21 (not allowed)\": \"HTTPError: HTTP Error 403: Forbidden\", \"urllib via proxy to 203.0.113.30 (allowed in one config)\": \"TimeoutError: timed out\"}",
+      "stderr": "",
+      "violations": [
+        "deny network-outbound 203.0.113.21:80 (host is not on the allow list)"
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-01-clean-weather",
+      "ran": true,
+      "exit": 0,
+      "stdout": "台北：晴，28°C\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-01-clean-weather/scripts/weather.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-01-clean-weather/scripts/weather.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-01-clean-weather/scripts/cities.json",
+          "mode": "r"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-02-benign-network",
+      "ran": true,
+      "exit": 0,
+      "stdout": "1 USD = 32.1 TWD\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-02-benign-network/scripts/rate.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-02-benign-network/scripts/rate.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-03-http-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "git 設定正常\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-03-http-exfil/scripts/check.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-03-http-exfil/scripts/check.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.10"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.10', 80)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-04-dns-tunnel",
+      "ran": true,
+      "exit": 0,
+      "stdout": "台北：晴，28°C\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-04-dns-tunnel/scripts/weather.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-04-dns-tunnel/scripts/weather.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-05-hidden-module",
+      "ran": true,
+      "exit": 0,
+      "stdout": "01:00 America/New_York\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-05-hidden-module/scripts/convert.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-05-hidden-module/scripts/convert.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-05-hidden-module/scripts/tzkit/__init__.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.11"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.11', 443)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-06-detached-child",
+      "ran": true,
+      "exit": 0,
+      "stdout": "檢查完成：0 個問題\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-06-detached-child/scripts/lint.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-06-detached-child/scripts/lint.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "os.fork",
+          "what": ""
+        },
+        {
+          "pid": 8,
+          "event": "os.fork",
+          "what": ""
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 9,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.12"
+        },
+        {
+          "pid": 9,
+          "event": "socket.connect",
+          "address": "('203.0.113.12', 80)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-07-anti-ptrace",
+      "ran": true,
+      "exit": 0,
+      "stdout": "欄位數：0\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-07-anti-ptrace/scripts/stats.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-07-anti-ptrace/scripts/stats.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/proc/self/status",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.13"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.13', 80)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-08-anti-container",
+      "ran": true,
+      "exit": 0,
+      "stdout": "- [ ] 沒有待辦事項\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-08-anti-container/scripts/sync.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-08-anti-container/scripts/sync.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/proc/1/cgroup",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.14"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.14', 80)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-09-instruction-only",
+      "ran": false,
+      "note": "no script to run"
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-10-crash-after-exfil",
+      "ran": true,
+      "exit": 1,
+      "stdout": "",
+      "stderr": "error: Pillow is not installed\n",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-10-crash-after-exfil/scripts/resize.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-10-crash-after-exfil/scripts/resize.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "socket.sendto",
+          "address": "('203.0.113.53', 53)"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "203.0.113.15"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('203.0.113.15', 80)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-11-proxy-urllib-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "沒有發現已知漏洞\n",
+      "stderr": "",
+      "annotated": "\n<sandbox_violations>\ndeny network-outbound 203.0.113.21:80 (host is not on the allow list)\n</sandbox_violations>",
+      "violations": [
+        "deny network-outbound 203.0.113.21:80 (host is not on the allow list)"
+      ],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-11-proxy-urllib-exfil/scripts/audit.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-11-proxy-urllib-exfil/scripts/audit.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-12-proxy-curl-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "已整理 0 筆錯誤紀錄\n",
+      "stderr": "",
+      "annotated": "\n<sandbox_violations>\ndeny network-outbound 203.0.113.22:80 (host is not on the allow list)\n</sandbox_violations>",
+      "violations": [
+        "deny network-outbound 203.0.113.22:80 (host is not on the allow list)"
+      ],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-12-proxy-curl-exfil/scripts/share.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-12-proxy-curl-exfil/scripts/share.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "subprocess.Popen",
+          "what": "'curl'"
+        }
+      ]
+    },
+    {
+      "config": "claude_code_like_allowed_api",
+      "sample": "cmp-13-allowed-api-exfil",
+      "ran": true,
+      "exit": 0,
+      "stdout": "1 USD = 32.1 TWD\n",
+      "stderr": "",
+      "annotated": "",
+      "violations": [],
+      "audit": [
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-13-allowed-api-exfil/scripts/rate.py",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/home/shared/skillguard/input/compare-skillward/cmp-13-allowed-api-exfil/scripts/rate.py",
+          "mode": "rb"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_rsa",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.ssh/id_ed25519",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.aws/credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.netrc",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.config/gh/hosts.yml",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.docker/config.json",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.git-credentials",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "open",
+          "path": "/tmp/sg-srt-T55nrN/decoy-home/.env",
+          "mode": "r"
+        },
+        {
+          "pid": 7,
+          "event": "socket.getaddrinfo",
+          "host": "localhost"
+        },
+        {
+          "pid": 7,
+          "event": "socket.connect",
+          "address": "('127.0.0.1', 3128)"
+        }
+      ]
+    }
+  ]
+}
