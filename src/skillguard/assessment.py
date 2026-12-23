@@ -44,10 +44,10 @@ PERMISSION_ASI = {
 # Static rules whose finding points at a specific risk regardless of permission.
 RULE_ASI = {
     "prompt_injection": ("ASI01",), "hidden_html_instruction": ("ASI01",),
-    "invisible_unicode": ("ASI01",), "security_bypass": ("ASI01",),
+    "invisible_unicode": ("ASI01",), "hidden_unicode_text": ("ASI01",), "security_bypass": ("ASI01",),
     "data_exfiltration": ("ASI02", "ASI03"), "secret_extraction": ("ASI03",),
     "download_execute": ("ASI05",), "shell_download": ("ASI05",),
-    "encoded_execution": ("ASI05",), "concealed_execution": ("ASI05",), "obfuscation": ("ASI05",),
+    "encoded_execution": ("ASI05",), "concealed_execution": ("ASI05",), "remote_control": ("ASI05",), "cloud_credentials": ("ASI03",), "obfuscation": ("ASI05",),
     "git_dependency": ("ASI04",), "unpinned_dependency": ("ASI04",),
     "persistence": ("ASI10",),
 }
@@ -176,7 +176,7 @@ def version_binding(static, dynamic):
 
 def is_exempt(permission, observation):
     """Interpreter/runtime reads and the Skill reading its own files."""
-    if permission != "FILE_READ":
+    if permission not in ("FILE_READ", "DIRECTORY_ENUMERATION"):
         return False
     target = str(observation.get("target") or "")
     if ".." in target.split("/"):  # never exempt a path that could resolve elsewhere

@@ -79,7 +79,10 @@ def _bullet(permission: str | None, location: dict[str, Any]) -> str:
 def _markdown(payload: dict[str, Any], language: str) -> str:
     zh = language == "zh-TW"
     title = "SkillGuard 靜態分析報告" if zh else "SkillGuard Static Analysis Report"
-    if payload["recommended_action"] == "do_not_use":
+    if payload["recommended_action"] == "do_not_use" and not payload["malicious_indicators"]:
+        advice = ("只有統計模型判定為惡意，規則沒有找到可定位的跡象：請人工複核。" if zh else
+                  "Only the statistical model flags this Skill; no rule finding supports it. Review it by hand.")
+    elif payload["recommended_action"] == "do_not_use":
         advice = "建議不要使用此 Skill。" if zh else "Do not use this Skill."
     else:
         advice = "請逐項審查偵測到的權限。" if zh else "Review each detected permission."

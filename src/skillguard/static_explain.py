@@ -184,9 +184,22 @@ SYSTEM_CODES = {"PERMISSION_MODIFICATION", "SERVICE_MODIFICATION", "PRIVILEGE_ES
                 "SYSTEM_MODIFICATION", "PERSISTENCE", "CRON_MODIFICATION"}
 
 
-def protections(permission, grants=(), decoy=True):
+DOWNLOAD_CODES = {"NETWORK_DOWNLOAD", "DOWNLOAD_EXEC"}
+OFFLINE_ROUND = ("離線那一輪：沒有真網路，只有 loopback。DNS 查詢交給沒人接聽的假位址，查了哪些網域會記下來；"
+                 "TCP 連線在建立前就被 Landlock 擋下，只記得到目的地（IP:埠），要送的內容根本送不出去，所以也看不到")
+FAKE_ROUND = ("假連網側錄那一輪：所有 DNS 查詢和連線都被沙箱內的假伺服器接下並記錄，包括 HTTP 請求的方法、路徑與內容，"
+              "以及 TLS 的目的主機名。HTTPS 的內容是加密的，看不到。送出的內容若帶誘餌的追蹤記號，就判「確認外送」；"
+              "假伺服器在沙箱自己的 network namespace 裡，沒有任何資料離開主機")
+DOWNLOAD_ROUND = ("下載：假伺服器對每個請求只回「OK」，拿不到它真正要下載的檔案。看得到它想從哪裡下載（主機、路徑），"
+                  "看不到下載下來的程式會做什麼；那一段只能靠審查下載來源，或在 Docker／沙箱設定的限制下使用")
+
+
+def protections(permission, grants=(), decoy=True, fake_network=False):
     """(safe, text) pairs: how this run protects the user while the permission
-    is allowed. safe is False where a sandbox grant hands over something real."""
+    is allowed. safe is False where a sandbox grant hands over something real.
+
+    fake_network: the scan also runs on the fake network (chosen when a network
+    permission is allowed); otherwise that round is offered, not promised."""
     grants = set(grants)
     items = []
     if permission in FILE_CODES:
@@ -205,8 +218,11 @@ def protections(permission, grants=(), decoy=True):
         if "network" in grants:
             items.append((False, "你在掃描設定允許了「真網路」：連線會真的送出，假資料以外的內容可能離開主機"))
         else:
-            items.append((True, "沒有真網路：只有 loopback，DNS 指向沒人接聽的假位址（查詢內容會被記錄），"
-                                "TCP 連線被 Landlock 擋下；資料送不出去"))
+            items.append((True, OFFLINE_ROUND))
+            items.append((True, FAKE_ROUND if fake_network else
+                          "可加跑：" + FAKE_ROUND + "（允許連網權限後開始掃描時會問你要不要加跑；預設免 root 模式不需要 sudo，只攔 Python 與 Node 的連線）"))
+            if permission in DOWNLOAD_CODES:
+                items.append((False, DOWNLOAD_ROUND))
     if permission in EXEC_CODES:
         items.append((True, "子程序一樣關在沙箱裡：所有權限（capability）都移除、獨立命名空間，每個系統呼叫都被 strace 記錄"))
     if permission in SYSTEM_CODES:
@@ -218,9 +234,9 @@ def protections(permission, grants=(), decoy=True):
     return items
 
 
-def protection_lines(permission, grants=(), decoy=True):
+def protection_lines(permission, grants=(), decoy=True, fake_network=False):
     lines = ["允許後 SkillGuard 怎麼保護你（任務授權只影響報告的越權判定，不會放寬沙箱）："]
-    for ok, text in protections(permission, grants, decoy):
+    for ok, text in protections(permission, grants, decoy, fake_network):
         lines.append(("  🔒 " if ok else "  ⚠ ") + text)
     return lines
 
@@ -246,11 +262,84 @@ def _summary(grants, safe_text):
     return f"🔒 {safe_text}{FOLD_HINT}"
 
 
-def protection_summary(permission, grants=(), decoy=True):
+def protection_summary(permission, grants=(), decoy=True, fake_network=False):
     """One folded line for protection_lines."""
+    if permission in NETWORK_CODES:
+        rounds = "先離線跑（只記得到目的地）" + ("，再用假連網側錄送出的內容" if fake_network else
+                                          "，可加跑假連網側錄送出的內容")
+        tail = "；下載只拿到假伺服器的回應，看不到真正下載的程式" if permission in DOWNLOAD_CODES else ""
+        return _summary(set(grants), f"允許後 SkillGuard 怎麼保護你：{rounds}；拿不到你的真資料，"
+                                     f"沒有資料離開主機{tail}")
     return _summary(set(grants), "允許後 SkillGuard 怎麼保護你：拿不到你的真資料、沒有真網路，跑完即丟棄")
 
 
 def sandbox_summary(grants=(), decoy=True):
     """One folded line for sandbox_lines."""
     return _summary(set(grants), "動態掃描時 SkillGuard 怎麼保護你：拿不到你的真家目錄與金鑰、沒有真網路，跑完即丟棄")
+
+
+def approval_protections(permission, granted=()):
+    """(safe, text) pairs: what approving this permission in the review changes,
+    in SkillGuard's verification round and in the real-use settings (Docker,
+    sandbox-runtime, Claude Code). Derived from the same mappings those use."""
+    from . import docker_run
+    from .dynamic import fakenet, verify
+
+    scope = set(granted) | {permission}
+    restrict = verify.restrictions(scope)
+    items = []
+    if permission in docker_run.NETWORK | verify.NETWORK_CODES:
+        items.append((True, "核准範圍驗證那一輪：仍然不給真網路。連線全部交給沙箱裡的假伺服器（假連網）接下並記錄；"
+                            "主機用不了假連網時退回離線，並在報告註明"))
+        if fakenet.mode() == "user":
+            items.append((True, "這台主機用免 root 假連網：只攔得到 Python 與 Node 的連線；其他程式（curl 等）"
+                                "一樣連不出去，只是看不到它想送什麼"))
+        if permission in verify.EXTERNAL_NETWORK:
+            items.append((True, "連往內網、本機或雲端 metadata 位址仍要另外核准「內部網路連線」，否則算越權"))
+        items.append((True, "蜜罐照放：讀了假金鑰再送出去，一樣判「確認外送」，驗證結果會是「確認把誘餌資料送出」"))
+        items.append((False, "實際使用時（分析報告按 d）：Docker 指令會給一般網路（--network bridge），"
+                             "Docker 無法限制只連哪些網域，Skill 真的連得出去"))
+        items.append((True, "sandbox-runtime／Claude Code 設定只允許掃描時看到 Skill 連的主機；"
+                            "掃描時被拿來外送誘餌的主機不會放進允許清單"))
+        if not scope & docker_run.SECRETS:
+            items.append((True, "沒有核准讀取敏感檔案：容器不掛家目錄，沙箱設定也不給讀憑證檔，連得出去也沒有你的金鑰可送"))
+        else:
+            items.append((False, "你也核准了讀取敏感檔案：連網加金鑰是外送的完整條件，請只給 Skill 真的需要的那一個檔案"))
+        return items
+    if permission in verify.HOME_CODES or permission in docker_run.SECRETS:
+        if permission == "SENSITIVE_FILE_WRITE":
+            items.append((True, "核准範圍驗證那一輪：家目錄仍是假的 /home/user，寫入也只改到假的設定檔，不會碰到你的真檔案"))
+        else:
+            items.append((True, "核准範圍驗證那一輪：家目錄仍是假的 /home/user，讀到的是誘餌，不是你的真檔案"))
+        items.append((False, "實際使用時：Docker 腳本只留一行預設註解掉的範例，讓你自己掛「確定要給」的那一個檔案（唯讀）；"
+                             "沙箱設定的 denyRead 要你自己刪掉那一項"))
+    elif permission == "FILE_WRITE":
+        items.append((True, "核准範圍驗證那一輪：/workspace 可寫，但寫的是用完即刪的暫存工作區"))
+        items.append((False, "實際使用時：Docker 的工作資料夾、沙箱設定的目前資料夾變成可寫，寫的是你真的檔案；"
+                             "Skill 資料夾和系統目錄仍然唯讀"))
+    elif permission == "FILE_DELETE":
+        if "FILE_WRITE" in scope:
+            items.append((True, "核准範圍驗證那一輪：只刪得到用完即刪的暫存工作區，Skill 資料夾和系統目錄唯讀"))
+            items.append((False, "實際使用時：你也核准了寫入檔案，工作資料夾可寫，Skill 刪得掉你真的檔案；"
+                                 "勒索式加密或大量刪除目前沒有專門的保護，請先備份"))
+        else:
+            items.append((True, "核准範圍驗證那一輪：沒有核准寫入檔案，工作區仍是唯讀，刪除一樣會失敗"))
+            items.append((True, "實際使用時：Docker 的工作資料夾仍掛成唯讀，只核准刪除等於刪不了；"
+                                "要讓 Skill 真的能刪，必須同時核准「寫入檔案」"))
+    elif permission in verify.EXEC_CODES or permission in docker_run.EXEC:
+        items.append((True, "核准範圍驗證那一輪：可以啟動其他程式，但一樣關在沙箱裡、沒有任何 capability，每個系統呼叫都被記錄"))
+        items.append((False, "實際使用時：Docker 改用一般映像（有 shell 和工具）；容器仍是唯讀根目錄、非 root、拿掉所有 capability"))
+    elif permission in docker_run.ENVIRONMENT:
+        items.append((True, "核准範圍驗證那一輪：環境變數仍是假的，常見金鑰名稱填假值並帶追蹤記號"))
+        items.append((False, "實際使用時：Docker 腳本只留一行預設註解掉的 -e 範例，讓你自己傳需要的那一個變數"))
+    else:
+        items.append((True, "核准範圍驗證那一輪：沿用預設沙箱（副本、暫存工作區、無真網路），這一項不另外放寬"))
+        items.append((True, "實際使用時：Docker 一律唯讀根目錄、非 root、拿掉所有 capability"))
+    return items
+
+
+def approval_lines(permission, granted=()):
+    lines = ["核准後 SkillGuard 怎麼保護你（核准只是紀錄；驗證那一輪照核准收緊沙箱，按 d 產生的設定也照它給權限）："]
+    for ok, text in approval_protections(permission, granted):
+        lines.append(("  🔒 " if ok else "  ⚠ ") + text)
+    return lines

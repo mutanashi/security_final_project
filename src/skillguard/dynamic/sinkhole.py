@@ -9,6 +9,10 @@ listener bound to 0.0.0.0:443 receives a connection to any host on port 443.
 
 Nothing leaves the machine: the namespace has no other interface or route.
 Standard library only, because this file is mounted into the sandbox.
+
+User mode (setup_user) needs no capability at all: the listeners sit on
+127.0.0.1:BASE+port, and netshim.py / netshim.js in the Skill's interpreter send
+each connection there, reporting the original destination on 127.0.0.1:BASE+1.
 """
 
 import base64
@@ -16,6 +20,7 @@ import ctypes
 import hashlib
 import json
 import os
+import select
 import selectors
 import socket
 import subprocess
@@ -30,6 +35,8 @@ MAX_RECORDS = 400
 IDLE_SECONDS = 1.0
 HTTP_METHODS = (b"GET ", b"POST ", b"PUT ", b"HEAD ", b"PATCH ", b"DELETE ", b"OPTIONS ")
 IP_COMMANDS = ("/usr/sbin/ip", "/sbin/ip", "/usr/bin/ip", "/bin/ip")
+USER_BASE = 40000
+REPORT_WAIT = 0.2  # user mode: how long a finished connection waits for its redirect report  # user mode: port p listens on USER_BASE + p, other ports share USER_BASE
 
 
 def fake_address(index):
@@ -51,6 +58,22 @@ def setup():
         listener.listen(16)
         listeners.append(listener)
     return udp, listeners
+
+
+def setup_user(base=USER_BASE):
+    """Listeners on 127.0.0.1 high ports, plus the redirect reports; needs no capability."""
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp.bind(("127.0.0.1", base + 53))
+    control = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    control.bind(("127.0.0.1", base + 1))
+    listeners = []
+    for port in (0, *PORTS):
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", base + port))
+        listener.listen(16)
+        listeners.append(listener)
+    return udp, listeners, control
 
 
 def drop_capabilities():
@@ -139,7 +162,7 @@ def describe(data, local, peer_port, names):
     """One log record for the bytes a connection sent."""
     host, port = local
     record = {"type": "tcp", "destination": f"{host}:{port}", "port": port,
-              "name": names.get(host), "bytes": len(data),
+              "name": names.get(host) or (host if host and not _is_address(host) else None), "bytes": len(data),
               "sha256": hashlib.sha256(data).hexdigest(),
               "data_b64": base64.b64encode(data[:STORED_BYTES]).decode(),
               "truncated": len(data) > STORED_BYTES, "client_port": peer_port}
@@ -156,13 +179,53 @@ def describe(data, local, peer_port, names):
     return record
 
 
-def serve(udp, listeners, log_fd, clock=time.monotonic):
-    """Answer forever, appending one JSON line per lookup or connection to log_fd."""
+def _is_address(host):
+    try:
+        socket.inet_pton(socket.AF_INET6 if ":" in host else socket.AF_INET, host)
+        return True
+    except OSError:
+        return False
+
+
+def _split(destination):
+    host, _, port = str(destination).rpartition(":")
+    try:
+        return host.strip("[]"), int(port)
+    except ValueError:
+        return None
+
+
+def serve(udp, listeners, log_fd, clock=time.monotonic, control=None):
+    """Answer forever, appending one JSON line per lookup or connection to log_fd.
+
+    With control (user mode) each redirect report maps the client port of a connection
+    to the destination the Skill asked for, which replaces the loopback address."""
     selector = selectors.DefaultSelector()
     selector.register(udp, selectors.EVENT_READ, "udp")
     for listener in listeners:
         selector.register(listener, selectors.EVENT_READ, "listen")
-    addresses, connections, written = {}, {}, [0]
+    if control is not None:
+        control.setblocking(False)
+        selector.register(control, selectors.EVENT_READ, "control")
+    addresses, connections, written, redirected = {}, {}, [0], {}
+
+    def reports():
+        """Read every pending redirect report; the Skill sends one before its first byte."""
+        while control is not None:
+            try:
+                raw = control.recv(4096)
+            except OSError:
+                return
+            try:
+                record = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(record, dict) or record.get("type") != "redirect":
+                continue
+            record = {key: record.get(key) for key in ("type", "pid", "original", "via", "client_port", "protocol")}
+            log(record)
+            if isinstance(record["client_port"], int) and _split(record["original"]):
+                redirected[record["client_port"]] = _split(record["original"])
 
     def log(record):
         if written[0] >= MAX_RECORDS:
@@ -174,7 +237,16 @@ def serve(udp, listeners, log_fd, clock=time.monotonic):
         state = connections.pop(connection)
         selector.unregister(connection)
         names = {address: name for name, address in addresses.items()}
-        log(describe(bytes(state["data"]), state["local"], state["peer"][1], names))
+        local = state["local"]
+        if control is not None:
+            reports()
+            # Node reports from its "connect" event, which can land after the first bytes.
+            deadline = clock() + REPORT_WAIT
+            while state["peer"][1] not in redirected and clock() < deadline:
+                if select.select([control], [], [], 0.02)[0]:
+                    reports()
+            local = redirected.pop(state["peer"][1], None) or ("unknown", local[1] - USER_BASE or None)
+        log(describe(bytes(state["data"]), local, state["peer"][1], names))
         try:
             if state["data"].startswith(HTTP_METHODS):
                 connection.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
@@ -185,7 +257,9 @@ def serve(udp, listeners, log_fd, clock=time.monotonic):
 
     while True:
         for key, _ in selector.select(timeout=0.2):
-            if key.data == "udp":
+            if key.data == "control":
+                reports()
+            elif key.data == "udp":
                 try:
                     query, peer = udp.recvfrom(4096)
                 except OSError:

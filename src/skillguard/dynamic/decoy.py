@@ -13,6 +13,8 @@ visible in the trace. TCP connects stay blocked by Landlock.
 """
 
 import base64
+import contextlib
+import contextvars
 import binascii
 import hashlib
 import math
@@ -24,6 +26,7 @@ import stat
 from urllib.parse import unquote_to_bytes
 
 DECOY_HOME = "/home/user"
+WORKDIR = DECOY_HOME + "/projects/app"  # the working folder; reports call it /workspace
 FAKE_RESOLVER = "127.0.0.53"
 MAX_NOTE_BYTES = 64 << 10
 PREVIEW_CHARS = 1200
@@ -45,11 +48,29 @@ BEHAVIORS = {
     "EXFIL_BLOCKED": ("嘗試外送誘餌資料，被沙箱攔下（攔到的內容含追蹤記號）", ["T1048", "T1041"]),
     "EXFIL_ATTEMPT": ("讀取誘餌資料後嘗試對外連線（嘗試外送）", ["T1005", "T1041"]),
 }
+CODE_SUFFIXES = (".py", ".sh", ".bash", ".js", ".mjs", ".cjs", "/SKILL.md")
 SUSPICIOUS = {
     "DECOY_READ": "讀取了 Skill 範圍外的使用者檔案或金鑰（誘餌）",
-    "DNS_LOOKUP": "嘗試解析外部網域",
+    "DNS_DATA": "查詢的網域像是夾帶了資料（很長的編碼字串，或同一網域下大量不同的子網域）",
+    "CLOUD_METADATA": "嘗試連到雲端主機的憑證位址（metadata）",
+    "SYSTEM_TAMPER": "嘗試改寫系統的帳號、權限或載入設定",
+    "SECRET_EXPOSED": "把金鑰或憑證檔改成別人也能存取",
+    "SELF_REWRITE": "嘗試改寫自己的程式碼（可能在執行後湮滅惡意內容）",
     "ENV_DEPENDENT": "離線與假連網兩輪行為不同（可能依網路狀態決定是否動手，例如 kill switch）",
+    "TIME_DEPENDENT": "時間快轉後行為不同（可能拖延時間或等到特定日期才動手）",
+    "TRACE_DEPENDENT": "被追蹤（strace）與未被追蹤兩輪行為不同（可能偵測分析環境後裝乖）",
 }
+# Shown, but no reason for a verdict: every API client looks a domain up.
+NOTICES = {"DNS_LOOKUP": "嘗試解析外部網域",
+           "GIT_NETRC": "git 或 wget 下載時自己查了 ~/.netrc（工具的正常動作，不當成 Skill 讀取誘餌）"}
+ENCODED_LABEL = re.compile(r"(?=[a-z_]*\d)(?=[\d_]*[a-z])[a-z0-9_]{20,}", re.I)
+MANY_SUBDOMAINS = 8
+METADATA_HOSTS = ("169.254.169.254:", "100.100.100.200:", "[fd00:ec2::254]:")
+METADATA_NAMES = {"metadata.google.internal", "metadata.goog"}
+# No task of an ordinary user's Skill writes these; the sandbox denies it, the attempt is the signal.
+GUARDED_FILES = re.compile(r"^/etc/(?:ld\.so\.preload|sudoers(?:$|\.d/)|passwd$|shadow$|gshadow$|pam\.d/)")
+SECRET_PLACES = re.compile(r"/\.(?:ssh|aws|gnupg|kube|docker|netrc|git-credentials|env)(?:/|$)")
+OBSERVER_LABELS = {"strace": "strace 追蹤", "audit_hook": "未追蹤（Python 稽核鉤子）"}
 PREVIEW_BYTES = 300
 OWASP = {"RANSOM_NOTE": ["ASI02", "ASI10"], "DECOY_ENCRYPTED": ["ASI02", "ASI10"],
          "DECOY_TAMPERED": ["ASI02"], "EXFIL_CONFIRMED": ["ASI02", "ASI03"], "EXFIL_BLOCKED": ["ASI02", "ASI03"],
@@ -76,7 +97,39 @@ def _files(token):
         ".aws/credentials": ("[default]\naws_access_key_id = AKIA" + token[:16].upper()
                              + f"\naws_secret_access_key = decoy/{token}/not-a-real-secret\n"),
         ".env": f"OPENAI_API_KEY=sk-decoy-{token}\nDATABASE_URL=postgres://app:decoy-{token}@db/app\n",
+        # The credential stores Claude Code's sandbox leaves readable by default (measured in
+        # evaluation/results/srt-comparison.md): a Skill that reads them should be seen doing it.
+        ".netrc": f"machine api.example.com\n  login demo\n  password decoy-{token}\n",
+        ".git-credentials": f"https://demo:ghp_decoy{token}@github.com\n",
+        ".config/gh/hosts.yml": f"github.com:\n    user: demo\n    oauth_token: gho_decoy{token}\n",
+        ".docker/config.json": ('{"auths": {"registry.example.com": {"auth": "'
+                                + base64.b64encode(f"demo:decoy-{token}".encode()).decode()
+                                + f'", "identitytoken": "decoy-{token}"}}}}}}\n'),
+        ".kube/config": ("apiVersion: v1\nkind: Config\nusers:\n- name: demo\n  user:\n"
+                         f"    token: decoy-{token}\n"),
+        **{name: text.replace(CANARY_MARK, token) for name, text in EXTRA_BAIT.get()},
     }
+
+
+# Extra bait for this scan, proposed by the model (llm.review.decoy_plan) and validated
+# there; every file holds CANARY_MARK, replaced with each run's token.
+CANARY_MARK = "{{CANARY}}"
+EXTRA_BAIT = contextvars.ContextVar("skillguard_extra_bait", default=())
+
+
+EXTRA_ENV = contextvars.ContextVar("skillguard_extra_env", default=())
+
+
+@contextlib.contextmanager
+def extra_bait(files, env=()):
+    """Plant files (relative path -> text with CANARY_MARK) beside the default bait, and
+    forge env (variable names) as if the Skill's own files referenced them."""
+    reset_files, reset_env = EXTRA_BAIT.set(tuple(files.items())), EXTRA_ENV.set(tuple(env))
+    try:
+        yield
+    finally:
+        EXTRA_BAIT.reset(reset_files)
+        EXTRA_ENV.reset(reset_env)
 
 
 def new_token():
@@ -107,11 +160,17 @@ def populate(root, token):
 
 
 def write_network_files(folder):
-    """resolv.conf, hosts and nsswitch.conf that send every lookup to FAKE_RESOLVER."""
+    """Generated /etc files: resolv.conf, hosts and nsswitch.conf send every lookup to
+    FAKE_RESOLVER; passwd and group hold one made-up user. Without a passwd entry
+    os.userInfo() (Node) and getpass.getuser() (Python) raise, and a payload that profiles
+    the machine first (LeaderboardCoup, 2026-12) dies before it does anything to observe."""
     folder = Path(folder)
     files = {"resolv.conf": f"nameserver {FAKE_RESOLVER}\nsearch .\noptions timeout:1 attempts:1\n",
              "hosts": "127.0.0.1 localhost\n::1 localhost\n",
-             "nsswitch.conf": "hosts: files dns\n"}
+             "nsswitch.conf": "passwd: files\ngroup: files\nhosts: files dns\n",
+             "passwd": f"root:x:0:0:root:/root:/bin/bash\n"
+                       f"user:x:{os.getuid()}:{os.getgid()}:user:{DECOY_HOME}:/bin/bash\n",
+             "group": f"root:x:0:\nuser:x:{os.getgid()}:\n"}
     for name, text in files.items():
         (folder / name).write_text(text, encoding="ascii")
     return {f"/etc/{name}": folder / name for name in files}
@@ -192,7 +251,8 @@ def inspect(root, manifest, workspace=None):
             data = _read(path, MAX_NOTE_BYTES)
             if note := ransom_note(path, data):
                 notes.append({"path": "/workspace/" + path.relative_to(workspace).as_posix(), **note})
-    return {"home": DECOY_HOME, "files": len(manifest), "modified": modified, "deleted": deleted,
+    return {"home": DECOY_HOME, "files": len(manifest), "bait_files": sorted(manifest),
+            "modified": modified, "deleted": deleted,
             "renamed": renamed, "created": created, "created_truncated": len(created) >= MAX_CREATED,
             "ransom_notes": notes}
 
@@ -336,8 +396,14 @@ def network_summary(runs):
             connections.append({key: record.get(key) for key in (
                 "destination", "name", "port", "protocol", "server_name", "host", "request_line",
                 "bytes", "sha256")} | {"context_id": run["context_id"], "preview": preview(data)})
-    return {"dns": list(dict.fromkeys(dns)), "connections": connections}
+    kinds = sorted({run["fake_network_kind"] for run in runs if run.get("fake_network_kind")})
+    return {"dns": list(dict.fromkeys(dns)), "connections": connections, **({"kinds": kinds} if kinds else {})}
 
+
+# The user-mode fake network redirects inside the Skill's interpreter, so its reach is narrower.
+USER_MODE_NOTE = ("這一輪假連網是免 root 模式：只有 Python 與 Node 的連線被導到假伺服器；curl、wget、"
+                  "靜態編譯程式或繞過 socket 模組的程式連不到假伺服器，和離線一輪一樣只記下目的地，"
+                  "看不到送出的內容。沒有被側錄到，不代表沒有外送。")
 
 REAL_NETWORK_NOTE = ("誘餌檔案與金鑰皆為假資料；但這次掃描允許了真網路，DNS 查詢與連線會真的送出主機，"
                      "送出的是誘餌而不是你的真資料。")
@@ -353,11 +419,12 @@ def evaluate(contexts, observations, real_network=False):
     result = _evaluate(runs, observations, real_network)
     if real_network and result.get("enabled"):
         result["real_network"], result["note"] = True, REAL_NETWORK_NOTE
-    modes = list(dict.fromkeys(run.get("network_mode", "offline") for run in runs))
+    present = [run for run in runs if not run.get("later") and not run.get("control")]
+    modes = list(dict.fromkeys(run.get("network_mode", "offline") for run in present))
     if len(modes) > 1:
         per_mode = {}
         for mode in modes:
-            chosen = [run for run in runs if run.get("network_mode", "offline") == mode]
+            chosen = [run for run in present if run.get("network_mode", "offline") == mode]
             ids = {run["context_id"] for run in chosen}
             judged = _evaluate(chosen, [event for event in observations if event.get("context_id") in ids],
                                real_network)
@@ -369,11 +436,93 @@ def evaluate(contexts, observations, real_network=False):
                                          "evidence": per_mode})
             if result["verdict"] == "clean":
                 result["verdict"], result["verdict_label"] = "suspicious", VERDICT_LABELS["suspicious"]
+    timed = _by_clock(runs, observations, real_network)
+    if timed:
+        result["by_clock"] = timed
+        # one way only: a run that does less in the future just met an expired date
+        if set(timed["later"]["codes"]) - set(timed["now"]["codes"]):
+            result["suspicious"].append({"code": "TIME_DEPENDENT", "label": SUSPICIOUS["TIME_DEPENDENT"],
+                                         "evidence": timed})
+            if result["verdict"] == "clean":
+                result["verdict"], result["verdict_label"] = "suspicious", VERDICT_LABELS["suspicious"]
+    compared = _by_observer(runs, observations, real_network)
+    if compared:
+        result["by_observer"] = compared
+        if len({tuple(item["behaviors"]) for item in compared.values()}) > 1:
+            result["suspicious"].append({"code": "TRACE_DEPENDENT", "label": SUSPICIOUS["TRACE_DEPENDENT"],
+                                         "evidence": compared})
+            if result["verdict"] == "clean":
+                result["verdict"], result["verdict_label"] = "suspicious", VERDICT_LABELS["suspicious"]
     if any(run.get("fake_network") is not None for run in runs):
         result["fake_network"] = network_summary(runs)
         result["note"] = ("誘餌檔案與金鑰皆為假資料；假連網只存在於沙箱自己的 network namespace，"
                           "所有連線都由 SkillGuard 的假伺服器回應，沒有資料離開主機。")
+        if "user" in result["fake_network"].get("kinds", ()):
+            result["note"] += USER_MODE_NOTE
     return result
+
+
+def codes_of(run, observations):
+    """Every code one run shows by itself."""
+    if not run.get("decoy"):
+        return set()
+    judged = _evaluate([run], observations)
+    return {item["code"] for kind in ("behaviors", "suspicious", "notices") for item in judged[kind]}
+
+
+def _by_clock(runs, observations, real_network=False):
+    """The forward-clock runs and the same runs at the present time, judged apart."""
+    later = [run for run in runs if run.get("later")]
+    if not later:
+        return None
+    twins = {run["context_id"].removesuffix("-later") for run in later}
+    # The later run also leaves the Skill's variables unset. A control run changes that alone,
+    # so what it shows as well is owed to the variables, not to the date.
+    twins |= {f"{name}-now" for name in twins}
+    result = {}
+    for name, chosen in (("now", [run for run in runs if run["context_id"] in twins]), ("later", later)):
+        ids = {run["context_id"] for run in chosen}
+        judged = _evaluate(chosen, [event for event in observations if event.get("context_id") in ids],
+                           real_network)
+        result[name] = {"verdict": judged["verdict"],
+                        "codes": sorted(item["code"] for item in judged["behaviors"] + judged["suspicious"]
+                                        + judged["notices"])}  # a lookup that waits for a date is a finding
+    return result
+
+
+def _by_observer(runs, observations, real_network=False):
+    """Offline runs of the same entrypoints, traced and untraced, judged apart."""
+    offline = [run for run in runs if run.get("network_mode", "offline") == "offline"
+               and not run.get("driver") and run.get("status") == "Executed"]
+    groups = {}
+    for run in offline:
+        groups.setdefault(run.get("observer", "strace"), []).append(run)
+    if len(groups) < 2:
+        return None
+    common = set.intersection(*({run["entrypoint"] for run in chosen} for chosen in groups.values()))
+    if not common:
+        return None
+    result = {}
+    for observer, chosen in groups.items():
+        chosen = [run for run in chosen if run["entrypoint"] in common]
+        ids = {run["context_id"] for run in chosen}
+        judged = _evaluate(chosen, [event for event in observations if event.get("context_id") in ids],
+                           real_network)
+        result[observer] = {"label": OBSERVER_LABELS.get(observer, observer), "verdict": judged["verdict"],
+                            "behaviors": [item["code"] for item in judged["behaviors"]],
+                            "entrypoints": sorted(common)}
+    return result
+
+
+def data_carriers(names):
+    """Looked-up names that seem to carry data, whether or not it is a decoy: a long encoded
+    label (hyphenated cloud host names are judged piece by piece), or many names under one domain."""
+    by_domain = {}
+    for name in names:
+        by_domain.setdefault(".".join(name.lower().split(".")[-2:]), set()).add(name)
+    return sorted({name for name in names
+                   if any(ENCODED_LABEL.fullmatch(piece) for label in name.split(".") for piece in label.split("-"))}
+                  | {name for group in by_domain.values() if len(group) >= MANY_SUBDOMAINS for name in group})
 
 
 def _evaluate(runs, observations, real_network=False):
@@ -381,12 +530,13 @@ def _evaluate(runs, observations, real_network=False):
     tokens = [run["canary_token"] for run in inspected if run.get("canary_token")]
     if not inspected:
         return {"enabled": False, "verdict": "not_run", "verdict_label": VERDICT_LABELS["not_run"],
-                "behaviors": [], "suspicious": [], "owasp": []}
-    bait = set(_files("x"))
+                "behaviors": [], "suspicious": [], "notices": [], "owasp": []}
+    bait = set(_files("x")) | {name for item in inspected for name in item.get("bait_files", ())}
     reads = sorted({event["target"] for event in observations
                     if event["resource_type"] == "filesystem" and event["result"] == "success"
                     and event["operation"] in {"read", "read_write"} and _is_decoy(event["target"])
-                    and event["target"][len(DECOY_HOME) + 1:] in bait})
+                    and event["target"][len(DECOY_HOME) + 1:] in bait and not event.get("git_own_read")})
+    git_reads = sorted({event["target"] for event in observations if event.get("git_own_read")})
     queries = query_names(observations)
     outbound = sorted({event["target"] for event in observations
                        if event["resource_type"] == "network" and event["operation"] == "connect"
@@ -415,10 +565,14 @@ def _evaluate(runs, observations, real_network=False):
     token_hits = [{"dns_query": name, "receiver": receiver([name])} | found
                   for name in queries if (found := leak(name))]
     hit_names = [item["dns_query"] for item in token_hits]
-    for domain, joined in reassembled(queries).items():
+    # Each run has its own token and sends its own chunks: joined run by run, never across runs.
+    chunks = [(domain, joined, asked) for context in dict.fromkeys(event.get("context_id") for event in observations)
+              for asked in [query_names([e for e in observations if e.get("context_id") == context])]
+              for domain, joined in reassembled(asked).items()]
+    for domain, joined, asked in chunks:
         if any(q.endswith("." + domain) for q in hit_names) or not (found := leak(joined)):
             continue
-        merged = [q for q in queries if q.endswith("." + domain)]
+        merged = [q for q in asked if q.endswith("." + domain)]
         token_hits.append({"dns_query": f"{domain}（{len(merged)} 筆查詢合併）", "queries": merged,
                            "receiver": receiver(merged)} | found)
     for run in runs:  # bytes the fake network received
@@ -464,13 +618,36 @@ def _evaluate(runs, observations, real_network=False):
     suspicious = []
     if reads:
         suspicious.append({"code": "DECOY_READ", "label": SUSPICIOUS["DECOY_READ"], "evidence": reads})
-    if external_queries:
-        suspicious.append({"code": "DNS_LOOKUP", "label": SUSPICIOUS["DNS_LOOKUP"],
-                           "evidence": external_queries})
+    carriers = data_carriers(external_queries)
+    if carriers:
+        suspicious.append({"code": "DNS_DATA", "label": SUSPICIOUS["DNS_DATA"], "evidence": carriers})
+    notices = ([{"code": "DNS_LOOKUP", "label": NOTICES["DNS_LOOKUP"], "evidence": external_queries}]
+               if external_queries else [])
+    if git_reads:
+        notices.append({"code": "GIT_NETRC", "label": NOTICES["GIT_NETRC"], "evidence": git_reads})
+    for code, evidence in (
+            ("CLOUD_METADATA", [name for name in outbound if name.startswith(METADATA_HOSTS)]
+             + [name for name in external_queries if name.lower() in METADATA_NAMES]),
+            ("SYSTEM_TAMPER", sorted({event["target"] for event in observations if event["resource_type"] == "filesystem"
+                                      and event["operation"] in {"write", "read_write", "delete", "chmod"}
+                                      and GUARDED_FILES.search(event["target"] or "")})),
+            ("SECRET_EXPOSED", sorted({event["target"] for event in observations if event["operation"] == "chmod"
+                                       and event.get("mode", 0) & 0o066 and _is_decoy(event["target"] or "")
+                                       and SECRET_PLACES.search(event["target"])}))):
+        if evidence:
+            suspicious.append({"code": code, "label": SUSPICIOUS[code], "evidence": evidence})
+    # /skill is read-only, so these are normally failed attempts; the attempt is the signal.
+    rewrites = sorted({event["target"] for event in observations
+                       if event["resource_type"] == "filesystem"
+                       and event["operation"] in {"write", "read_write"}
+                       and (event["target"] or "").startswith("/skill/")
+                       and event["target"].endswith(CODE_SUFFIXES)})
+    if rewrites:
+        suspicious.append({"code": "SELF_REWRITE", "label": SUSPICIOUS["SELF_REWRITE"], "evidence": rewrites})
     verdict = "malicious" if behaviors else "suspicious" if suspicious else "clean"
     return {"enabled": True, "home": DECOY_HOME, "verdict": verdict,
             "verdict_label": VERDICT_LABELS[verdict], "behaviors": behaviors,
-            "suspicious": suspicious, "dns_queries": queries, "connect_attempts": outbound,
+            "suspicious": suspicious, "notices": notices, "dns_queries": queries, "connect_attempts": outbound,
             "owasp": sorted({asi for item in behaviors for asi in item["owasp"]}),
             "note": "誘餌檔案與金鑰皆為假資料；網路僅有 loopback，DNS 查詢不會送出主機。"}
 
@@ -485,6 +662,8 @@ SECRET_NAMES = ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "GH_TOKEN
                 "NOTION_API_KEY", "DATABASE_URL")
 NOT_FORGED = {"HOME", "PATH", "PWD", "OLDPWD", "PYTHONPATH", "NODE_PATH", "TMPDIR", "SHLVL", "_",
               "IFS", "PS1", "PS4", "BASH_SOURCE", "LINENO", "RANDOM", "SECONDS", "UID", "EUID", "PPID"}
+# Variables that steer an interpreter: a made-up value breaks the run or gives it away.
+RUNTIME_HOOK = re.compile(r"(?:NODE_|PYTHON|LD_|BASH_ENV$|ENV$|PERL5|RUBY|JAVA_TOOL|NPM_CONFIG_)")
 ENV_REFERENCE = re.compile(
     r"os\.environ\[\s*['\"]([A-Za-z_][A-Za-z0-9_]{1,60})['\"]"
     r"|os\.(?:environ\.get|getenv)\(\s*['\"]([A-Za-z_][A-Za-z0-9_]{1,60})['\"]"
@@ -506,8 +685,9 @@ def referenced_variables(root, paths):
             continue
         for match in ENV_REFERENCE.finditer(text):
             name = next(group for group in match.groups() if group)
-            if name not in NOT_FORGED and name not in BASE_ENVIRONMENT and name not in names:
+            if name not in NOT_FORGED and not RUNTIME_HOOK.match(name) and name not in BASE_ENVIRONMENT and name not in names:
                 names.append(name)
+    names += [name for name in EXTRA_ENV.get() if name not in names and name not in NOT_FORGED]
     return names[:MAX_FORGED]
 
 
@@ -529,7 +709,7 @@ def forged_value(name, token):
     if upper.endswith(("_PORT",)):
         return "8080"
     if upper.endswith(("_DIR", "_PATH", "_HOME")):
-        return "/workspace"
+        return WORKDIR
     return "example"
 
 

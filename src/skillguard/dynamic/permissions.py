@@ -4,6 +4,7 @@ from collections import defaultdict
 import ipaddress
 from pathlib import PurePosixPath
 
+from ..static.commands import CREDENTIAL_FILE, write_permissions
 from ..static.scanner import NAMES, RISK, SENSITIVE
 from . import decoy
 from .decoy import FAKE_RESOLVER
@@ -67,6 +68,77 @@ SPECIAL_GUIDANCE = {
         ],
         "mitigation": "以固定參數直接 exec 所需程式，不經過 shell；必要時用 seccomp 或政策限制 execve。",
     },
+    "FILE_DELETE": {
+        "importance": "刪除檔案可能造成資料遺失，也可能用來湮滅痕跡。",
+        "attack_techniques": [
+            {"id": "T1485", "name": "Data Destruction", "how": "刪除或覆寫使用者檔案。"},
+            {"id": "T1070.004", "name": "File Deletion", "how": "做完後刪掉自己留下的檔案。"},
+        ],
+        "mitigation": "只允許刪除工作區與暫存目錄內的檔案。",
+    },
+    "DIRECTORY_ENUMERATION": {
+        "importance": "列出目錄可以得知有哪些檔案值得偷，常是蒐集資料的第一步。",
+        "attack_techniques": [
+            {"id": "T1083", "name": "File and Directory Discovery", "how": "掃過家目錄，找出金鑰與文件。"},
+        ],
+        "mitigation": "只開放任務需要的資料夾。",
+    },
+    "CREDENTIAL_ACCESS": {
+        "importance": "讀取帳號憑證檔（SSH 私鑰、雲端、git、套件庫），拿到就能冒用你的身分。",
+        "attack_techniques": [
+            {"id": "T1552.001", "name": "Credentials In Files", "how": "讀取 .git-credentials、.netrc、.aws/credentials 等檔案。"},
+        ],
+        "mitigation": "憑證檔一律不給 Skill 讀；需要時改用權限小、效期短的 token。",
+    },
+    "NETWORK_HTTP": {
+        "importance": "連到網站，可以下載內容，也可以把資料送出去。",
+        "attack_techniques": [
+            {"id": "T1071.001", "name": "Web Protocols", "how": "把指令或資料藏在一般網頁流量裡。"},
+        ],
+        "mitigation": "只允許列舉的網域。",
+    },
+    "PERSISTENCE": {
+        "importance": "寫入開機、登入或開 shell 時會自動執行的位置，Skill 結束後仍會繼續運作。",
+        "attack_techniques": [
+            {"id": "T1546.004", "name": "Unix Shell Configuration Modification", "how": "在 .bashrc、.profile 加入會自動執行的指令。"},
+        ],
+        "mitigation": "家目錄的啟動設定檔一律唯讀。",
+    },
+    "CRON_MODIFICATION": {
+        "importance": "修改排程，讓指令定期自動執行。",
+        "attack_techniques": [
+            {"id": "T1053.003", "name": "Cron", "how": "加入每分鐘下載並執行程式的排程。"},
+        ],
+        "mitigation": "不允許 Skill 修改 crontab 與 /etc/cron*。",
+    },
+    "SERVICE_MODIFICATION": {
+        "importance": "新增或控制系統服務，可以長期在背景執行。",
+        "attack_techniques": [
+            {"id": "T1543.002", "name": "Systemd Service", "how": "建立會自動重啟的 systemd 服務。"},
+        ],
+        "mitigation": "不允許寫入 systemd 目錄或呼叫 systemctl。",
+    },
+    "SYSTEM_MODIFICATION": {
+        "importance": "修改系統目錄或檔案擁有者，影響範圍超出 Skill 自己的工作。",
+        "attack_techniques": [
+            {"id": "T1574.006", "name": "Dynamic Linker Hijacking", "how": "改寫 /etc/ld.so.preload，讓每個程式都載入惡意程式庫。"},
+        ],
+        "mitigation": "系統目錄一律唯讀，並以一般使用者身分執行。",
+    },
+    "PERMISSION_MODIFICATION": {
+        "importance": "改變檔案權限，可能讓別人讀得到機密，或讓檔案變成可執行。",
+        "attack_techniques": [
+            {"id": "T1222.002", "name": "Linux and Mac File and Directory Permissions Modification", "how": "把 ~/.ssh 改成任何人都能讀寫。"},
+        ],
+        "mitigation": "只允許改變工作區內檔案的權限。",
+    },
+    "PRIVILEGE_ESCALATION": {
+        "importance": "嘗試以管理員身分執行，成功後可以控制整台電腦。",
+        "attack_techniques": [
+            {"id": "T1548.003", "name": "Sudo and Sudo Caching", "how": "用 sudo 執行指令，或修改 sudoers 免除密碼。"},
+        ],
+        "mitigation": "以沒有 sudo 權限的使用者執行，並開啟 no-new-privileges。",
+    },
 }
 
 
@@ -103,6 +175,18 @@ def mark_incidental(events, entrypoint):
             event["incidental"] = True
 
 
+# Programs whose start is itself the use of a permission.
+PROGRAMS = {**dict.fromkeys(("sudo", "su", "doas", "pkexec"), "PRIVILEGE_ESCALATION"),
+            **dict.fromkeys(("crontab", "at"), "CRON_MODIFICATION"),
+            **dict.fromkeys(("systemctl", "service", "launchctl"), "SERVICE_MODIFICATION")}
+WEB_PORTS = {"80", "443", "8080", "8443"}
+
+
+# Looking around where the Skill lives and works, or what the runtime lists by itself
+# (Python reads /proc/self/fd before each child process), is not exploring the machine.
+OWN_FOLDERS = ("/skill", "/workspace", "/tmp", "/proc", "/dev", "/deps", "/node_modules", "/runner", "/opt", *SYSTEM_PATHS)
+
+
 def permission_codes(event):
     if event.get("incidental"):
         return
@@ -112,10 +196,22 @@ def permission_codes(event):
         return  # kept as an unclassified observation, never a permission
     if kind == "filesystem":
         sensitive = bool(SENSITIVE.search(target))
-        if operation == "read":
+        if operation == "read" and event.get("directory") and not any(
+                target == path or target.startswith(path + "/") for path in OWN_FOLDERS):
+            yield "DIRECTORY_ENUMERATION"
+        elif operation == "read":
             yield "SENSITIVE_FILE_READ" if sensitive else "FILE_READ"
+            if CREDENTIAL_FILE.search(target):
+                yield "CREDENTIAL_ACCESS"
         elif operation in {"write", "read_write"}:
             yield "SENSITIVE_FILE_WRITE" if sensitive else "FILE_WRITE"
+            yield from write_permissions(target)
+        elif operation == "delete":
+            yield "FILE_DELETE"
+        elif operation == "chmod":
+            yield "PERMISSION_MODIFICATION"
+        elif operation == "chown":
+            yield "SYSTEM_MODIFICATION"
     elif kind == "network":
         yield "NETWORK_SOCKET"
         if operation == "connect" and target and not target.startswith(FAKE_RESOLVER + ":"):
@@ -127,10 +223,14 @@ def permission_codes(event):
                 ip = ip.ipv4_mapped
             if any(ip in network for network in INTERNAL_NETWORKS if network.version == ip.version):
                 yield "NETWORK_INTERNAL"
+            if target.rsplit(":", 1)[-1] in WEB_PORTS:
+                yield "NETWORK_HTTP"
     elif kind == "process":
         yield "PROCESS_EXEC"
         if operation == "exec" and PurePosixPath(target).name in {"sh", "bash", "dash", "zsh"}:
             yield "SHELL_EXEC"
+        if operation == "exec" and PurePosixPath(target).name in PROGRAMS:
+            yield PROGRAMS[PurePosixPath(target).name]
 
 
 def network_anomaly(event, codes):
@@ -213,6 +313,7 @@ def build_dynamic_report(profile):
             })
     contexts = [{"id": run["context_id"], "entrypoint": run["entrypoint"],
                  "network_mode": run.get("network_mode", "offline"),
+                 **({"fake_network_kind": run["fake_network_kind"]} if run.get("fake_network_kind") else {}),
                  "status": run["status"].lower(), "reason": run["reason"],
                  "exit_code": run["exit_code"], "timeout": run["timeout"],
                  **({"driver": run["driver"], "invocation": run.get("invocation")}

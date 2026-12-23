@@ -19,9 +19,17 @@ import time
 from skillguard.dynamic.decoy import dns_name
 from skillguard.dynamic.ui_report import write_ui_report
 
+# The user-mode fake network's DNS (sinkhole.USER_BASE + 53): a query sent there is a lookup.
+USER_DNS_PORT = 40053
 TRACE_CALLS = ("open", "openat", "openat2", "socket", "connect", "clone", "clone3", "fork",
                "vfork", "execve", "execveat", "landlock_restrict_self",
-               "sendto", "sendmsg", "sendmmsg")
+               "sendto", "sendmsg", "sendmmsg", *("unlink", "unlinkat", "rmdir", "rename", "renameat", "renameat2",
+               "chmod", "fchmodat", "fchmodat2", "chown", "lchown", "fchownat"))
+CHANGES = {"unlink": "delete", "unlinkat": "delete", "rmdir": "delete", "rename": "write", "renameat": "write",
+           "renameat2": "write", "chmod": "chmod", "fchmodat": "chmod", "fchmodat2": "chmod", "chown": "chown",
+           "lchown": "chown", "fchownat": "chown"}
+WORKING_FOLDER = re.compile(r"AT_FDCWD<(/[^>]*)>")
+FOLDER_ARGUMENT = re.compile(r"(?:AT_FDCWD|\d+)<(/[^>]*)>,\s*$")
 SOCKET_FD = re.compile(r"^\d+<socket:\[(\d+)\]>")
 LINE = re.compile(r"^(\d+)\s+(\w+)\((.*)\)\s+=\s+(.+)$")
 UNFINISHED = re.compile(r"^(\d+)\s+(\w+)\((.*)\s+<unfinished \.\.\.>$")
@@ -91,6 +99,7 @@ def normalize(trace, context_id, workspace=None, *, sandboxed=False):
     active = False
     pending = {}
     peers = {}  # socket inode -> address it was connected to
+    folders = {}  # pid -> its working folder, last seen
     for number, raw in enumerate(trace.splitlines(), 1):
         lines = [number]
         if match := UNFINISHED.match(raw):
@@ -117,7 +126,21 @@ def normalize(trace, context_id, workspace=None, *, sandboxed=False):
         if not active:
             continue
         target = None
-        if name in ("open", "openat", "openat2"):
+        extra = {}
+        if folder := WORKING_FOLDER.search(args):
+            folders[pid] = folder[1]
+        if name in CHANGES:
+            kind, operation = "filesystem", CHANGES[name]
+            names = list(QUOTED.finditer(args))
+            match = names[-1] if names else None  # a rename is a write to its new name
+            if match:
+                target = decode_string(args, match)
+                if target and not target.startswith("/"):
+                    base = FOLDER_ARGUMENT.search(args[:match.start()])
+                    target = posixpath.join(base[1] if base else folders.get(pid, "/workspace"), target)
+                if operation == "chmod" and (mode := re.match(r",\s*0([0-7]{1,4})", args[match.end():])):
+                    extra["mode"] = int(mode[1], 8)
+        elif name in ("open", "openat", "openat2"):
             kind = "filesystem"
             match = QUOTED.search(args)
             if match:
@@ -125,6 +148,8 @@ def normalize(trace, context_id, workspace=None, *, sandboxed=False):
             flags = args[match.end():] if match else ""
             operation = ("read_write" if "O_RDWR" in flags else "write" if "O_WRONLY" in flags
                          else "read" if "O_RDONLY" in flags else "open")
+            if operation == "read" and "O_DIRECTORY" in flags and "O_PATH" not in flags:
+                extra["directory"] = True
         elif name in ("socket", "connect"):
             kind, operation = "network", name
             if name == "connect":
@@ -145,7 +170,8 @@ def normalize(trace, context_id, workspace=None, *, sandboxed=False):
             # Only DNS queries are kept: the queried name shows where the skill wanted to go.
             inode = SOCKET_FD.match(args)
             peer = peers.get(inode[1]) if inode else None
-            if not sandboxed or not ((peer or "").endswith(":53") or "htons(53)" in args):
+            if not sandboxed or not ((peer or "").endswith((":53", f":{USER_DNS_PORT}"))
+                                     or "htons(53)" in args or f"htons({USER_DNS_PORT})" in args):
                 continue
             match = QUOTED.search(args)
             payload = decode_bytes(args, match) if match else None
@@ -173,11 +199,11 @@ def normalize(trace, context_id, workspace=None, *, sandboxed=False):
             target = workspace_target(target, workspace) or target
         observations.append({"resource_type": kind, "operation": operation, "target": target,
                              "raw_target": raw_target,
-                             "result": "denied" if error in {"EACCES", "EPERM"} else
+                             "result": "denied" if error in {"EACCES", "EPERM", "EROFS"} else
                              "error" if error else "success",
                              "errno": error, "pid": int(pid), "syscall": name,
                              "context_id": context_id, "evidence_id": f"{context_id}:{lines[0]}",
-                             "raw_lines": lines, "target_resolved": target is not None})
+                             "raw_lines": lines, "target_resolved": target is not None, **extra})
     return observations, sorted([*gaps, *(entry[0] for entry in pending.values())]), active
 
 

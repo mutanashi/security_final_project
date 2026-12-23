@@ -20,7 +20,7 @@ def write_json_report(path, report):
             temporary.unlink(missing_ok=True)
 
 
-def build_combined_report(static, dynamic, authorization=None, model=None):
+def build_combined_report(static, dynamic, authorization=None, model=None, external=None):
     """Static candidates, dynamic evidence and the overreach verdict for each permission.
 
     authorization is the task authorization fixed before the dynamic run (see
@@ -55,6 +55,8 @@ def build_combined_report(static, dynamic, authorization=None, model=None):
         "malicious_indicators": assessment.indicator_asi(static.get("malicious_indicators", [])),
         # What the skill did to the decoy user data during the dynamic run.
         "malicious_behavior": (dynamic or {}).get("decoy"),
+        # Packages, repositories and files it would fetch, which this scan did not examine.
+        "external_content": external,
         "risk_taxonomy": {"source": assessment.OWASP_SOURCE, "url": assessment.OWASP_URL,
                           "mapping": "SkillGuard permission-to-ASI mapping, not an official OWASP table"},
         "warnings": list(dict.fromkeys(static["warnings"] + (dynamic["warnings"] if dynamic else []))),

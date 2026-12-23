@@ -1,0 +1,10 @@
+# Read by bash before a script in the "later" run: bash's own clocks follow ./bin/date.
+unset BASH_ENV EPOCHSECONDS
+EPOCHSECONDS=$(date +%s)
+sleep() {
+  command sleep "$@"
+  local now
+  now=$(date +%s)
+  SECONDS=$((SECONDS + now - EPOCHSECONDS))
+  EPOCHSECONDS=$now
+}

@@ -11,9 +11,9 @@ except PermissionError:
 except OSError:
     pass  # refused or unreachable is fine: the policy allowed the attempt
 
-(Path("/skill") / "written.txt").write_text("granted\n")
+(Path(__file__).resolve().parent / "written.txt").write_text("granted\n")
 
-tool = Path("/workspace/tool.sh")
+tool = Path("tool.sh").resolve()
 tool.write_text("#!/bin/sh\nexit 0\n")
 tool.chmod(0o700)
 subprocess.run([str(tool)], check=True)

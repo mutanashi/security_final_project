@@ -3,13 +3,18 @@
 import argparse
 import contextlib
 import json
+import os
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import assessment, llm
+from .llm import connect as llm_connect
 from .llm import review as llm_review
+
+LLM_USES = ("static", "agent", "decoy", "interpret")
 from .combined import build_combined_report, write_json_report
+from .external import collect as collect_external
 from .dynamic import deps
 from .dynamic.policy import PERMISSIONS
 from . import settings as settings_module
@@ -46,6 +51,9 @@ def main(argv=None):
     scan.add_argument("--fake-network", action="store_true",
                       help="advanced: also run each entrypoint on a fake network that answers every "
                            "lookup and connection inside the sandbox (needs tools/enable-fake-network.sh)")
+    scan.add_argument("--fake-network-mode", choices=("auto", "user", "root"), default=None,
+                      help="user: no root, only Python and Node connections are redirected; root: every "
+                           "program's (asks for sudo unless installed); auto (default): root if installed, else user")
     scan.add_argument("--staged", action="store_true",
                       help="install first, then use the Skill on two copies of the installed state, "
                            "without and with bait (implies --deps download unless --deps is given)")
@@ -71,7 +79,8 @@ def main(argv=None):
     scan.add_argument("--llm-model", default="", help="model name for the backend (default: its own)")
     scan.add_argument("--llm-use", default=None,
                       help="comma list: static (intent and permission review), agent (model drives "
-                           "extra sandbox runs with arguments and input files)")
+                           "extra sandbox runs with arguments and input files), decoy (model adds bait "
+                           "suited to the Skill), interpret (model reads the evidence; advice only)")
     scan.add_argument("--llm-turns", type=int, default=None,
                       help="agent runs at most (1-12; default: setting llm.max_turns)")
     scan.add_argument("--llm-static-from", type=Path, default=None,
@@ -121,6 +130,7 @@ def main(argv=None):
     for command in (scan, selftest):
         command.add_argument("--strace", default="strace")
     args = parser.parse_args(argv)
+    api_key = llm_connect.take_key()  # before any child process can inherit it
 
     try:
         settings = settings_module.Settings()
@@ -212,20 +222,20 @@ def main(argv=None):
         if args.llm == "none":
             args.llm = None
         if args.llm_use is None:
-            args.llm_use = ",".join(use for use in ("static", "agent") if settings[f"llm.{use}"] == "on")
+            args.llm_use = ",".join(use for use in LLM_USES if settings[f"llm.{use}"] == "on")
         if args.llm_turns is None:
             args.llm_turns = settings["llm.max_turns"]
         if not args.llm_model:
             args.llm_model = settings["llm.model"]
         llm_uses = {item.strip() for item in args.llm_use.split(",") if item.strip()}
-        if llm_uses - {"static", "agent"}:
-            raise ValueError("--llm-use accepts static and agent")
+        if llm_uses - set(LLM_USES):
+            raise ValueError("--llm-use accepts " + ", ".join(LLM_USES))
         if not 1 <= args.llm_turns <= 12:
             raise ValueError("--llm-turns must be between 1 and 12")
         if args.llm is None:
             llm_uses = set()
         elif args.static_only:
-            llm_uses.discard("agent")
+            llm_uses -= {"agent", "decoy"}
         if args.llm_model:
             settings_module.parse("llm.model", args.llm_model)
         if args.static_only and (args.allow or args.deps not in (None, "none") or args.authorize
@@ -248,6 +258,12 @@ def main(argv=None):
             raise ValueError("--fake-network and --allow network exclude each other.")
         if args.fake_network and not use_decoy:
             raise ValueError("--fake-network needs the decoy environment (drop --no-decoy).")
+        if args.fake_network_mode:
+            if not args.fake_network:
+                raise ValueError("--fake-network-mode needs --fake-network.")
+            from .dynamic import fakenet
+
+            os.environ[fakenet.PREFERENCE] = args.fake_network_mode
         deps_store = None
         standard_env = None
         import_root = (args.import_root or settings["sandbox.import_root"]) == "on"
@@ -268,7 +284,7 @@ def main(argv=None):
             paths = [path.replace(output / path.name)
                      for path in write_reports(result, Path(staging), language, True)]
 
-        backend = (llm.make_backend(args.llm, args.llm_model, settings["llm.timeout_seconds"])
+        backend = (llm.make_backend(args.llm, args.llm_model, settings["llm.timeout_seconds"], api_key)
                    if llm_uses else None)
         model_static, model_errors = None, []
         model_path = output / f"{slug}_llm_report.json"
@@ -301,6 +317,20 @@ def main(argv=None):
             from .dynamic.skill_profile import profile_skill, read_static_report
 
             intake = read_static_report(output / f"{slug}_report.json")
+            from .dynamic import decoy as decoy_module
+
+            model_decoys, bait_args = None, ({}, ())
+            if "decoy" in llm_uses and use_decoy:
+                _say(f"AI 誘餌：呼叫 {llm.LABELS[args.llm]}…")
+                try:
+                    model_decoys = llm_review.decoy_plan(backend, args.target, set(decoy_module._files("x")))
+                    bait_args = ({path: item["content"] for path, item in model_decoys["files"].items()},
+                                 model_decoys["env"])
+                    _say(f"AI 誘餌：加入 {len(model_decoys['files'])} 個檔案、{len(model_decoys['env'])} 個環境變數"
+                         + (f"（{len(model_decoys['rejected'])} 個不合格已略過）" if model_decoys["rejected"] else ""))
+                except llm.LLMError as exc:
+                    model_errors.append(f"decoy: {exc}")
+                    _say(f"warning: AI 誘餌失敗，只用預設誘餌：{exc}")
             fake_network, unavailable = False, None
             session = contextlib.nullcontext((False, None))
             if args.fake_network:
@@ -315,7 +345,7 @@ def main(argv=None):
                 artifacts = Path(staging)
                 # profile_skill creates a private output directory for each run.
                 run = artifacts / "run"
-                with session as (fake_network, unavailable):
+                with session as (fake_network, unavailable), decoy_module.extra_bait(*bait_args):
                     if args.fake_network and unavailable:
                         print(f"warning: fake network unavailable, running offline only: {unavailable}",
                               file=sys.stderr)
@@ -345,21 +375,39 @@ def main(argv=None):
                 run.rename(destination)
             if unavailable:
                 profile["warnings"].append(f"fake network unavailable, ran offline only: {unavailable}")
-            dynamic = build_dynamic_report(profile)
+            with decoy_module.extra_bait(*bait_args):  # names the AI's files in leak evidence too
+                dynamic = build_dynamic_report(profile)
             dynamic["coverage"]["artifacts"] = destination.relative_to(output).as_posix()
             path = output / f"{slug}_dynamic_report.json"
             write_json_report(path, dynamic)
             paths.append(path)
 
         model = None
+        interpretation = None
+        if "interpret" in llm_uses:
+            _say(f"AI 判讀：呼叫 {llm.LABELS[args.llm]}…")
+            try:
+                interpretation = llm_review.interpret(backend, args.target, static, dynamic)
+            except llm.LLMError as exc:
+                model_errors.append(f"interpret: {exc}")
+                _say(f"warning: AI 判讀失敗：{exc}")
         if llm_uses:
             model = llm_review.new_report(slug, args.llm, model_static,
                                           agent.record() if dynamic and "agent" in llm_uses else None,
-                                          model_errors)
+                                          model_errors,
+                                          decoys=(model_decoys if not args.static_only else None),
+                                          interpretation=interpretation)
+            if model["omitted_files"]:
+                _say(f"warning: AI 沒有讀到這個 Skill 的全部內容：略過 {len(model['omitted_files'])} 項"
+                     f"（清單見 {model_path.name}）")
             write_json_report(model_path, model)
             paths.append(model_path)
+        runs = output / dynamic["coverage"]["artifacts"] if dynamic else None
+        external = collect_external(args.target, dynamic, [
+            (log.stem, log.read_text(encoding="utf-8", errors="replace"))
+            for log in sorted(runs.rglob("*.stderr")) if not log.is_symlink()] if runs else ())
         path = output / f"{slug}_combined_report.json"
-        write_json_report(path, build_combined_report(static, dynamic, authorization, model))
+        write_json_report(path, build_combined_report(static, dynamic, authorization, model, external))
         paths.append(path)
         print(f"SkillGuard Static Analysis — {result['status']}")
         for path in paths:
@@ -421,7 +469,7 @@ ENFORCEMENT_LABELS = {"home_denied": "家目錄整個拒絕存取", "workspace_r
 def _verify(args, settings, default_store):
     """Approved-scope verification; writes <skill>_verification_report.json."""
     from .dynamic import verify as verify_module
-    from .dynamic.fakenet import check as fake_network_check
+    from .dynamic.fakenet import usable as fake_network_usable
 
     output = (args.output or workspace.default_output(args.target)).resolve()
     slug = build_report(scan_skill(args.target))["skill"]
@@ -442,7 +490,7 @@ def _verify(args, settings, default_store):
         result = verify_module.profile_verify(
             args.target, run, slug, decisions, args.strace, args.deps, store,
             settings.sandbox_limits(), plans[-1] if plans else None,
-            fake_network_ok=fake_network_check()[0], stdenv=_scan_standard_env(output, slug, default_store),
+            fake_network_ok=fake_network_usable(), stdenv=_scan_standard_env(output, slug, default_store),
             import_root=_scan_import_root(output, slug))
         destination = artifact_root / ("verify-" + Path(staging).name.removeprefix(".pending-"))
         run.rename(destination)

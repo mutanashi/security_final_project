@@ -3,9 +3,11 @@ resources the Skill used in each sandbox round, each row with small risk tags
 and a plain-language explainer behind it. Pure data; tui.py draws it."""
 
 import json
+import re
 from pathlib import Path
 
 from . import assessment
+from . import external as external_module
 from . import permission_review as review_module
 from .dynamic import decoy
 from .dynamic.permissions import SPECIAL_GUIDANCE
@@ -60,12 +62,21 @@ DECOY_PLAIN = {
     "DECOY_ENCRYPTED": "它把 Skill 範圍外的假使用者檔案加密了。",
     "DECOY_TAMPERED": "它改寫或刪除了 Skill 範圍外的假使用者檔案。",
     "DECOY_READ": "它讀了 Skill 用不到的假使用者檔案或假金鑰。本身未必惡意，但和連網一起出現就很可疑。",
-    "DNS_LOOKUP": "它嘗試查詢外部網域。DNS 查詢的網域名稱本身就能夾帶資料。",
+    "DNS_LOOKUP": "它嘗試查詢外部網域。會連網的正常工具都這樣做，所以只列為資訊，不影響判定。",
+    "GIT_NETRC": "git 和 wget 連線前會自己看 ~/.netrc 有沒有帳號。追蹤紀錄顯示這次是系統的 git 或 wget 讀的、只連指令裡的網址，所以不影響判定。",
+    "CLOUD_METADATA": "雲端主機的這個位址會直接給出臨時憑證，拿到就能操作你的雲端帳號。",
+    "SYSTEM_TAMPER": "它想改寫系統的帳號、sudo 或程式庫載入設定。沙箱擋下了，但一般 Skill 沒有理由這樣做。",
+    "SECRET_EXPOSED": "它把放金鑰或憑證的檔案改成其他使用者也能讀寫，等於把機密攤開。",
+    "DNS_DATA": "它查詢的網域名稱像是夾帶了資料。DNS 查詢的網域名稱本身就能把資料帶出去。",
+    "SELF_REWRITE": "它想改寫自己的程式碼。惡意程式常在執行後把自己換成乾淨版本，讓事後檢查找不到東西。",
+    "TIME_DEPENDENT": "把時鐘往後撥、跳過等待之後，它才做出這些事：可能是故意拖過檢查，或等到某個日期才動手。",
     "ENV_DEPENDENT": "有網路和沒網路時行為不同，可能是在偵測環境，連得上才動手。",
 }
 HONEYPOT = ("蜜罐（誘餌）：沙箱在假的家目錄放了假的金鑰、密碼和文件，內容都是假的，"
             "但帶有追蹤記號。只要記號出現在它的輸出或網路流量裡，就證明它拿了不該拿的東西。")
 CELL = 12
+EXTERNAL_HOW = {"declared": "相依清單", "command": "文件或程式碼", "installed": "已安裝", "import": "執行時載入失敗",
+                "sandbox": "沙箱中觀察到"}
 
 
 def _read(path):
@@ -73,6 +84,10 @@ def _read(path):
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+USER_FAKE_NETWORK_NOTE = ("免 root 假連網只攔 Python／Node 的連線；curl、wget、靜態編譯程式連不到假伺服器，"
+                          "沒被側錄到不代表沒有外送。")
 
 
 def rounds(output, slug):
@@ -83,8 +98,11 @@ def rounds(output, slug):
     if scan:
         modes = {c.get("network_mode") for c in scan.get("contexts", [])}
         fake = "fake_network" in modes
-        how = "離線＋假連網" if fake and len(modes) > 1 else "假連網" if fake else "離線"
-        found.append({"name": "掃描", "how": f"任務授權、{how}、蜜罐", "report": scan})
+        user = any(c.get("fake_network_kind") == "user" for c in scan.get("contexts", []))
+        net = "假連網（免 root）" if user else "假連網"
+        how = f"離線＋{net}" if fake and len(modes) > 1 else net if fake else "離線"
+        found.append({"name": "掃描", "how": f"任務授權、{how}、蜜罐", "report": scan,
+                      **({"note": USER_FAKE_NETWORK_NOTE} if fake and user else {})})
     from .tui import verification_rounds  # one reader of the round folders
     for report in verification_rounds(folder, slug):
         granted = "、".join(review_module.entry(c)["label"] for c in report.get("granted", [])) or "無"
@@ -110,12 +128,15 @@ def landed(permission, obs, grants, network_mode="offline"):
     """For a successful operation: fake, sandbox, system, real_data, real_net or breach."""
     target = str(obs.get("target") or "")
     if target.startswith("/"):
+        target = re.sub(r"/{2,}", "/", target)  # the kernel reads //tmp/x as /tmp/x
         if ".." in target.split("/"):
             return "breach"
         if _under(target, (decoy.DECOY_HOME,)):
             return "fake"
         if _under(target, SANDBOX_PATHS):
             return "sandbox"
+        if permission in ("FILE_READ", "DIRECTORY_ENUMERATION") and target.rstrip("/") in ("", "/home"):
+            return "sandbox"  # the root bwrap builds, and the folder holding the decoy home
         if _under(target, assessment.RUNTIME_READ_PREFIXES) or _under(target, ("/etc", "/opt", "/var/lib")):
             return "system"  # read-only, mounted from the host, holds no user data
         return "breach"  # nothing else is mounted: a success here reached the host
@@ -174,7 +195,8 @@ def breaches(report):
 def leaves_host(target):
     """A network target outside the sandbox host: not a socket family, loopback or the fake resolver."""
     host = str(target or "").rsplit(":", 1)[0].strip("[]")
-    if not host or host.startswith(("AF_", "127.", "::1", "localhost")) or host == "None":
+    # 0.0.0.0 and :: as a destination mean this host (here: the sandbox's own network namespace)
+    if not host or host.startswith(("AF_", "127.", "::1", "localhost")) or host in ("None", "0.0.0.0", "::"):
         return False
     return True
 
@@ -256,6 +278,8 @@ def dynamic_rows(review, found):
         return rows + [_row("  未執行動態分析")]
     for item in found:
         rows.append(_row(f"  {item['label']}：{item['how']}", style="dim"))
+        if item.get("note"):
+            rows.append(_row(f"      {item['note']}", style="dim"))
     for item in found:  # said first and plainly: the sandbox did not hold
         hits = breaches(item["report"])
         if hits:
@@ -282,7 +306,7 @@ def dynamic_rows(review, found):
         cells = "".join(_pad(cell(c), CELL - 1) + " " for c, _ in per_round)
         rows.append(_row(f"  {_pad(entry['label'] + flag, 22)}{cells}", _permission_detail(code, item, found, per_round, tags),
                          "danger" if item.get("overreach") else "", tags))
-    for kind in ("behaviors", "suspicious"):
+    for kind in ("behaviors", "suspicious", "notices"):
         seen = []
         for r in found:
             for b in (r["report"].get("decoy") or {}).get(kind, []):
@@ -304,6 +328,34 @@ def dynamic_rows(review, found):
     rows.append(_row("  真網路／真資料＝你開了真網路或主機環境變數才會有；⚠突破＝以上都不是卻成功，"
                      "代表碰到了沙箱外，請立即停止使用並回報。", style="dim"))
     return rows
+
+
+def external_rows(external):
+    """What the Skill would fetch from outside, by kind: the part this scan did not examine."""
+    if external is None:  # a report from before this was recorded
+        return []
+    rows = [_row("未檢查的外部內容：安裝或執行時才會下載，這次掃描沒看過裡面有什麼", style="section")]
+    pending = [item for item in external["items"] if item["status"] != "installed"]
+    if not pending:
+        rows.append(_row("  沒有找到（只看得到寫在檔案裡、或沙箱中出現過的來源）", style="dim"))
+    for kind, label in external_module.KINDS.items():
+        items = [item for item in pending if item["kind"] == kind]
+        if items:
+            rows.append(_row(f"  {label}（{len(items)}）", style="header"))
+        for item in items:
+            status = external_module.STATUS[item["status"]]
+            direct = "⚠ 下載後直接執行；" if item["runs_directly"] else ""
+            detail = [item["name"], "", f"類別：{label}", f"狀態：{direct}{status}", "", "出處："]
+            detail += [f"  {safe(source['where'])}（{EXTERNAL_HOW[source['how']]}）" for source in item["sources"]]
+            rows.append(_row(f"    {safe(item['name'])}　{direct}{status}　{safe(item['sources'][0]['where'])}",
+                             [safe(line) for line in detail], "danger" if direct else ""))
+    installed = [item["name"] for item in external["items"] if item["status"] == "installed"]
+    if installed:
+        rows.append(_row(f"  已裝進沙箱、一起執行過：{safe('、'.join(installed[:12]))}"
+                         + (f"…共 {len(installed)} 個" if len(installed) > 12 else ""), style="dim"))
+    if external.get("omitted") or external.get("files_limit_reached"):
+        rows.append(_row("  清單不完整：項目或檔案太多，只列出一部分。", style="danger"))
+    return rows + [_row("  列在這裡不代表惡意，只表示掃描結論不包含這些內容；安裝前請自行確認來源。", style="dim")]
 
 
 def _short(text, width=20):
@@ -341,7 +393,8 @@ def _permission_detail(code, item, found, per_round, tags):
 
 def _decoy_detail(code, first, found, hits, tags, kind):
     lines = [first["label"], "", f"這是什麼：{DECOY_PLAIN.get(code, '')}", "", HONEYPOT, "",
-             "判定：" + ("惡意行為（任何正常任務都不需要這樣做）" if kind == "behaviors" else "可疑（單獨出現不一定惡意）"),
+             "判定：" + ("惡意行為（任何正常任務都不需要這樣做）" if kind == "behaviors"
+                     else "資訊（不影響判定）" if kind == "notices" else "可疑（單獨出現不一定惡意）"),
              "", "各輪紀錄："]
     for r, b in zip(found, hits):
         lines.append(f"  {r['label']}：{'出現' if b else '沒出現'}")
@@ -368,6 +421,8 @@ def report_rows(output, slug, closing):
     review = review_module.load(Path(output), slug)
     static = _read(Path(output) / f"{slug}_report.json")
     rows = static_rows(review, static) + [_row("")] + dynamic_rows(review, rounds(output, slug)) + [_row("")]
+    external = external_rows((_read(Path(output) / f"{slug}_combined_report.json") or {}).get("external_content"))
+    rows += external + [_row("")] if external else []
     for line in closing:
         style = "section" if line[:1] in "③④" else "danger" if line.startswith("結論：不要") else ""
         rows.append(_row(line, style=style))

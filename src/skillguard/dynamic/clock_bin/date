@@ -1,0 +1,14 @@
+#!/bin/sh
+# Forward clock for shell scripts; first on PATH in the "later" run only. The date is `days`
+# ahead plus everything the scripts have slept so far (written by ./sleep).
+# With an explicit date, file or stamp to print there is nothing to move.
+for argument in "$@"; do
+  case $argument in
+    -d*|--date*|-r*|--reference*|-f*|--file*|-s*|--set*) exec /usr/bin/date "$@" ;;
+  esac
+done
+here=${0%/bin/*}
+read -r days < "$here/days"
+slept=0
+while read -r seconds; do slept=$((slept + seconds)); done < "$here/state"
+exec /usr/bin/date -d "+$days days +$slept seconds" "$@"

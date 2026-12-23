@@ -1,12 +1,20 @@
-"""Host side of the fake network: find the permitted bubblewrap and check it works.
+"""Host side of the fake network: pick its mode, find the permitted bubblewrap.
 
-The fake network needs network capabilities inside the sandbox's own user
-namespace. Ubuntu's default AppArmor policy removes them from /usr/bin/bwrap,
-so SkillGuard uses a root-owned copy at BWRAP that an AppArmor profile allows
-(tools/enable-fake-network.sh installs both). Only fake-network runs use it.
+Two modes, chosen by SKILLGUARD_FAKENET_MODE (--fake-network-mode): auto | user | root.
 
-It is off by default and enabled per scan: temporarily_enabled() asks, runs the
-script with sudo, and removes everything again when the scan ends.
+  root  every IPv4 address is routed to the sandbox's loopback, so any program's
+        connection reaches the sinkhole. That needs network capabilities inside the
+        sandbox's own user namespace, which Ubuntu's default AppArmor policy removes
+        from /usr/bin/bwrap; SkillGuard then uses a root-owned copy at BWRAP that an
+        AppArmor profile allows (tools/enable-fake-network.sh installs both, with sudo).
+  user  no root and no capability: the sinkhole listens on loopback high ports and
+        shims in the Skill's Python and Node interpreters send connections there
+        (netshim.py, netshim.js). Other programs (curl, static binaries) reach no fake
+        server and fail as offline.
+  auto  root if it is already installed, otherwise user; never asks for sudo.
+
+Root mode is enabled per scan: temporarily_enabled() asks, runs the script with
+sudo, and removes everything again when the scan ends.
 """
 
 from contextlib import contextmanager
@@ -22,11 +30,32 @@ ENABLE = "sudo tools/enable-fake-network.sh"
 SCRIPT = Path(__file__).resolve().parents[3] / "tools" / "enable-fake-network.sh"
 CAPABILITIES = ("CAP_NET_ADMIN", "CAP_NET_BIND_SERVICE")
 MANAGED = "SKILLGUARD_FAKENET_MANAGED"
+PREFERENCE = "SKILLGUARD_FAKENET_MODE"
+PREFERENCES = ("auto", "user", "root")
+LABELS = {"root": "完整模式（root）", "user": "免 root 模式（只攔 Python／Node）"}
 _checked = {}
 
 
 def bwrap_path():
     return os.environ.get("SKILLGUARD_FAKENET_BWRAP", BWRAP)
+
+
+def preference():
+    value = os.environ.get(PREFERENCE, "auto")
+    return value if value in PREFERENCES else "auto"
+
+
+def mode():
+    """The fake network a run gets: "root" or "user"."""
+    wanted = preference()
+    if wanted in ("user", "root"):
+        return wanted
+    return "root" if check()[0] else "user"
+
+
+def usable():
+    """Whether a fake-network run can happen without asking for anything."""
+    return preference() != "root" or check()[0]
 
 
 def capability_args():
@@ -82,6 +111,11 @@ def temporarily_enabled(ask, say=print):
     run again with "remove" afterwards, even when the scan fails. A fake network
     that was already enabled before is used and left as it was.
     """
+    if preference() == "user" or (preference() == "auto" and not check(fresh=True)[0]):
+        say("假連網：免 root 模式（不需要 sudo）。只攔得到 Python 與 Node 的連線；其他程式（curl、"
+            "靜態編譯程式）連不到假伺服器，和離線一輪一樣只記下目的地。完整模式：--fake-network-mode root。")
+        yield True, None
+        return
     available, reason = check(fresh=True)
     if available and os.environ.get(MANAGED):  # the menu enabled it for this very scan
         yield True, None

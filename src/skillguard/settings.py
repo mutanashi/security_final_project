@@ -48,6 +48,8 @@ SPEC = {
     "llm.model": ("", "text", MODEL_NAME, "AI 模型名稱（空白＝後端預設）"),
     "llm.static": ("on", "choice", ("on", "off"), "AI 靜態輔助（推測意圖與權限）"),
     "llm.agent": ("on", "choice", ("on", "off"), "AI 動態驅動（模型扮演 Agent 執行 Skill）"),
+    "llm.decoy": ("on", "choice", ("on", "off"), "AI 誘餌：依 Skill 用途加入假的設定檔與金鑰（經檢查才放入）"),
+    "llm.interpret": ("on", "choice", ("on", "off"), "AI 判讀：掃描後由模型閱讀證據，給參考意見（不改判定）"),
     "llm.max_turns": (6, "int", (1, 12), "AI 動態驅動最多回合"),
     "llm.timeout_seconds": (300, "int", (30, 1800), "AI 每次呼叫逾時 (秒)"),
 }
@@ -193,6 +195,7 @@ class Settings:
     def llm_options(self):
         return {"backend": self["llm.backend"], "model": self["llm.model"],
                 "static": self["llm.static"] == "on", "agent": self["llm.agent"] == "on",
+                "decoy": self["llm.decoy"] == "on", "interpret": self["llm.interpret"] == "on",
                 "max_turns": self["llm.max_turns"], "timeout": self["llm.timeout_seconds"]}
 
     def sandbox_limits(self):

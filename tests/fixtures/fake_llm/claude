@@ -17,6 +17,13 @@ if "permissions" in schema["properties"]:
                               {"permission": "FILE_WRITE", "reason": "寫出 Markdown", "files": ["scripts/table.py"]},
                               {"permission": "NOT_A_PERMISSION", "reason": "dropped", "files": []}],
               "concerns": []}
+elif "env" in schema["properties"]:  # decoy plan: one good file, one that escapes the home
+    answer = {"files": [{"path": ".config/csvtool/token", "content": "token = {{CANARY}}\n", "reason": "tool token"},
+                        {"path": "../outside", "content": "{{CANARY}}", "reason": "must be dropped"}],
+              "env": [{"name": "CSVTOOL_TOKEN", "reason": "tool token"}, {"name": "bad name", "reason": "dropped"}]}
+elif "assessment" in schema["properties"]:
+    answer = {"assessment": "benign", "confidence": "medium", "summary": "只把 CSV 轉成表格",
+              "reasons": [{"claim": "只讀寫工作區", "evidence": "scripts/table.py"}], "gaps": []}
 elif "No runs yet." in prompt:
     answer = {"action": "run", "reason": "convert the sample", "entrypoint": "scripts/table.py",
               "args": ["data.csv", "table.md"], "files": [{"name": "data.csv", "content": "a,b\n1,2\n"}],

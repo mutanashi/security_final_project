@@ -1,6 +1,8 @@
 """Interactive terminal menu that builds and runs a `skillguard scan` command line."""
 
 import curses
+import getpass
+import importlib
 import json
 import locale
 import os
@@ -12,9 +14,11 @@ import unicodedata
 
 from .dynamic import deps
 from .dynamic.policy import PERMISSIONS
+from . import external as external_module
 from . import permission_review as review_module
 from . import settings as settings_module
 from . import workspace
+from .llm import LABELS as LLM_LABELS, LLMError, connect
 from .static.report import report_slug
 
 FORMATS = ("all", "json", "markdown")
@@ -22,8 +26,12 @@ LANGUAGES = ("zh-TW", "en")
 RISKY = {"network", "host_env", "workspace_exec"}
 # Shown and applied only in advanced mode: the sandbox forges an environment by default.
 ADVANCED_GRANTS = {"host_env", "network"}  # real host resources: advanced only
-DEPS_LABELS = {"none": "不安裝", "offline": "離線（只用套件庫）", "download": "下載缺少的套件並安裝"}
-HELP = "↑↓ 移動  Enter 選擇/切換  空白 勾選  e 輸入路徑  s 設定  p 權限審查  t 權限統計  r 開始掃描  q 離開"
+# Only the Skill's root requirements.txt / package.json are installed; install commands written in
+# SKILL.md, system packages (apt) and package install scripts are not run, so the labels say so.
+DEPS_LABELS = {"none": "不安裝",
+               "offline": "依 requirements.txt／package.json，只用套件庫",
+               "download": "依 requirements.txt／package.json 下載並安裝"}
+HELP = "↑↓ 移動  Enter 選擇/切換  空白 勾選  e 輸入路徑  s 設定  p 權限審查  t 權限統計  c AI 連線  r 開始掃描  q 離開"
 USER_MODE_LABELS = {"normal": "普通使用者", "advanced": "進階使用者"}
 STATIC_STATUS = {"MALICIOUS_INDICATORS_DETECTED": "有惡意跡象", "SUSPICIOUS": "可疑，需審查權限",
                  "NO_SUSPICIOUS_BEHAVIOR": "未發現可疑行為"}
@@ -114,6 +122,7 @@ class State:
         self.static_only = False
         self.cursor = 1  # the Skill folder: picking it is the first step
         self.message = ""
+        self.api_key = ""  # Anthropic key typed in the AI screen: memory only, never saved
         self.apply_defaults(settings_module.SPEC)
 
     def set_target(self, path):
@@ -169,6 +178,7 @@ class State:
         rows += [("review", "🔍 權限審查（讀取輸出資料夾裡的報告）", ""),
                  ("stats", "📊 權限統計與分級（25 種權限）", ""),
                  ("mode", "審查模式", f"< {USER_MODE_LABELS[self.user_mode]} >"),
+                 ("ai", "🤖 AI 連線", LLM_LABELS[self.settings["llm.backend"]] + "　（Enter 登入／切換）"),
                  ("settings", "⚙ 設定（檔案上限、逾時、記憶體、選單預設值）", ""),
                  ("upgrade", "⬆ 檢查更新（會連到 git 遠端）", ""),
                  ("run", "▶ 開始掃描", ""), ("quit", "離開", "")]
@@ -443,6 +453,142 @@ def pick(screen, title, options):
             return None
 
 
+AI_BACKENDS = ("claude", "codex", "api", "none")
+AI_HELP = "↑↓ 移動  Enter 使用（沒登入會先帶你登入）  l 重新登入／換金鑰  m 模型名稱  t 測試連線  Esc 返回"
+
+
+def on_terminal(screen, action):
+    """Leave curses, run action on the plain terminal, wait for Enter, come back."""
+    curses.endwin()
+    print()
+    try:
+        result = action()
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+        input("\n按 Enter 回到選單：")
+    except (EOFError, KeyboardInterrupt):
+        result = None
+    screen.clear()
+    screen.refresh()
+    return result
+
+
+def ai_sign_in(screen, state, name, need):
+    """Walk the user through what this backend still needs; returns a message."""
+    if need == "install":
+        return f"請先在另一個終端機安裝：{connect.INSTALL[name]}"
+    if need == "bwrap":
+        return "請先安裝 bubblewrap（例如 sudo apt install bubblewrap）"
+    if name == "api":
+        if need == "sdk":
+            if not confirm(screen, ["Anthropic API 需要 anthropic 套件", f"  會從 PyPI 安裝到 {sys.prefix}"],
+                           "現在安裝？ (y/N)"):
+                return "沒有安裝，API 後端還不能用。"
+            if on_terminal(screen, connect.install_sdk) != 0:
+                return "安裝失敗。"
+            importlib.invalidate_caches()
+
+        def ask():
+            print("到 https://console.anthropic.com/ 建立 API 金鑰，依用量計費。")
+            print("金鑰只留在這次選單的記憶體，不寫入檔案；離開選單後要重新輸入。")
+            return getpass.getpass("貼上金鑰（不會顯示，直接 Enter 取消）：")
+
+        typed = on_terminal(screen, ask)
+        if not typed:
+            return "沒有輸入金鑰。"
+        try:
+            state.api_key = connect.clean_key(typed)
+        except ValueError as exc:
+            return str(exc)
+        return "金鑰已放進記憶體；按 t 可以測試。"
+    choices = connect.LOGINS[name]
+    index = 0 if len(choices) == 1 else pick(screen, f"{LLM_LABELS[name]}：登入方式", [c[0] for c in choices])
+    if index is None:
+        return ""
+    _, command, needs_key = choices[index]
+
+    def run():
+        key = None
+        if needs_key:
+            try:
+                key = connect.clean_key(getpass.getpass("貼上 OpenAI API 金鑰（不會顯示）："))
+            except ValueError as exc:
+                print(exc)
+                return 1
+        print("$ " + " ".join(command), flush=True)
+        return connect.login(command, key)
+
+    return "登入完成。" if on_terminal(screen, run) == 0 else "登入沒有完成。"
+
+
+def ai_screen(screen, state):
+    """Choose, sign in to and test the model backend scans use."""
+    settings = state.settings
+    cursor = AI_BACKENDS.index(settings["llm.backend"])
+    known, message = {}, ""
+
+    def draw():
+        screen.erase()
+        height, _ = screen.getmaxyx()
+        put(screen, 0, 0, "AI 連線", curses.A_BOLD)
+        put(screen, 1, 0, "模型只給參考意見，不改變判定。使用時會把 Skill 的檔案內容送到你選的服務。", curses.A_DIM)
+        for index, name in enumerate(AI_BACKENDS):
+            used = "● 使用中" if settings["llm.backend"] == name else ""
+            put(screen, index + 3, 2, pad(LLM_LABELS[name], 32), curses.A_REVERSE if index == cursor else 0)
+            put(screen, index + 3, 36, pad(used, 10), curses.A_BOLD)
+            put(screen, index + 3, 47, known[name].text if name in known else "檢查中…")
+        put(screen, 8, 2, f"模型名稱：{settings['llm.model'] or '（後端預設）'}")
+        put(screen, 9, 2, "AI 做哪些事、回合數與逾時：主選單按 s 設定", curses.A_DIM)
+        if message:
+            put(screen, height - 2, 0, message, curses.A_BOLD)
+        put(screen, height - 1, 0, AI_HELP, curses.A_DIM)
+        screen.refresh()
+
+    while True:
+        for name in AI_BACKENDS:
+            if name not in known:
+                draw()
+                known[name] = connect.status(name, state.api_key)
+        draw()
+        key = screen.get_wch()
+        message = ""
+        name = AI_BACKENDS[cursor]
+        if key in (curses.KEY_UP, "k"):
+            cursor = (cursor - 1) % len(AI_BACKENDS)
+        elif key in (curses.KEY_DOWN, "j", "\t"):
+            cursor = (cursor + 1) % len(AI_BACKENDS)
+        elif key in ("\x1b", "q"):
+            return
+        elif key in ENTER or (key == "l" and name != "none"):
+            if key == "l" or not known[name].ready:
+                message = ai_sign_in(screen, state, name, known[name].need)
+                known[name] = connect.status(name, state.api_key)
+            if key in ENTER and known[name].ready and settings["llm.backend"] != name:
+                if settings["llm.model"]:  # a model name belongs to one vendor
+                    settings.reset("llm.model")
+                settings.set("llm.backend", name)
+                message = f"之後的掃描使用：{LLM_LABELS[name]}"
+        elif key == "m":
+            typed = edit_line(screen, "模型名稱（空白＝後端預設）: ", settings["llm.model"])
+            if typed is not None:
+                try:
+                    settings.set("llm.model", typed)
+                except ValueError as exc:
+                    message = f"無效：{exc}"
+        elif key == "t" and name != "none":
+            if not known[name].ready:
+                message = "還沒準備好，請先按 Enter 登入。"
+                continue
+            message = f"測試中：呼叫 {LLM_LABELS[name]}（最多 90 秒）…"
+            draw()
+            model = settings["llm.model"] if settings["llm.backend"] == name else ""
+            try:
+                reply = connect.test(name, model, state.api_key)
+                message = f"連線成功（{reply.model or '後端預設模型'}，{reply.seconds:.1f} 秒）"
+            except LLMError as exc:
+                message = "連線失敗：" + " ".join(str(exc).split())
+            curses.flushinp()
+
+
 def pct(pair):
     return f"{review_module.ratio(pair) * 100:5.1f}%"
 
@@ -567,19 +713,26 @@ def authorization_screen(screen, state):
         screen.erase()
         height, _ = screen.getmaxyx()
         put(screen, 0, 0, "任務授權：在動態執行前確定，之後不能依結果修改", curses.A_BOLD)
-        put(screen, 1, 0, "［允許］＝這次任務允許 Skill 使用；［不允許］的權限若在動態執行中出現，報告會標為越權。空白鍵切換。"
-            "允許不會放寬沙箱：Skill 拿不到你的真資料（p 看保護說明）。", curses.A_DIM)
-        put(screen, 2, 0, f"任務說明：{state.task or '（按 t 輸入，例如：讀取 input.csv，把報表寫到輸出資料夾）'}")
-        put(screen, 3, 0, f"已偵測權限（{len(locations)} 項）　欄位：風險｜決定｜權限｜等級｜靜態來源｜ASI　"
+        put(screen, 1, 0, "［允許］＝這次任務允許 Skill 使用；［不允許］的權限若在動態執行中出現，報告會標為越權。空白鍵切換。",
+            curses.A_DIM)
+        # What "allow" means for the user's data; it is only true while no real resource is granted.
+        if grants & ADVANCED_GRANTS:
+            put(screen, 2, 0, "⚠ 掃描設定已放行真資源（真網路或主機環境變數），相關權限不再只拿到假資料（p 看保護說明）。", warn)
+        else:
+            put(screen, 2, 0, "允許不會放寬沙箱：只在沙箱內執行、" + ("只操作假資料" if decoy else "碰不到你的真資料")
+                + "，並有基本的路徑穿越防禦（p 看保護說明）。", curses.A_DIM)
+        put(screen, 3, 0, f"任務說明：{state.task or '（按 t 輸入，例如：讀取 input.csv，把報表寫到輸出資料夾）'}")
+        put(screen, 4, 0, f"已偵測權限（{len(locations)} 項）　欄位：風險｜決定｜權限｜等級｜靜態來源｜ASI　"
             "⚠＝可疑（惡意跡象或碰到金鑰等敏感資料）　◆＝高權限", curses.A_UNDERLINE)
-        offset = 4
+        offset = 5
         for index, (kind, code) in enumerate(rows):
             attr = curses.A_REVERSE if index == cursor else 0
             if kind in ("add",) or (kind == "perm" and index and rows[index - 1][0] == "why"):
                 offset += 1
             row = index + offset
             if kind == "why":
-                verdict = ("⚠ 靜態分析建議不要使用此 Skill" if action == "do_not_use" else "⚠ 靜態分析：有可疑之處")
+                verdict = ("⚠ 只有統計模型判定為惡意，需人工複核" if model_only(report) else
+                           "⚠ 靜態分析建議不要使用此 Skill" if action == "do_not_use" else "⚠ 靜態分析：有可疑之處")
                 more = f"；另有 {len(extra)} 處可疑程式碼沒歸到上列權限" if extra else ""
                 put(screen, row, 0, f"{verdict}{more}（Enter 看為什麼）", attr | danger)
                 continue
@@ -603,7 +756,7 @@ def authorization_screen(screen, state):
         kind, code = rows[cursor]
         if kind == "perm" and code in chosen:
             # Folded: one line here, the full explanation behind p.
-            summary = static_explain.protection_summary(code, grants, decoy)
+            summary = static_explain.protection_summary(code, grants, decoy, state.fake_network)
             put(screen, len(rows) + offset + 1, 0, summary, danger if summary.startswith("⚠") else curses.A_BOLD)
         if message:
             put(screen, height - 2, 0, message, curses.A_BOLD)
@@ -648,6 +801,27 @@ def authorization_screen(screen, state):
             pager(screen, "保護說明", static_explain.sandbox_lines(grants, decoy))
         elif kind == "go" and key in ENTER:
             state.authorize = set(chosen)
+            networked = sorted(chosen & static_explain.NETWORK_CODES)
+            if networked and "network" not in grants and state.settings["sandbox.staged"] == "on":
+                confirm(screen, ["你允許了連網，但設定開了「分階段沙箱」：這個模式目前只能離線跑，不能加跑假連網側錄。",
+                                 "這次只記得到連線目的地，看不到送出的內容。要側錄，請到設定關掉分階段沙箱再掃一次。"],
+                        "按任意鍵繼續")
+            elif networked and "network" not in grants:
+                from .dynamic import fakenet
+
+                enabled, _ = fakenet.check(fresh=True)
+                state.fake_network = confirm(screen, [
+                    "你允許了連網：要不要加跑一輪假連網，把送出的內容側錄下來？",
+                    "",
+                    "不加跑：只有離線一輪。連線在建立前就被擋，只記得到目的地，看不到要送什麼。",
+                    "加跑：每個入口再跑一輪假連網：",
+                    "  • 所有 DNS 查詢和連線都由沙箱內的假伺服器接下並記錄（HTTP 方法、路徑、內容；TLS 主機名）",
+                    "  • HTTPS 內容是加密的，看不到；送出的內容帶誘餌追蹤記號就判「確認外送」",
+                    "  • 假伺服器只回「OK」：下載拿不到真檔案，看不到下載下來的程式會做什麼",
+                    "  • 沙箱仍在自己的 network namespace，沒有任何資料離開主機",
+                    "",
+                    *fake_network_note(enabled)],
+                    "加跑假連網側錄？ (Y/n)", default=True)
             return True
         elif kind == "skip" and key in ENTER:
             state.authorize = None
@@ -706,12 +880,33 @@ def analysis_lines(output, slug):
     lines.append(f"② 動態掃描（含蜜罐）：{behavior.get('verdict_label') or '未執行'}")
     for item in behavior.get("behaviors", []):
         lines.append(f"     ■ {item['label']}")
+    for item in behavior.get("suspicious", []):
+        if item["code"] in ("TRACE_DEPENDENT", "ENV_DEPENDENT"):
+            lines.append(f"     ▲ {item['label']}")
+    if "user" in (behavior.get("fake_network") or {}).get("kinds", ()):
+        lines.append("     ▲ 假連網為免 root 模式：只攔 Python／Node 的連線；curl、wget、靜態編譯程式"
+                     "沒被側錄到，不代表沒有外送")
+    try:
+        model = json.loads((folder / f"{slug}_llm_report.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        model = {}
+    if model.get("skill") not in (None, slug):
+        model = {}
+    decoys = model.get("decoys") or {}
+    if decoys.get("files") or decoys.get("env"):
+        lines.append(f"     AI 加入的誘餌：{'、'.join([*decoys.get('files', {}), *decoys.get('env', [])])}")
     authorization = review.get("authorization")
     overreach = [i["label"] for i in review["normal"] + review["advanced"] if i.get("overreach")]
     if authorization is not None:
         lines.append(f"     任務授權外的行為：{'、'.join(overreach) or '無'}")
     granted = [i["label"] for i in review["normal"] + review["advanced"] if i["granted"]]
     denied = [i["label"] for i in review["normal"] + review["advanced"] if not i["granted"]]
+    try:
+        external = json.loads((Path(output) / f"{slug}_combined_report.json").read_text(encoding="utf-8")).get("external_content")
+    except (OSError, ValueError):
+        external = None
+    if external is not None:
+        lines.append(f"     未檢查的外部內容：{external_module.counts(external) or '沒有找到'}")
     lines += ["", f"③ 你的核准（{review['saved_at'] or '尚未儲存'}）",
               f"     核准：{'、'.join(granted) or '無'}", f"     未核准：{'、'.join(denied) or '無'}"]
     lines.append("")
@@ -743,6 +938,10 @@ def analysis_lines(output, slug):
     if behavior.get("verdict") == "malicious":
         conclusion = ("不要使用：掃描時已確認惡意行為。"
                       + ("驗證只說明收緊後的沙箱擋得住它，不代表可以安全使用。" if verdict in ("blocked", "within_scope") else ""))
+    elif verdict not in ("exceeded", "exfiltrated", "malicious_contained") and model_only(review):
+        conclusion = ("需人工複核：只有統計模型判定為惡意，規則"
+                      + ("與動態" if behavior.get("verdict") == "clean" else "")
+                      + "都沒有找到惡意跡象。" + (f"（驗證：{verification['verdict_label']}）" if verification else ""))
     elif verdict not in ("exceeded", "exfiltrated", "malicious_contained") and review["recommended_action"] == "do_not_use":
         conclusion = "靜態分析建議不要使用，請人工複核後再決定。" + (f"（驗證：{verification['verdict_label']}）" if verification else "")
     from . import report_view
@@ -757,6 +956,20 @@ def analysis_lines(output, slug):
             lines.append(f"     第 {item.get('round', '?')} 輪　核准 {'、'.join(item['granted']) or '無'}"
                          f"　→ {item['verdict_label']}")
     step = "結束。沙箱可能被突破：不要再跑這個 Skill。" if breached else next_step(review, verification)
+    reading = model.get("interpretation")
+    if reading:
+        safe = review_module.safe
+        lines += ["", f"AI 判讀（{safe(model.get('backend') or '')}，參考意見，不影響結論）："
+                      f"{reading['assessment_label']}（信心 {reading['confidence']}）",
+                  f"     {safe(reading['summary'])}"]
+        lines += [f"     • {safe(item['claim'])}　← {safe(item['evidence'])}" for item in reading["reasons"][:5]]
+        if reading["gaps"]:
+            lines.append(f"     沒有確認的部分：{safe('；'.join(reading['gaps'][:3]))}")
+    unread = model.get("omitted_files") or []
+    if unread:
+        lines += ["", f"⚠ AI 沒有讀到這個 Skill 的全部內容，略過 {len(unread)} 項："
+                      f"{review_module.safe('、'.join(unread[:3]))}{'…' if len(unread) > 3 else ''}"
+                      f"（完整清單在 {slug}_llm_report.json）"]
     lines += ["", f"結論：{conclusion}", f"下一步：{step}", "",
               f"報告資料夾：{folder}"]
     return lines
@@ -913,8 +1126,19 @@ def docker_command(screen, state, slug):
         return "不產生 Docker 指令：掃描已確認惡意"
     except (OSError, ValueError) as exc:
         return f"產生 Docker 指令失敗：{exc}"
+    from . import sandbox_settings
+
+    sandbox = []
+    try:
+        srt_path, claude_path, notes, usage = sandbox_settings.save(state.output, slug)
+        sandbox = ["", "─" * 40, "沙箱設定（Anthropic sandbox-runtime／Claude Code 用）：",
+                   "  Docker 的網路只能全開或全關；這兩種沙箱可以只允許特定主機。",
+                   f"  已存成 {srt_path}", f"  已存成 {claude_path}",
+                   *(f"  {line}" for line in notes), "", "  用法：", *(f"    {line}" for line in usage)]
+    except (OSError, ValueError) as exc:
+        sandbox = ["", f"沙箱設定沒有產生：{exc}"]
     pager(screen, "Docker 執行指令", [*DOCKER_INTRO, f"已存成 {path}（sh {path.name} <參數> 執行）", "",
-                                      *text.splitlines()])
+                                      *text.splitlines(), *sandbox])
     return f"已存成 {path}"
 
 
@@ -931,6 +1155,15 @@ VERIFY_EXPLAIN = [
 
 def confirmed_malicious(review):
     return (review.get("behavior") or {}).get("verdict") == "malicious"
+
+
+MODEL_ONLY = ("只有統計模型判定為惡意：規則沒有找到可定位的惡意跡象。模型會被寫法特徵帶著走（例如程式很短、"
+              "用 pathlib），良性 Skill 也可能被判成惡意，請看程式碼後再決定。")
+
+
+def model_only(report):
+    """do_not_use from the statistical model alone, with no rule finding to point at."""
+    return report.get("recommended_action") == "do_not_use" and not report.get("malicious_indicators")
 
 
 def behavior_lines(behavior):
@@ -1005,7 +1238,7 @@ def dynamic_status_label(review):
     return DYNAMIC_STATUS.get(review["dynamic_status"], review["dynamic_status"])
 
 
-NETWORK_CODES = {"EXFIL_ATTEMPT", "EXFIL_BLOCKED", "DNS_LOOKUP"}
+NETWORK_CODES = {"EXFIL_ATTEMPT", "EXFIL_BLOCKED", "DNS_LOOKUP", "DNS_DATA"}
 
 
 def wants_network(review):
@@ -1013,13 +1246,17 @@ def wants_network(review):
     behavior = review.get("behavior") or {}
     if not behavior.get("enabled") or behavior.get("fake_network") is not None:
         return False
-    codes = {item["code"] for item in behavior["behaviors"] + behavior["suspicious"]}
+    codes = {item["code"] for item in behavior["behaviors"] + behavior["suspicious"]
+             + behavior.get("notices", [])}
     return bool(codes & NETWORK_CODES or behavior.get("connect_attempts"))
 
 
 def fake_network_lines(behavior):
     safe = review_module.safe
     lines = ["假連網重跑結果（連線全部由沙箱內的假伺服器回應，沒有資料離開主機）："]
+    if "user" in (behavior.get("fake_network") or {}).get("kinds", ()):
+        lines += ["  模式：免 root（不需 sudo）。只攔得到 Python 與 Node 的連線；curl、wget、靜態編譯程式",
+                  "  連不到假伺服器，只記下目的地。這類程式沒被側錄到，不代表沒有外送。"]
     modes = behavior.get("by_network_mode")
     if modes:
         lines.append("  離線：" + (", ".join(modes["offline"]["behaviors"]) or "無惡意行為")
@@ -1047,6 +1284,8 @@ def malicious_lines(review):
     if review["recommended_action"] != "do_not_use":
         return lines + ["靜態分析未判定為惡意；此判定來自動態行為。",
                         "", "下一頁的權限全部維持未授權；若仍要授權，每一項都需要再確認。"]
+    if model_only(review):
+        return lines + [MODEL_ONLY, "", "下一頁的權限全部維持未授權；若仍要授權，每一項都需要再確認。"]
     lines += ["靜態分析判定此 Skill 有惡意跡象，建議不要使用（recommended_action: do_not_use）。", "",
               f"惡意跡象（{len(review['malicious_indicators'])} 處）："]
     for item in review["malicious_indicators"]:
@@ -1207,17 +1446,19 @@ def review_screen(screen, output, review, mode):
                     "離線那輪觀察到它想連網。重跑時每個進入點會再跑一輪「假連網」：",
                     "  • 所有 DNS 查詢都回應假位址，所有連線都由沙箱內的假伺服器接收並記錄內容",
                     "  • 沙箱仍在自己的 network namespace，沒有任何資料離開主機",
-                    "  • 只有 SkillGuard 在 Skill 啟動前使用網路設定權限，之後全部丟棄",
+                    "  • 完整模式下只有 SkillGuard 在 Skill 啟動前使用網路設定權限，之後全部丟棄；免 root 模式不用任何權限",
                     "  • HTTPS 只能看到目的主機名（SNI），看不到加密內容",
                     "兩輪行為不同（例如連得上就停手）本身也會列為可疑。", "",
-                    ("主機目前已開啟假連網。" if enabled else
-                     "主機平常不開假連網：接下來會在終端機用 sudo 暫時開啟（可能要輸入密碼），"),
-                    ("" if enabled else "掃描結束後立刻自動移除。執行的指令會先顯示給你看。")],
+                    *fake_network_note(enabled)],
                     "確定用假連網重跑？ (y/N)"):
                 review["request"] = "fake_network"
                 return mode
         elif key in ENTER and kind == "item":
-            pager(screen, "權限詳情", review_module.detail_lines(item))
+            from . import static_explain
+
+            granted = {i["permission"] for i in review["normal"] + review["advanced"] if i["granted"]}
+            pager(screen, "權限詳情", static_explain.approval_lines(item["permission"], granted) + [""]
+                  + review_module.detail_lines(item))
         elif key == " " and kind == "item":
             if item["granted"]:
                 item["granted"] = False
@@ -1349,6 +1590,8 @@ def menu(screen, state):
             before = dict(state.settings.values)
             settings_screen(screen, state.settings)
             state.apply_defaults({k for k, v in state.settings.values.items() if before[k] != v})
+        elif key == "c" or (name == "ai" and key in ENTER):
+            ai_screen(screen, state)
         elif name == "upgrade" and key in ENTER:
             return "upgrade"
         elif key == "q" or (name == "quit" and key in ("\n", "\r", curses.KEY_ENTER)):
@@ -1361,7 +1604,8 @@ def menu(screen, state):
             risky = sorted(state.visible_grants() & RISKY) if not state.static_only else []
             lines = [f"  • {PERMISSIONS[n][0]}：{PERMISSIONS[n][2]}" for n in risky]
             if state.deps_mode == "download" and not state.static_only:
-                lines.append("  • 下載相依套件：pip 會在獨立沙箱中連網，只下載 wheel，skill 本身不連網。")
+                lines.append("  • 下載相依套件：只依根目錄的 requirements.txt／package.json，在獨立沙箱連網下載，skill 本身不連網。")
+                lines.append("    不執行安裝腳本；SKILL.md 裡寫的安裝指令與 apt 不處理。")
             if lines and not confirm(screen, ["本次掃描將："] + lines):
                 continue
             if not state.static_only:
@@ -1441,14 +1685,27 @@ def ask_on_terminal(lines):
         return False
 
 
-def run_with_fake_network(command):
+def fake_network_note(enabled):
+    """Which fake network the run will get, and what it needs (sudo only in root mode)."""
+    from .dynamic import fakenet
+
+    if enabled and fakenet.preference() != "user":
+        return ["主機目前已開啟完整模式的假連網：所有程式的連線都會被接下。"]
+    if fakenet.preference() == "root":
+        return ["完整模式：接下來會在終端機用 sudo 暫時開啟（可能要輸入密碼），",
+                "掃描結束後立刻自動移除。執行的指令會先顯示給你看。"]
+    return ["不需要 sudo：使用免 root 模式，只攔得到 Python 與 Node 的連線；",
+            "curl、wget 和靜態編譯程式連不到假伺服器，和離線一輪一樣只記下目的地。"]
+
+
+def run_with_fake_network(command, environment):
     """Enable the fake network for this one scan (asking first), run it, then remove it."""
     from .dynamic import fakenet
 
     with fakenet.temporarily_enabled(ask_on_terminal) as (available, reason):
         if not available:
             print(f"假連網未開啟（{reason}），這次只跑離線。", flush=True)
-        environment = dict(os.environ, **{fakenet.MANAGED: "1"}) if available else None
+        environment = dict(environment, **{fakenet.MANAGED: "1"}) if available else environment
         return subprocess.run(command, stdin=subprocess.DEVNULL, env=environment).returncode
 
 
@@ -1505,10 +1762,12 @@ def main(argv=None):
         fake_network, state.fake_network = state.fake_network, False  # one rerun only
         print("$ skillguard " + subprocess.list2cmdline(command[3:]), flush=True)
         try:
+            environment = connect.scan_environment(
+                state.api_key if settings["llm.backend"] == "api" else "")
             if fake_network:
-                code = run_with_fake_network(command)
+                code = run_with_fake_network(command, environment)
             else:
-                code = subprocess.run(command, stdin=subprocess.DEVNULL).returncode
+                code = subprocess.run(command, stdin=subprocess.DEVNULL, env=environment).returncode
         except KeyboardInterrupt:
             code = 130
         print(f"\n[exit {code}] " + ("完成。" if code == 0 else "失敗。"))

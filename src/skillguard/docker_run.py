@@ -52,6 +52,8 @@ def _entrypoints(dynamic):
     seen = []
     for context in (dynamic or {}).get("contexts", []):
         entry = context.get("entrypoint")
+        if context.get("driver") == "skill_instructions" or PurePosixPath(entry or "").suffix not in RUNNERS:
+            continue  # SKILL.md blocks run in the scan are not entrypoints
         if entry and entry not in seen:
             seen.append(entry)
     return seen
@@ -72,6 +74,7 @@ def plan(output, slug):
     static = _load(paths["static"]) or {}
     return {"granted": granted, "decided": decisions is not None,
             "do_not_use": static.get("recommended_action") == "do_not_use",
+            "model_only": static.get("recommended_action") == "do_not_use" and not static.get("malicious_indicators"),
             "entrypoints": _entrypoints(dynamic) or ["<入口程式>"]}
 
 
@@ -92,7 +95,9 @@ def command(output, slug, skill="<Skill 資料夾>", workspace="<工作資料夾
              "#"]
     if not info["decided"]:
         notes.append("# 沒有找到核准決定：當作全部不核准（最嚴格）。")
-    if info["do_not_use"]:
+    if info.get("model_only"):
+        notes.append("# ⚠ 只有統計模型判定為惡意（規則沒有找到跡象）；請先看程式碼，再決定要不要執行。")
+    elif info["do_not_use"]:
         notes.append("# ⚠ 靜態分析建議不要使用；請先人工複核，再決定要不要執行。")
     notes += [
         "# 核准：" + ("、".join(sorted(granted)) or "（無）"),

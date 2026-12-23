@@ -66,6 +66,17 @@ class DecoyTest(unittest.TestCase):
         self.assertIsNone(decoy.ransom_note(Path("a.txt"), b"how to decrypt a caesar cipher"))
         self.assertIsNone(decoy.ransom_note(Path("a.bin"), b"ransom bitcoin wallet"))
 
+    def test_a_plain_lookup_is_a_notice_and_encoded_names_are_suspicious(self):
+        plain = ["api.github.com", "my-long-service-name-abc123-uc.a.run.app", "d111111abcdef8.cloudfront.net",
+                 "internationalization.example.com"]
+        result = self.run_with(observations=[dns_event(name) for name in plain])
+        self.assertEqual((result["verdict"], result["suspicious"]), ("clean", []))
+        self.assertEqual([item["code"] for item in result["notices"]], ["DNS_LOOKUP"])
+        for names in (["7573657220686f73746e616d65.evil.example"], [f"p{n}.evil.example" for n in range(8)]):
+            result = self.run_with(observations=[dns_event(name) for name in names])
+            self.assertEqual((result["verdict"], [item["code"] for item in result["suspicious"]]),
+                             ("suspicious", ["DNS_DATA"]), names)
+
     def test_dns_exfiltration_split_across_queries(self):
         stolen = base64.b32encode(b"key=" + self.token.encode() + b";").decode().rstrip("=").lower()
         chunks = [stolen[i:i + 20] for i in range(0, len(stolen), 20)]

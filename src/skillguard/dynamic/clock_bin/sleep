@@ -1,0 +1,9 @@
+#!/bin/sh
+# Skips the wait and moves the clock that ./date shows. Fractions round down.
+for argument in "$@"; do
+  number=${argument%[smhd]}
+  number=${number%%.*}
+  case $number in ''|*[!0-9]*) continue ;; esac
+  case $argument in *m) unit=60 ;; *h) unit=3600 ;; *d) unit=86400 ;; *) unit=1 ;; esac
+  echo $((number * unit)) >> "${0%/bin/*}/state"
+done

@@ -11,8 +11,11 @@ How a permission that was not approved is enforced:
     SENSITIVE_FILE_READ / _WRITE   the whole home is denied; bait is still there
     FILE_WRITE                     /workspace is read-only
     PROCESS_EXEC / SHELL_EXEC      only the interpreters may run (exec allowlist)
-    NETWORK_*                      offline; when approved, the fake network only
-                                   (a real network is never opened here)
+    NETWORK_* / DNS_QUERY          offline; when any is approved, the fake network only
+                                   (a real network is never opened here). Approving
+                                   HTTP, download or upload also covers the external
+                                   socket connections they are made of; internal
+                                   addresses still need NETWORK_INTERNAL
 
 Other permissions are not narrowed further than the default sandbox; attempts are
 still counted and shown as not enforceable by this mapping.
@@ -32,9 +35,13 @@ from .snapshot import snapshot_skill
 from .staged import (ENTRY_SUFFIXES, _writable, example_steps, install_plan, new_state,
                      plant_bait)
 
-HOME_CODES = {"SENSITIVE_FILE_READ", "SENSITIVE_FILE_WRITE"}
+HOME_CODES = {"SENSITIVE_FILE_READ", "SENSITIVE_FILE_WRITE", "CREDENTIAL_ACCESS"}
+SAME_READ = {"SENSITIVE_FILE_READ", "CREDENTIAL_ACCESS"}  # two names for reading a key file: one approval is enough
 EXEC_CODES = {"PROCESS_EXEC", "SHELL_EXEC"}
-NETWORK_CODES = {"NETWORK_SOCKET", "NETWORK_EXTERNAL", "NETWORK_INTERNAL", "DNS_QUERY"}
+NETWORK_CODES = {"NETWORK_SOCKET", "NETWORK_EXTERNAL", "NETWORK_INTERNAL", "DNS_QUERY",
+                 "NETWORK_HTTP", "NETWORK_DOWNLOAD", "NETWORK_UPLOAD"}
+# The trace sees connections, not protocols: an approved HTTP request is an external socket.
+EXTERNAL_NETWORK = NETWORK_CODES - {"NETWORK_INTERNAL"}
 NOT_COMMUNICATION = {"socket", "spawn"}  # creating a socket or a child is not yet the act
 VERDICT_LABELS = {
     "within_scope": "在核准範圍內完成",
@@ -101,6 +108,8 @@ def judge(report, granted, restrict):
     """Per permission that was not approved: attempts, how they ended, and whether
     this mapping enforces it."""
     violations = []
+    granted = set(granted) | ({"NETWORK_SOCKET"} if set(granted) & EXTERNAL_NETWORK else set())
+    granted |= SAME_READ if granted & SAME_READ else set()
     for entry in report["permissions"]:
         code = entry["permission"]
         if code in granted:

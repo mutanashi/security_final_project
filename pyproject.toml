@@ -9,6 +9,9 @@ description = "Static analysis and isolated dynamic profiling for agent skills"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+api = ["anthropic"]
+
 [project.scripts]
 skillguard = "skillguard.cli:main"
 skillguard-dynamic = "skillguard.dynamic.dynamic:main"
@@ -18,3 +21,4 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "skillguard.static" = ["skillguard-static.bin.gz"]
+"skillguard.dynamic" = ["netshim.js", "netshim_site/sitecustomize.py", "clock.js", "clock_site/sitecustomize.py", "clock_bin/*", "clock_bash_env"]

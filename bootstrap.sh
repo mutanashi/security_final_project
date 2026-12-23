@@ -90,7 +90,18 @@ if [ -n "$group" ]; then
 fi
 
 mkdir -p input output deps/tools deps/wheels
-chmod 00700 input output deps deps/tools deps/wheels
+# A checkout set up with --shared-group (setgid plus a default group ACL) stays
+# shared when bootstrap is rerun without the flag: 0700 here would set the ACL
+# mask to --- and lock the group out of these folders.
+private_mode=00700
+if [ -z "$group" ] && [ -g . ] && command -v getfacl >/dev/null 2>&1 &&
+        getfacl -p . 2>/dev/null | grep -q '^default:group:[^:][^:]*:rwx'; then
+    private_mode=02770
+    ok "Shared checkout detected (group $(stat -c %G .)): keeping group access to input, output and deps."
+elif [ -n "$group" ]; then
+    private_mode=02770
+fi
+chmod "$private_mode" input output deps deps/tools deps/wheels
 
 # Dependency installation runs pip from its wheel inside the sandbox, never the host pip.
 # The wheel comes from the distribution's python3-venv package.
