@@ -41,7 +41,7 @@ sudo apt install -y python3 python3-venv strace bubblewrap acl npm
 下載並安裝：
 
 ```sh
-git clone git@github.com:mutanashi/security_final_project.git skillguard
+git clone https://github.com/mutanashi/security_final_project.git skillguard
 cd skillguard
 ./bootstrap.sh
 . .venv/bin/activate
