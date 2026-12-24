@@ -751,7 +751,7 @@ def authorization_screen(screen, state):
                 offset += 1
             row = index + offset
             if kind == "why":
-                verdict = ("⚠ 只有統計模型判定為惡意，需人工複核" if model_only(report) else
+                verdict = ("⚠ 可疑：只有統計模型懷疑它是惡意，需人工複核" if model_only(report) else
                            "⚠ 靜態分析建議不要使用此 Skill" if action == "do_not_use" else "⚠ 靜態分析：有可疑之處")
                 more = f"；另有 {len(extra)} 處可疑程式碼沒歸到上列權限" if extra else ""
                 lines.append((row, 0, f"{verdict}{more}（Enter 看為什麼）", attr | danger))
@@ -896,8 +896,16 @@ def analysis_lines(output, slug):
     lines = [f"Skill：{slug}", ""]
     static = {"MALICIOUS_INDICATORS_DETECTED": "有惡意跡象", "SUSPICIOUS": "可疑",
               "NO_SUSPICIOUS_BEHAVIOR": "未發現可疑行為"}.get(review["status"], review["status"])
-    lines.append(f"① 靜態分析：{static}")
     behavior = review.get("behavior") or {}
+    if model_only(review):
+        static = "可疑（只有統計模型懷疑，規則沒有找到具體跡象" + (
+            "；沙箱這次也沒有抓到惡意行為）" if behavior.get("verdict") == "clean" else "）")
+    lines.append(f"① 靜態分析：{static}")
+    from .static_explain import SUSPICION_LABELS
+    for item in review.get("suspicions") or []:
+        lines.append(f"     ◆ {review_module.safe(item.get('file'))}:{item.get('line')}　"
+                     f"{SUSPICION_LABELS.get(item.get('rule'), review_module.safe(item.get('rule')))}")
+        lines.append(f"         {review_module.safe(str(item.get('text'))[:120])}")
     lines.append(f"② 動態掃描（含蜜罐）：{behavior.get('verdict_label') or '未執行'}")
     for item in behavior.get("behaviors", []):
         lines.append(f"     ■ {item['label']}")
@@ -960,11 +968,14 @@ def analysis_lines(output, slug):
         conclusion = ("不要使用：掃描時已確認惡意行為。"
                       + ("驗證只說明收緊後的沙箱擋得住它，不代表可以安全使用。" if verdict in ("blocked", "within_scope") else ""))
     elif verdict not in ("exceeded", "exfiltrated", "malicious_contained") and model_only(review):
-        conclusion = ("需人工複核：只有統計模型判定為惡意，規則"
+        conclusion = ("可疑，需人工複核：只有統計模型懷疑它是惡意，規則"
                       + ("與動態" if behavior.get("verdict") == "clean" else "")
                       + "都沒有找到惡意跡象。" + (f"（驗證：{verification['verdict_label']}）" if verification else ""))
     elif verdict not in ("exceeded", "exfiltrated", "malicious_contained") and review["recommended_action"] == "do_not_use":
         conclusion = "靜態分析建議不要使用，請人工複核後再決定。" + (f"（驗證：{verification['verdict_label']}）" if verification else "")
+    elif verdict not in ("exceeded", "exfiltrated", "malicious_contained") and review.get("suspicions"):
+        conclusion = ("可疑，需人工複核：請先看上面列出的可疑之處。"
+                      + (f"（驗證：{verification['verdict_label']}）" if verification else ""))
     from . import report_view
     breached = [item["label"] for item in report_view.rounds(folder, slug) if report_view.breaches(item["report"])]
     if breached:  # overrides every other conclusion: the sandbox's own promise did not hold
@@ -1178,13 +1189,15 @@ def confirmed_malicious(review):
     return (review.get("behavior") or {}).get("verdict") == "malicious"
 
 
-MODEL_ONLY = ("只有統計模型判定為惡意：規則沒有找到可定位的惡意跡象。模型會被寫法特徵帶著走（例如程式很短、"
+MODEL_ONLY = ("只有統計模型懷疑它是惡意：規則沒有找到可定位的惡意跡象。模型會被寫法特徵帶著走（例如程式很短、"
               "用 pathlib），良性 Skill 也可能被判成惡意，請看程式碼後再決定。")
 
 
 def model_only(report):
-    """do_not_use from the statistical model alone, with no rule finding to point at."""
-    return report.get("recommended_action") == "do_not_use" and not report.get("malicious_indicators")
+    """The statistical model alone says malicious, with no rule finding to point at
+    (reports made before this only asked for a review say do_not_use)."""
+    return (not report.get("malicious_indicators")
+            and (report.get("model_label") == "malicious" or report.get("recommended_action") == "do_not_use"))
 
 
 def behavior_lines(behavior):

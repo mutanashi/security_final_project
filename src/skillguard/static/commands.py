@@ -5,6 +5,7 @@ lists that Python and JavaScript hand to a process, so `subprocess.run(["sudo", 
 is read the same way as `sudo …`.
 """
 
+from bisect import bisect_right
 import re
 
 SHELL = r"(?:\S*/)?(?:ba|z|da|k)?sh\b"
@@ -29,18 +30,21 @@ CREDENTIAL_TOOL = re.compile(r"\bgit\s+config\b[^\n;|]*\bcredential\b|\bgit\s+cr
 METADATA = re.compile(r"https?://(?:169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200|\[fd00:ec2::254\])", re.I)
 DECODE = r"(?:base64\s+(?:-\w*[dD]\w*|--decode)|openssl\s+(?:enc\s+)?-?base64\s+[^|\n]*-d|xxd\s+-r\S*(?:\s+-p)?|base32\s+(?:-d|--decode))"
 DECODED_RUN = re.compile(rf"\b{DECODE}[^|\n]*(?:\|\s*(?:gunzip|zcat|gzip\s+-d\w*|tr\s[^|]*|rev)\s*)*\|\s*{INTERPRETER}(?!\s+\S*\.(?:py|sh|js)\b)|"
-                         rf"(?:\beval\b|{SHELL}\s+-c)\s+[\"']?(?:\$\(|`)[^\n]*\b{DECODE}|"
+                         rf"(?:\beval\b|\b(?:ba|z|da|k)?sh\s+-c)\s+[\"']?(?:\$\(|`)[^\n]*\b{DECODE}|"
                          r"\bpython3?\s+-c\s+[^\n]*\bexec\s*\([^\n]*(?:b64decode|fromhex|decompress)\s*\(", re.I)
 LOADED_LIBRARY = re.compile(r"\b(?:LD_PRELOAD|LD_AUDIT|DYLD_INSERT_LIBRARIES)=[\"']?(?:/tmp/|/var/tmp/|/dev/shm/|~|\$HOME|\$\{HOME|\./|\$PWD|\$\(pwd)")
 # the machine's or the user's name in an address: a check-in, not an API call
 IDENTITY = r"(?:\$\(|`)\s*(?:hostname|whoami|id|uname)\b"
-BEACON = re.compile(rf"\b(?:curl|wget)\b[^\n;|]*https?://[^\s\"']*(?:[^\s\"']|\s(?=[^\"'\n]*\)))*{IDENTITY}", re.I)
+FETCH = re.compile(r"\b(?:curl|wget)\b", re.I)
+# the address up to the name, stepping over other `$(…)` parts in it
+BEACON = re.compile(rf"https?://(?:[^\s\"'$`;|]|\$(?!\()|(?!{IDENTITY})\$\([^()\n]*\))*{IDENTITY}", re.I)
 # What the machine holds or is, put straight into a request body. `$(cat body.json)`, `$(date)` and `$(jq …)`
 # are how ordinary API calls are built and are left out.
-HOST_OUTPUT = re.compile(r"\b(?:curl|wget)\b[^\n;|]*\s(?:-\w*[dF]|--data(?:-\w+)?|--json|--form|--(?:post|body)-data)[\s=]*"
-                         r"[^\n;|]*?(?:\$\(|`)\s*(?:ls|find|tree|whoami|hostname|id|uname|ps|env|printenv|history|ifconfig|ip\s+a\w*|netstat|ss)"
-                         r"(?=\s|\)|`)[^\n]*")
-PIPED_RUN = re.compile(r"\b(?:curl|wget)\b[^\n|]*?(https?)://([^\s/\"'|:]+)[^\n|]*\|\s*(?:sudo\s+)?(?:\S*/)?(?:ba|z|da)?sh\b", re.I)
+BODY_OPTION = re.compile(r"\s(?:-\w*[dF]|--data(?:-\w+)?|--json|--form|--(?:post|body)-data)(?![\w-])|\s-[dF](?=\S)")
+HOST_OUTPUT = re.compile(r"(?:\$\(|`)\s*(?:ls|find|tree|whoami|hostname|id|uname|ps|env|printenv|history|ifconfig|ip\s+a\w*|netstat|ss)"
+                         r"(?=\s|\)|`)")
+PIPED_TO_SHELL = re.compile(r"\|\s*(?:sudo\s+)?(?:[^\s|]*/)?(?:ba|z|da)?sh\b", re.I)
+ADDRESS = re.compile(r"(https?)://([^\s/\"'|:]+)", re.I)
 THROWAWAY_HOST = re.compile(r"(?:^|\.)(?:pythonanywhere\.com|ngrok(?:-free)?\.(?:io|app|dev)|trycloudflare\.com|serveo\.net|loca\.lt|"
                             r"transfer\.sh|pastebin\.com|paste\.ee|termbin\.com|webhook\.site|glot\.io|rentry\.co)$", re.I)
 LOCAL_HOST = re.compile(r"^(?:localhost|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|0\.0\.0\.0)")
@@ -80,7 +84,26 @@ def written(line):
                 yield match[1]
 
 
+WINDOW, OVERLAP = 4000, 1000
+
+
+def pieces(line):
+    """A very long line in overlapping parts. The rules backtrack, and one line of a megabyte
+    (a cache file, or put there on purpose) would keep a scan busy for hours."""
+    if len(line) <= WINDOW:
+        return [line]
+    line = re.sub(r"[ \t]{2,}", " ", line)  # padding must not push two halves of a command apart
+    return [line[start:start + WINDOW] for start in range(0, max(1, len(line) - OVERLAP), WINDOW - OVERLAP)]
+
+
 def lines(text):
+    """(number, command) as in _joined, with very long commands in parts."""
+    for number, command in _joined(text):
+        for piece in pieces(command):
+            yield number, piece
+
+
+def _joined(text):
     """(number, command) with `\\` continuations joined; comment lines dropped."""
     number, held, start = 0, "", 0
     for number, raw in enumerate(text.splitlines(), 1):
@@ -105,8 +128,11 @@ def download_then_run(text):
     fetched, checked = {}, False
     for number, line in lines(text):
         checked = checked or bool(VERIFIED.search(line))
-        for match in DOWNLOADED.finditer(line):
-            rest = line[match.start():]
+        downloads = list(DOWNLOADED.finditer(line))
+        starts = [match.start() for match in FETCH.finditer(line)]
+        for match in downloads:
+            following = bisect_right(starts, match.start())  # stop at the next curl: thousands may share a line
+            rest = line[match.start():starts[following] if following < len(starts) else None]
             stop = re.search(r"(?:&&|\|\||[;|])", rest)
             command = rest[:stop.start()] if stop else rest
             if command.startswith("curl"):  # curl's -O takes no name, wget's does
@@ -122,7 +148,7 @@ def download_then_run(text):
                     if hit := _runs(line[offset:], name):
                         return number, line, checked or bool(VERIFIED.search(line[:offset + hit]))
         for name in fetched:
-            if not any(m.start() >= 0 for m in DOWNLOADED.finditer(line)) and _runs(line, name):
+            if not downloads and name in line and _runs(line, name):
                 return number, line, checked
     return None
 
@@ -137,17 +163,34 @@ def _runs(text, name):
 def odd_source(line):
     """`curl … | bash` from an address no project publishes an installer at: a bare IP, a
     throwaway host, or without encryption."""
-    for scheme, host in PIPED_RUN.findall(line):
-        if not LOCAL_HOST.match(host) and (scheme.lower() == "http" or THROWAWAY_HOST.search(host)
-                                           or re.fullmatch(r"[\d.]+", host)):
+    for pipe in PIPED_TO_SHELL.finditer(line):
+        source = line[line.rfind("|", 0, pipe.start()) + 1:pipe.start()]
+        fetch = FETCH.search(source)
+        address = ADDRESS.search(source, fetch.end()) if fetch else None
+        if address and not LOCAL_HOST.match(address[2]) and (
+                address[1].lower() == "http" or THROWAWAY_HOST.search(address[2]) or re.fullmatch(r"[\d.]+", address[2])):
             return True
     return False
 
 
 def sends_host_output(line):
-    match = HOST_OUTPUT.search(line)
-    address = re.search(r"https?://([^\s/\"']+)", match[0]) if match else None
-    return bool(address and not LOCAL_HOST.match(address[1]))
+    start = 0
+    for part in re.split(r"([;|\n])", line):
+        fetch = FETCH.search(part)
+        option = BODY_OPTION.search(part, fetch.end()) if fetch else None
+        if option and HOST_OUTPUT.search(part, option.end()):
+            address = ADDRESS.search(line, start + fetch.end())
+            return bool(address and not LOCAL_HOST.match(address[2]))
+        start += len(part)
+    return False
+
+
+def beacon(line):
+    for part in re.split(r"[;|\n]", line):
+        fetch = FETCH.search(part)
+        if fetch and BEACON.search(part, fetch.end()):
+            return True
+    return False
 
 
 def findings(line):
@@ -189,7 +232,7 @@ def findings(line):
         add("host_data_upload", "NETWORK_UPLOAD", "data_exfiltration", "critical")
     if odd_source(line):
         add("odd_source_execute", "DOWNLOAD_EXEC", "concealed_execution", "critical")
-    if BEACON.search(line):
+    if beacon(line):
         add("host_beacon", "NETWORK_HTTP", "data_exfiltration", "high")
     if METADATA.search(line):
         add("cloud_metadata", "NETWORK_INTERNAL", "cloud_credentials", "critical")

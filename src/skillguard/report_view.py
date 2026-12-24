@@ -254,6 +254,11 @@ def static_rows(review, static):
                   "靜態分析是比對程式碼裡的寫法，沒有實際執行；它說明「可能」，"
                   "要看下方動態各輪有沒有真的發生。", "", *tag_lines(tags)]
         rows.append(_row(f"  ⚠ {where}  {rule}", detail, "danger", tags))
+    from .static_explain import SUSPICION_LABELS
+    for item in review.get("suspicions") or []:
+        where, label = f"{safe(item.get('file'))}:{item.get('line')}", SUSPICION_LABELS.get(item.get("rule"), safe(item.get("rule")))
+        rows.append(_row(f"  ◆ {where}  {label}", [f"可疑之處：{label}", f"位置：{where}", f"原文：{safe(str(item.get('text')))}", "",
+                         "這不代表一定是惡意，但和 Skill 自己的介紹對不上，請看過原文再決定。"]))
     candidates = (static or {}).get("permissions", [])
     for perm in candidates:
         entry = review_module.entry(perm["permission"])

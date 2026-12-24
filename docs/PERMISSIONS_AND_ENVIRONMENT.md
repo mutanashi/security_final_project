@@ -180,6 +180,17 @@ TUI 的「權限統計與分級」與「權限審查」使用靜態分析組以�
 流程是「靜態偵測權限 → 使用者在動態執行前確定任務授權 → 動態驗證與補充 → 使用者最後核准」。
 三個問題分開回答，各有依據：
 
+結論分四級，以動態為準、靜態為輔：
+
+| 結論 | 條件 |
+| --- | --- |
+| 確認惡意 | 沙箱裡真的做了惡意行為 |
+| 有惡意跡象 | 靜態規則找到具體寫法，附檔名與行號 |
+| 可疑，請人工審查 | 只有統計模型懷疑；或 SKILL.md 叫 AI 讀金鑰檔、開頭的說明卻沒提到；或檔案其實是指向 Skill 外的捷徑；或沙箱看到它讀了誘餌 |
+| 未發現可疑行為 | 以上都沒有。不等於安全 |
+
+沙箱只執行程式，不會照 SKILL.md 的文字做事，所以沙箱乾淨時，說明文字仍以靜態規則為準。說明很長不算可疑；藏在後面的敏感行為，當成沒有告知。
+
 | 問題 | 依據 | 報告欄位 |
 | --- | --- | --- |
 | 這是哪種風險？ | [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)（ASI01–ASI10）。權限與規則對到 ASI 的表是 SkillGuard 自訂（`src/skillguard/assessment.py`），不是 OWASP 官方對照 | combined `permissions[].owasp`、`malicious_indicators[].owasp` |

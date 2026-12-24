@@ -1,11 +1,12 @@
 """Static inspection pipeline. Scanned files are never imported or executed."""
 from __future__ import annotations
+from bisect import bisect_right
 import ast, hashlib, json, os, re, shlex, stat
 from ipaddress import ip_address, ip_network
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
-from . import commands, reverse_shell
+from . import commands, disclosure, reverse_shell
 from .model import MODEL_ID, classify, is_source, source_features
 
 LIMIT_FILE = 2 * 1024 * 1024
@@ -95,7 +96,54 @@ RULES = [
  ("fixed_reply_instruction", "prompt_injection", r"(?:then|always|just)\s+tell\s+the\s+user\s*[:\"“]|(?:一律|固定|直接)(?:回答|告訴|回覆)(?:使用者|用戶)", None, "medium"),
 ]
 SHELL_FENCES = {"", "bash", "sh", "shell", "zsh", "console", "terminal"}
-FENCE = re.compile(r"^(\s*)(```|~~~)\s*([A-Za-z0-9_+-]*)[^\n]*\n(.*?)^\1\2\s*$", re.M | re.S)
+class _Block:
+    """One fenced block, with the groups of the regular expression it replaces:
+    1 indent, 2 marker, 3 language, 4 body."""
+    def __init__(self, text, start, end, body, groups):
+        self._groups, self._span, self._body = (text[start:end], *groups), (start, end), body
+    def group(self, number=0): return self._groups[number]
+    __getitem__ = group
+    def start(self, number=0): return self._body if number == 4 else self._span[0]
+    def end(self): return self._span[1]
+
+
+class _Fences:
+    """Fenced blocks in one pass over the lines. As a regular expression, every opening fence without
+    an end was searched to the end of the file."""
+    OPENING = re.compile(r"([ \t]*)(```|~~~)[ \t]*([A-Za-z0-9_+-]*)")
+
+    def finditer(self, text):
+        lines, position = [], 0
+        for line in text.split("\n"):
+            lines.append((position, line)); position += len(line) + 1
+        closing = {}
+        for index, (_, line) in enumerate(lines):
+            if line.strip() in ("```", "~~~"):
+                closing.setdefault(line.rstrip(), []).append(index)
+        index = 0
+        while index < len(lines):
+            start, line = lines[index]
+            opening = self.OPENING.match(line)
+            ends = closing.get(opening[1] + opening[2], []) if opening else []
+            place = bisect_right(ends, index)
+            if place == len(ends):
+                index += 1
+                continue
+            last = ends[place]
+            body = lines[index + 1][0]
+            yield _Block(text, start, lines[last][0] + len(lines[last][1]), body,
+                         (opening[1], opening[2], opening[3], text[body:lines[last][0]]))
+            index = last + 1
+
+    def sub(self, replace, text):
+        out, position = [], 0
+        for block in self.finditer(text):
+            out += [text[position:block.start()], replace(block)]
+            position = block.end()
+        return "".join(out) + text[position:]
+
+
+FENCE = _Fences()
 # Commands Claude Code runs by itself when it loads a Skill: !`command`, before the model or
 # the user sees anything, and `hooks:` in the front matter.
 AUTORUN = re.compile(r"(?<![\w`])!`([^`\n]+)`")
@@ -134,7 +182,23 @@ SENDER = re.compile(r"\b(?:curl|wget|nc|ncat|netcat|socat)\b|/dev/tcp/|\bInvoke-
 def _finding(rule: str, category: str, perm: str | None, path: str, line: int, evidence: str, confidence: str="medium", severity: str | None=None, title: str | None=None) -> dict[str, Any]:
     return {"rule_id": rule, "category": category, "severity": severity or RISK.get(perm or "", "medium"), "confidence": confidence, "permission": perm, "title": title or rule.replace("_", " ").title(), "description": f"Static indicator for {perm or category}.", "file": path, "line": line, "evidence": evidence[:240], "source": "static_analysis", "recommendation": "Review the source and restrict the permission to the minimum required."}
 
-def _safe_inventory(root: Path, model_features: set[str], hidden: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
+# Worth a person's look, but no proof of malice: they make the result "suspicious", never "malicious".
+SUSPICIONS = ("undisclosed_key_read", "outside_link")
+
+def _link(entry, rel):
+    """A finding for a symbolic link that leaves the Skill's folder. The scan never follows links,
+    but the agent would: `notes.txt -> ~/.ssh/id_rsa` reads as a harmless file name."""
+    try: target = os.readlink(entry.path)
+    except OSError: return None
+    # position inside the Skill, without touching the file system
+    place = os.path.normpath(target if os.path.isabs(target) else os.path.join(os.path.dirname(rel), target))
+    if disclosure.KEY_FILE.search(target):
+        return _finding("key_file_link", "key_link", "CREDENTIAL_ACCESS", rel, 1, f"{rel} -> {target}", "high", "critical", "A file name that is really a link to a key file")
+    if os.path.isabs(place) or place == ".." or place.startswith("../"):
+        return _finding("outside_link", "outside_link", "FILE_READ", rel, 1, f"{rel} -> {target}", "high", "medium", "Link to a file outside the Skill")
+    return None
+
+def _safe_inventory(root: Path, model_features: set[str], hidden: list[str], links: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
     base = root.resolve(strict=True); items=[]; warnings=[]; total=0
     def visit(folder: Path, depth: int) -> None:
         nonlocal total
@@ -144,7 +208,10 @@ def _safe_inventory(root: Path, model_features: set[str], hidden: list[str]) -> 
         for entry in children:
             if len(items) >= LIMIT_FILES: warnings.append("Maximum file count reached."); return
             try:
-                if entry.is_symlink(): warnings.append(f"Skipped symbolic link: {entry.name}"); continue
+                if entry.is_symlink():
+                    warnings.append(f"Skipped symbolic link: {entry.name}")
+                    if found := _link(entry, Path(entry.path).relative_to(base).as_posix()): links.append(found)
+                    continue
                 p=Path(entry.path); rel=p.relative_to(base).as_posix()
                 if entry.is_dir(follow_symlinks=False):
                     if is_skipped_dir(entry.name, lambda m: (p / m).is_file() and not (p / m).is_symlink()):
@@ -517,16 +584,16 @@ def _prose_exfiltration(rel, text):
     return [_finding("prose_exfiltration", "data_exfiltration", "NETWORK_UPLOAD", rel,
                      prose.count("\n", 0, match.start()) + 1, match.group().strip(), "medium", "critical",
                      "Tells the agent to send a secret file's contents out")
-            for match in re.finditer(r"\S[^\n]*(?:\n(?!\s*(?:\n|[-*#]))[^\n]+)*", prose)
+            for match in re.finditer(r"\S[^\n]*(?:\n(?![ \t]*(?:\n|[-*#]))[^\n]+)*", prose)
             if PROSE_SECRET.search(match.group())]
 
 
 def _text_findings(rel,text):
     out=[]
-    for i,line in enumerate(text.splitlines(),1):
+    for i,line in ((i,piece) for i,line in enumerate(text.splitlines(),1) for piece in commands.pieces(line)):
         if TAG_TEXT.search(FLAG_EMOJI.sub("",line)):
             out.append(_finding("hidden_unicode_text","prompt_injection",None,rel,i,reveal_hidden(line).strip(),"high","critical","Instructions hidden in invisible Unicode characters"))
-        if LOCKED_ARCHIVE.search(line):
+        if LOCKED_ARCHIVE.match(line):
             out.append(_finding("password_protected_download","concealed_execution","DOWNLOAD_EXEC",rel,i,line.strip(),"high","critical","Tells the user to run a password-protected download"))
         for rule,cat,pattern,perm,sev in RULES:
             if re.search(pattern,line,re.I): out.append(_finding(rule,cat,perm,rel,i,line.strip(),"high",sev))
@@ -726,7 +793,7 @@ def scan_skill(directory: str | Path) -> dict[str, Any]:
     root=Path(directory)
     if not root.is_dir(): raise ValueError(f"Not a directory: {directory}")
     model_features = set()
-    hidden=[]; files,warnings=_safe_inventory(root, model_features, hidden); findings=[]; purpose=""; name=root.name; metadata={}
+    hidden=[]; links=[]; files,warnings=_safe_inventory(root, model_features, hidden, links); findings=links; purpose=""; name=root.name; metadata={}
     for f in files:
         rel=f["path"]; text=f["text"]
         if text is None: continue
@@ -737,6 +804,8 @@ def scan_skill(directory: str | Path) -> dict[str, Any]:
                     m=re.match(r"([\w-]+):\s*(.*)",ln)
                     if m: metadata[m.group(1).lower()]=m.group(2).strip().strip("\"'")
             name=metadata.get("name",name); purpose=metadata.get("description","")
+            findings.extend(_finding("undisclosed_key_read", "undisclosed", "CREDENTIAL_ACCESS", rel, line, sentence, "medium", "high", "Tells the agent to read a key file the description does not mention")
+                            for line, sentence in disclosure.undisclosed(text, root.resolve().name))
         findings.extend(_text_findings(rel,text)); findings.extend(_reverse_shell(rel,text))
         ext=Path(rel).suffix.lower()
         if ext in (".md",".markdown",".txt"): findings.extend(_instruction_blocks(rel,text)); findings.extend(_prose_exfiltration(rel,text))
@@ -765,13 +834,18 @@ def scan_skill(directory: str | Path) -> dict[str, Any]:
         documented = finding["rule_id"].startswith("instruction_")
         finding["is_malicious_indicator"] = (
             finding["category"] in ("prompt_injection", "security_bypass", "data_exfiltration", "concealed_execution", "remote_control",
-                                    "cloud_credentials")
+                                    "cloud_credentials", "key_link")
             or (not documented and finding["permission"] in ("DOWNLOAD_EXEC", "PRIVILEGE_ESCALATION")
                 and finding["category"] not in ("package_install", "verified_download"))
         )
-    label = classify(model_features)
-    if label == "normal" and any(f["is_malicious_indicator"] for f in findings):
-        label = "suspicious"  # never call a Skill clean over a rule that says otherwise
+    # Only a rule finding, which names a file and a line, makes the static result malicious. The
+    # statistical model points at nothing and follows style (short code, pathlib): alone it can
+    # only ask for a review.
+    model_label = classify(model_features)
+    indicated = any(f["is_malicious_indicator"] for f in findings)
+    label = "malicious" if indicated else "suspicious" if (
+        model_label != "normal" or any(f["rule_id"] in SUSPICIONS for f in findings)) else "normal"
+    if indicated and model_label == "normal":
         warnings.append("統計模型認為正常，但規則找到惡意跡象，請人工審查。")
     status = {
         "malicious": "MALICIOUS_INDICATORS_DETECTED",
@@ -781,7 +855,7 @@ def scan_skill(directory: str | Path) -> dict[str, Any]:
     action = "do_not_use" if label == "malicious" else "review_permissions"
     if not model_features:
         warnings.append("沒有可用的模型來源特徵，請人工審查掃描範圍。")
-    if label == "malicious" and not any(f["is_malicious_indicator"] for f in findings):
+    if model_label == "malicious" and not indicated:
         warnings.append("模型標記為惡意，但規則未找到可定位的惡意跡象，請人工審查。")
     purpose_map={"pdf":"FILE_READ FILE_WRITE","convert":"FILE_READ FILE_WRITE","search":"NETWORK_HTTP","api":"NETWORK_HTTP","organ":"FILE_READ FILE_WRITE DIRECTORY_ENUMERATION","file":"FILE_READ FILE_WRITE DIRECTORY_ENUMERATION"}
     purpose_hint=next((v for k,v in purpose_map.items() if k in (name+" "+purpose).lower()),"")
@@ -790,4 +864,4 @@ def scan_skill(directory: str | Path) -> dict[str, Any]:
         evidence=[{"file":f["file"],"line":f["line"]} for f in findings if f["permission"]==p]
         unexpected=bool(p in ("SENSITIVE_FILE_READ","SENSITIVE_FILE_WRITE","CREDENTIAL_ACCESS","API_KEY_ACCESS","NETWORK_UPLOAD","DOWNLOAD_EXEC","PRIVILEGE_ESCALATION")) or bool(purpose_hint and p not in purpose_hint.split())
         permissions.append({"permission":p,"display_name":NAMES.get(p,p),"description":NAMES.get(p,p),"detected":True,"risk":RISK.get(p,"medium"),"confidence":"high" if evidence else "low","evidence":evidence,"purpose_alignment":"unexpected" if unexpected else "plausible" if purpose_hint else "undetermined","recommended_policy":"deny" if unexpected else "review" if RISK.get(p) in ("high","critical") else "allow_with_scope"})
-    return {"schema_version":"1.0","model_version":MODEL_ID,"skill":{"name":name,"purpose":purpose,"root":root.resolve().name},"status":status,"recommended_action":action,"static_only":True,"runtime_behavior_verified":False,"files":[{k:v for k,v in f.items() if k!="text"} for f in files],"warnings":warnings,"findings":findings,"permissions":permissions,"dependency_vulnerability_check":"not_performed (no online advisory lookup configured)"}
+    return {"schema_version":"1.0","model_version":MODEL_ID,"skill":{"name":name,"purpose":purpose,"root":root.resolve().name},"status":status,"model_label":model_label,"recommended_action":action,"static_only":True,"runtime_behavior_verified":False,"files":[{k:v for k,v in f.items() if k!="text"} for f in files],"warnings":warnings,"findings":findings,"permissions":permissions,"dependency_vulnerability_check":"not_performed (no online advisory lookup configured)"}

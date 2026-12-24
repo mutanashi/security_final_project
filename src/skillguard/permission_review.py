@@ -202,6 +202,8 @@ def build_review(static, dynamic=None, decisions=None, authorization=None, model
     return {
         "skill": static["skill"], "status": static.get("status"),
         "recommended_action": static.get("recommended_action"),
+        "model_label": static.get("model_label"),
+        "suspicions": static.get("suspicions") or [],
         "malicious_indicators": static.get("malicious_indicators", []),
         "warnings": static.get("warnings", []),
         "dynamic_status": dynamic.get("status") if dynamic else "not_run",

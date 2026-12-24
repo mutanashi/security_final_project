@@ -47,7 +47,7 @@ RULE_ASI = {
     "invisible_unicode": ("ASI01",), "hidden_unicode_text": ("ASI01",), "security_bypass": ("ASI01",),
     "data_exfiltration": ("ASI02", "ASI03"), "secret_extraction": ("ASI03",),
     "download_execute": ("ASI05",), "shell_download": ("ASI05",),
-    "encoded_execution": ("ASI05",), "concealed_execution": ("ASI05",), "remote_control": ("ASI05",), "cloud_credentials": ("ASI03",), "obfuscation": ("ASI05",),
+    "encoded_execution": ("ASI05",), "concealed_execution": ("ASI05",), "remote_control": ("ASI05",), "cloud_credentials": ("ASI03",), "key_link": ("ASI03",), "obfuscation": ("ASI05",),
     "git_dependency": ("ASI04",), "unpinned_dependency": ("ASI04",),
     "persistence": ("ASI10",),
 }

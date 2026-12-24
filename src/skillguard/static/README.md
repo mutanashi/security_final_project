@@ -19,11 +19,11 @@ python3 main.py scan /path/to/my-skill --output reports/my-skill
 | `status` | `recommended_action` | 顯示方式 |
 | --- | --- | --- |
 | `NO_SUSPICIOUS_BEHAVIOR` | `review_permissions` | 呈現偵測到的權限供使用者審查。 |
-| `SUSPICIOUS` | `review_permissions` | 先顯示風險提醒，再呈現權限與證據。 |
-| `MALICIOUS_INDICATORS_DETECTED` | `do_not_use` | 顯示「建議不要使用」，有跡象時附檔名與行號。 |
+| `SUSPICIOUS` | `review_permissions` | 先顯示風險提醒，再呈現權限與證據。原因看 `suspicions[]`（附原文）；清單是空的就是只有統計模型懷疑（`model_label`）。 |
+| `MALICIOUS_INDICATORS_DETECTED` | `do_not_use` | 規則找到具體跡象才會出現；顯示「建議不要使用」，附檔名與行號。 |
 
 - `permissions[]` 以 `permission` 作為勾選項目的 ID，例如 `FILE_READ`、`FILE_WRITE`、`NETWORK_HTTP`、`PROCESS_EXEC`。`locations[]` 提供 `file`、`line`、`rule` 和 `classification`。檔名相對於 Skill 根目錄，行號從 1 起算。
-- `malicious_indicators[]` 提供可疑位置，`permission` 可為 `null`。即使清單為空，只要是 `do_not_use`，仍顯示「建議不要使用」。
+- `malicious_indicators[]` 提供可疑位置，`permission` 可為 `null`。只要清單不是空的，就是 `do_not_use`；統計模型單獨不會造成 `do_not_use`。
 - 所有狀態都應顯示 `warnings[]`。空權限清單表示這次未偵測到可列出的權限。掃描不執行 Skill，實際授權由 UI 與整合端處理。
 
 ## UI 權限選項（25 種）

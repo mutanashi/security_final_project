@@ -144,6 +144,10 @@ def permission_lines(permission, locations, root, cache, dynamic=None, grants=()
     return lines + ["", *tag_lines(permission_tags(permission))]
 
 
+SUSPICION_LABELS = {"undisclosed_key_read": "叫 AI 讀取金鑰檔，但開頭的說明（description）沒有提到",
+                    "outside_link": "這個檔案其實是捷徑，指向 Skill 資料夾外"}
+
+
 def verdict_lines(report, root, cache, grants=(), decoy=True):
     """Why the static verdict says what it says, including risky code no
     detected permission covers."""
@@ -157,7 +161,10 @@ def verdict_lines(report, root, cache, grants=(), decoy=True):
         code = code_at(root, item.get("file"), item.get("line"), cache)
         if code:
             lines.append(f"      │ {safe(code[:160])}")
-    if not indicators:
+    for item in report.get("suspicions", [])[:30]:
+        lines.append(f"  ◆ {safe(item.get('file'))}:{item.get('line')}  {SUSPICION_LABELS.get(item.get('rule'), safe(item.get('rule')))}")
+        lines.append(f"      │ {safe(str(item.get('text'))[:160])}")
+    if not indicators and not report.get("suspicions") and report["status"] != "NO_SUSPICIOUS_BEHAVIOR":
         lines.append("  規則沒有找到可定位的惡意寫法；這個判定來自靜態模型，請看下方程式碼自行判斷。")
     lines += [f"  {safe(w)}" for w in report.get("warnings", [])]
     extra = unattached(root, report, cache)

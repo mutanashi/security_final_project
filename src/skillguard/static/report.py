@@ -7,6 +7,8 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
+from .scanner import SUSPICIONS
+
 
 def _write_json(path: Path, payload: dict[str, Any]) -> Path:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -34,20 +36,23 @@ def build_report(result: dict[str, Any]) -> dict[str, Any]:
         }
         for item in result["permissions"]
     }
-    malicious_indicators = []
+    malicious_indicators, suspicions = [], []
     for finding in result["findings"]:
         permission = finding["permission"]
         malicious = finding["is_malicious_indicator"]
+        suspicious = finding["rule_id"] in SUSPICIONS
         location = {
             "file": finding["file"],
             "line": finding["line"],
             "rule": finding["rule_id"],
-            "classification": "malicious_indicator" if malicious else "permission_review",
+            "classification": "malicious_indicator" if malicious else "suspicion" if suspicious else "permission_review",
         }
         if permission is not None:
             by_permission[permission]["locations"].append(location)
         if malicious:
             malicious_indicators.append({"permission": permission, **location})
+        elif suspicious:
+            suspicions.append({"permission": permission, **location, "text": finding["evidence"]})
 
     return {
         "schema_version": "2.0",
@@ -57,6 +62,9 @@ def build_report(result: dict[str, Any]) -> dict[str, Any]:
         "recommended_action": result["recommended_action"],
         "permissions": list(by_permission.values()),
         "malicious_indicators": malicious_indicators,
+        # Reasons to look, with the sentence itself; they never make the result malicious.
+        "suspicions": suspicions,
+        "model_label": result.get("model_label"),
         "warnings": result["warnings"],
         # Per-file hashes so a dynamic report can be bound to the same Skill content.
         "skill_files": [{"path": item["path"], "sha256": item["sha256"]}
@@ -79,8 +87,8 @@ def _bullet(permission: str | None, location: dict[str, Any]) -> str:
 def _markdown(payload: dict[str, Any], language: str) -> str:
     zh = language == "zh-TW"
     title = "SkillGuard 靜態分析報告" if zh else "SkillGuard Static Analysis Report"
-    if payload["recommended_action"] == "do_not_use" and not payload["malicious_indicators"]:
-        advice = ("只有統計模型判定為惡意，規則沒有找到可定位的跡象：請人工複核。" if zh else
+    if payload.get("model_label") == "malicious" and not payload["malicious_indicators"]:
+        advice = ("可疑：只有統計模型懷疑它是惡意，規則沒有找到可定位的跡象，請人工複核。" if zh else
                   "Only the statistical model flags this Skill; no rule finding supports it. Review it by hand.")
     elif payload["recommended_action"] == "do_not_use":
         advice = "建議不要使用此 Skill。" if zh else "Do not use this Skill."
@@ -92,7 +100,7 @@ def _markdown(payload: dict[str, Any], language: str) -> str:
         _bullet(item["permission"], location)
         for item in payload["permissions"]
         for location in item["locations"]
-        if location["classification"] == "permission_review"
+        if location["classification"] != "malicious_indicator"
     ]
     none = "- 無。" if zh else "- None."
     lines = [
@@ -101,6 +109,9 @@ def _markdown(payload: dict[str, Any], language: str) -> str:
         f"- {'使用建議' if zh else 'Recommendation'} · {advice}", "",
         f"## {'惡意跡象' if zh else 'Malicious indicators'}", "",
         *(malicious or [none]), "",
+        *([f"## {'可疑之處' if zh else 'Reasons to look closer'}", "",
+           *(f"{_bullet(item['permission'], item)} · {_code(item['text'])}" for item in payload["suspicions"]), ""]
+          if payload.get("suspicions") else []),
         f"## {'權限審查' if zh else 'Permission review'}", "",
         *(review or [none]), "",
         f"## {'分析範圍' if zh else 'Scope'}", "",

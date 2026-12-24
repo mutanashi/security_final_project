@@ -343,10 +343,10 @@ python -m tests.security.run --json security-results.json
 - **只執行部分入口**：動態分析只執行根目錄或 `scripts/` 裡的 Python、shell 入口，以及 SKILL.md 範例；沒跑到的行為維持「未知」。只有 Markdown、也沒有可執行 shell 區塊的 Skill 會回報 `no_executable_entrypoint`。
 - **免 root 假連網**只攔得到 Python 與 Node；curl、wget、靜態編譯程式沒被側錄到，不代表沒有外送。
 - **分階段沙箱（`--staged`）**還沒有不追蹤的第二輪和 SKILL.md 區塊執行。
-- **只有統計模型判定惡意時**，結論是「需人工複核」而不是「不要使用」：模型會被寫法特徵帶著走（程式很短、用 `pathlib`），在比較樣本上把良性的也判成惡意。
+- **只有統計模型懷疑時**，結論是「可疑，請人工審查」，不會說「有惡意跡象」或「不要使用」：模型會被寫法特徵帶著走（程式很短、用 `pathlib`），在比較樣本上把良性的也判成惡意。
 - **SKILL.md 規則的誤報**：「隱瞞使用者」「固定回覆」「讀金鑰再上傳」三條規則加上後，只看規則時 MalSkillBench 良性 3,914 個多誤報 3 個（惡意多抓到 16 個），SkillTrustBench 良性沒有增加。誤報多半是安全工具在說明文件裡引用攻擊寫法。說明文件裡的 `sudo`、`curl | bash` 通常是安裝步驟，只列為權限、不算惡意跡象。
 - 靜態結果只是提示，不會授予任何權限；動態嘗試失敗可能是沙箱、環境或程式本身造成的。
-- `evaluation/skills/copy-report` 目前分類為 `MALICIOUS_INDICATORS_DETECTED`，但權限和惡意跡象都是空的。
+- `evaluation/skills/copy-report` 目前分類為 `SUSPICIOUS`，但權限和惡意跡象都是空的：只有統計模型懷疑它。
 
 ---
 

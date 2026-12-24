@@ -88,7 +88,7 @@ def build(output, slug):
         notes.append("你核准了讀取敏感檔案：請從 denyRead 刪掉 Skill 真的需要的那一個，其餘保留。")
     notes.append("寫檔：" + ("核准 → 目前資料夾可寫" if write_ok else "未核准 → 目前資料夾唯讀"))
     if info.get("model_only"):
-        notes.append("⚠ 只有統計模型判定為惡意（規則沒有找到跡象）；請先看程式碼，再決定要不要執行。")
+        notes.append("⚠ 只有統計模型懷疑它是惡意（規則沒有找到跡象）；請先看程式碼，再決定要不要執行。")
     elif info["do_not_use"]:
         notes.append("⚠ 靜態分析建議不要使用；請先人工複核，再決定要不要執行。")
     filesystem = {"denyRead": list(CREDENTIALS), "allowWrite": ["."] if write_ok else [],

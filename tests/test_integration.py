@@ -73,7 +73,8 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual({k: v for k, v in payload.items() if k != "skill_files"},
                          read_json(original / "copy-report_report.json"))
         self.assertEqual(payload["schema_version"], "2.0")
-        self.assertEqual(payload["status"], "MALICIOUS_INDICATORS_DETECTED")
+        self.assertEqual((payload["status"], payload["model_label"]), ("SUSPICIOUS", "malicious"))  # the model alone
+        self.assertEqual(payload["recommended_action"], "review_permissions")
         self.assertEqual(payload["permissions"], [])
         self.assertEqual(payload["malicious_indicators"], [])
 
