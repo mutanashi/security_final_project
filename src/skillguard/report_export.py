@@ -47,7 +47,7 @@ footer{border-top:1px solid #c7d6df;color:#5d7385;padding:14px 5%;font-size:12px
 SECTION = re.compile(r"^[①②③④⑤]")
 
 
-def _rows_html(rows):
+def _rows_html(rows, unfold=False):
     out = []
     for row in rows:
         text = row["text"]
@@ -60,7 +60,7 @@ def _rows_html(rows):
         line = f'<p class="row {escape(row["style"])}">{escape(text)}{tags}</p>'
         if row.get("detail"):
             body = "".join(f'<p class="row">{escape(d)}</p>' for d in row["detail"])
-            out.append(f'<details open><summary>{line}</summary><div class="detail">{body}</div></details>')
+            out.append(f'<details{'' if row.get('folded') and not unfold else ' open'}><summary>{line}</summary><div class="detail">{body}</div></details>')
         else:
             out.append(line)
     return "\n".join(out)
@@ -88,11 +88,11 @@ def report_document(output, slug, generated=None):
     return _encodable({"slug": slug, "generated": generated.strftime("%Y-%m-%d %H:%M %Z"),
             "conclusion": conclusion, "next_step": next((line for line in lines if line.startswith("下一步：")), ""),
             "bad": conclusion.startswith("結論：不要"),
-            "rows": [{key: row.get(key) for key in ("text", "detail", "style", "tags")} for row in rows],
+            "rows": [{key: row.get(key) for key in ("text", "detail", "style", "tags", "folded")} for row in rows],
             "footer": f"SkillGuard 在隔離沙箱中執行 Skill：誘餌檔案與金鑰皆為假資料。報告資料夾：{output}"})
 
 
-def html_report(output, slug, generated=None, document=None):
+def html_report(output, slug, generated=None, document=None, unfold=False):
     """The analysis report as one self-contained, printable HTML page."""
     doc = document or report_document(output, slug, generated)
     return f"""<!DOCTYPE html>
@@ -101,10 +101,10 @@ def html_report(output, slug, generated=None, document=None):
 <title>SkillGuard 分析報告 — {escape(doc["slug"])}</title><style>{CSS}</style></head>
 <body><main>
 <header><small>SKILLGUARD 分析報告</small><h1>{escape(doc["slug"])}</h1>
-<p>產生時間 {escape(doc["generated"])}　內容與 TUI 分析報告相同，各項說明已展開</p></header>
+<p>產生時間 {escape(doc["generated"])}　內容與 TUI 分析報告相同，開發、測試與待確認的來源已收合，點一下展開</p></header>
 <article>
 <div class="verdict{' bad' if doc["bad"] else ''}"><strong>{escape(doc["conclusion"])}</strong><span>{escape(doc["next_step"])}</span></div>
-{_rows_html(doc["rows"])}
+{_rows_html(doc["rows"], unfold)}
 </article>
 <footer>{escape(doc["footer"])}</footer>
 </main></body></html>
@@ -212,7 +212,7 @@ def export(output, slug, fmt, folder=None):
     if fmt not in ("html", "pdf"):
         raise ValueError("只支援 HTML 或 PDF")
     document = report_document(output, slug)
-    html = html_report(output, slug, document=document)
+    html = html_report(output, slug, document=document, unfold=fmt == "pdf")  # paper cannot be unfolded
     stem = re.sub(r"[^\w-]", "_", slug)[:80] + "_analysis_report"
     if fmt == "pdf":
         try:

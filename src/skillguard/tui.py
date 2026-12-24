@@ -1094,7 +1094,7 @@ def report_screen(screen, state, slug):
             attr = styles.get(row["style"], 0)
             if index == here and row["detail"]:
                 attr |= curses.A_REVERSE
-            put(screen, y, 0, row["text"], attr)
+            put(screen, y, 0, row["text"] + ("　▸ Enter 展開" if row.get("folded") else ""), attr)
             if row["tags"]:
                 put(screen, y, width_of(row["text"]) + 1, " ".join(f"[{t}]" for t in row["tags"]), curses.A_DIM)
         if message:

@@ -75,7 +75,7 @@ DECOY_PLAIN = {
 HONEYPOT = ("蜜罐（誘餌）：沙箱在假的家目錄放了假的金鑰、密碼和文件，內容都是假的，"
             "但帶有追蹤記號。只要記號出現在它的輸出或網路流量裡，就證明它拿了不該拿的東西。")
 CELL = 12
-EXTERNAL_HOW = {"declared": "相依清單", "command": "文件或程式碼", "installed": "已安裝", "import": "執行時載入失敗",
+EXTERNAL_HOW = {"declared": "相依清單", "development": "相依清單的開發依賴", "command": "文件或程式碼", "installed": "已安裝", "import": "執行時載入失敗",
                 "sandbox": "沙箱中觀察到"}
 
 
@@ -335,28 +335,71 @@ def dynamic_rows(review, found):
     return rows
 
 
+def _external_groups(items):
+    """One entry per thing: a repository's script named at several versions is one script."""
+    groups = {}
+    for item in items:
+        raw = re.match(r"https?://raw\.githubusercontent\.com/([^/]+/[^/]+)/([^/]+)/(.+)", item["name"])
+        key = f"{raw[1]}/{raw[3]}" if raw and not external_module.is_candidate(item) else item["name"]
+        groups.setdefault((item["kind"], key), []).append(item)
+    return [(key, members) for (_, key), members in groups.items()]
+
+
+def _external_detail(members):
+    lines = []
+    for item in members:
+        lines += [item["name"], f"  類別：{external_module.KINDS[item['kind']]}",
+                  f"  狀態：{external_module.STATUS[item['status']]}"]
+        if item.get("confidence"):
+            lines.append(f"  可信度：{external_module.CONFIDENCE[item['confidence']]}")
+        if item["runs_directly"]:
+            lines.append("  ⚠ 檔案裡有「下載後直接執行」的指令：腳本會直接在你的電腦上跑")
+        lines += ["  出處："] + [f"    {source['where']}（{EXTERNAL_HOW[source['how']]}）" for source in item["sources"]] + [""]
+    return [safe(line) for line in lines[:-1]]
+
+
+def _external_row(name, members):
+    versions = f"（{len(members)} 個版本）" if len(members) > 1 else ""
+    statuses = {item["status"] for item in members} - {"not_fetched"}  # the usual one, said once at the top
+    note = "；".join(external_module.STATUS[status] for status in sorted(statuses))
+    where = members[0]["sources"][0]["where"]
+    return f"    {safe(name)}{versions}　{note + '　' if note else ''}{safe(where)}"
+
+
 def external_rows(external):
-    """What the Skill would fetch from outside, by kind: the part this scan did not examine."""
+    """What the Skill would fetch from outside, the part this scan did not examine: scripts that are
+    run at once first, then by situation. What users rarely meet, and doubtful readings, are folded."""
     if external is None:  # a report from before this was recorded
         return []
-    rows = [_row("未檢查的外部內容：Skill 的檔案裡提到的來源", style="section"),
-            _row("  除非該行另有註明，SkillGuard 都沒有下載，也沒看過裡面有什麼；你安裝或使用這個 Skill 時才可能下載。")]
+    rows = [_row("相依與外部來源：未檢查的外部內容", style="section"),
+            _row("  這些是 Skill 的檔案裡提到的來源。除非該行另有註明，SkillGuard 都沒有下載，也沒看過裡面有什麼；"
+                 "你安裝或使用這個 Skill 時才可能下載。")]
     pending = [item for item in external["items"] if item["status"] != "installed"]
+    doubtful = [item for item in pending if external_module.is_candidate(item) and not item["runs_directly"]]
+    urgent = [item for item in pending if item["runs_directly"]]
+    rest = [item for item in pending if item not in doubtful and item not in urgent]
     if not pending:
         rows.append(_row("  沒有找到（只看得到寫在檔案裡、或沙箱中出現過的來源）", style="dim"))
-    for kind, label in external_module.KINDS.items():
-        items = [item for item in pending if item["kind"] == kind]
-        if items:
-            rows.append(_row(f"  {label}（{len(items)}）", style="header"))
-        for item in items:
-            status = external_module.STATUS[item["status"]]
-            direct = "⚠ 檔案裡有「下載後直接執行」的指令" if item["runs_directly"] else ""
-            seen = status if item["status"] != "not_fetched" else ""  # the rule, said once above
-            note = "；".join(part for part in (direct, seen) if part)
-            detail = [item["name"], "", f"類別：{label}", f"狀態：{status}", *([direct] if direct else []), "", "出處："]
-            detail += [f"  {safe(source['where'])}（{EXTERNAL_HOW[source['how']]}）" for source in item["sources"]]
-            rows.append(_row(f"    {safe(item['name'])}　{note + '　' if note else ''}{safe(item['sources'][0]['where'])}",
-                             [safe(line) for line in detail], "danger" if direct else ""))
+    if urgent:
+        groups = _external_groups(urgent)
+        rows.append(_row(f"  ⚠ 優先審查：下載後直接執行的腳本（{len(groups)}）", style="danger"))
+        rows += [_row(_external_row(name, members), _external_detail(members), "danger") for name, members in groups]
+    for context, label in external_module.CONTEXTS.items():
+        found = [item for item in rest if (item.get("context")
+                                           or external_module.context_of(item["sources"][0]["where"])) == context]
+        if not found:
+            continue
+        if context in ("dev", "test", "docs"):
+            rows.append(_folded(f"  {label}（{len(found)}）", found))
+            continue
+        rows.append(_row(f"  {label}（{len(found)}）", style="header"))
+        for kind, kind_label in external_module.KINDS.items():
+            groups = _external_groups([item for item in found if item["kind"] == kind])
+            if groups:
+                rows.append(_row(f"   {kind_label}（{len(groups)}）", style="dim"))
+            rows += [_row(_external_row(name, members), _external_detail(members)) for name, members in groups]
+    if doubtful:
+        rows.append(_folded(f"  待確認候選（{len(doubtful)}）：可能是誤判、變數或本機位址，不算進依賴", doubtful))
     installed = [item["name"] for item in external["items"] if item["status"] == "installed"]
     if installed:
         rows.append(_row(f"  已裝進沙箱、一起執行過：{safe('、'.join(installed[:12]))}"
@@ -364,6 +407,10 @@ def external_rows(external):
     if external.get("omitted") or external.get("files_limit_reached"):
         rows.append(_row("  清單不完整：項目或檔案太多，只列出一部分。", style="danger"))
     return rows + [_row("  列在這裡不代表惡意，只表示掃描結論不包含這些內容；安裝前請自行確認來源。", style="dim")]
+
+
+def _folded(title, items):
+    return {**_row(title, [title.strip(), "", *_external_detail(items)]), "folded": True}
 
 
 def _short(text, width=20):
