@@ -107,6 +107,22 @@ def put(screen, row, col, text, attr=0):
             pass
 
 
+def put_list(screen, lines, current, top, bottom):
+    """Draw (line, col, text, attr) entries between two screen rows, scrolled to keep the current line visible."""
+    last = max((line for line, *_ in lines), default=top)
+    shift = 0
+    if last > bottom:
+        shift = max(0, min(current - (top + bottom) // 2, last - bottom))
+    for line, col, text, attr in lines:
+        if top <= line - shift <= bottom:
+            put(screen, line - shift, col, text, attr)
+    edge = screen.getmaxyx()[1] - 12
+    if shift:
+        put(screen, top, edge, " ↑ 還有", curses.A_BOLD)
+    if last - shift > bottom:
+        put(screen, bottom, edge, " ↓ 還有", curses.A_BOLD)
+
+
 class State:
     def __init__(self, settings):
         self.settings = settings
@@ -438,9 +454,10 @@ def pick(screen, title, options):
     while True:
         screen.erase()
         put(screen, 0, 0, title, curses.A_BOLD)
-        for index, option in enumerate(options):
-            put(screen, index + 2, 2, option, curses.A_REVERSE if index == cursor else 0)
-        put(screen, screen.getmaxyx()[0] - 1, 0, "↑↓ 移動  Enter 選擇  Esc 取消", curses.A_DIM)
+        put_list(screen, [(index + 2, 2, option, curses.A_REVERSE if index == cursor else 0)
+                          for index, option in enumerate(options)],
+                 cursor + 2, 2, screen.getmaxyx()[0] - 2)
+        put(screen, screen.getmaxyx()[0] - 1, 0, "↑↓ 移動  Enter 選擇  Esc 返回上一頁", curses.A_DIM)
         screen.refresh()
         key = screen.get_wch()
         if key in (curses.KEY_UP, "k"):
@@ -708,7 +725,8 @@ def authorization_screen(screen, state):
     cursor, message = 0, ""
     while True:
         rows = ([("why", None)] if action == "do_not_use" or extra or report["status"] != "NO_SUSPICIOUS_BEHAVIOR"
-                else []) + [("perm", code) for code in codes] + [("add", None), ("go", None), ("skip", None)]
+                else []) + [("perm", code) for code in codes] + [("add", None), ("go", None), ("skip", None),
+                                                            ("back", None)]
         cursor = min(cursor, len(rows) - 1)
         screen.erase()
         height, _ = screen.getmaxyx()
@@ -724,7 +742,9 @@ def authorization_screen(screen, state):
         put(screen, 3, 0, f"任務說明：{state.task or '（按 t 輸入，例如：讀取 input.csv，把報表寫到輸出資料夾）'}")
         put(screen, 4, 0, f"已偵測權限（{len(locations)} 項）　欄位：風險｜決定｜權限｜等級｜靜態來源｜ASI　"
             "⚠＝可疑（惡意跡象或碰到金鑰等敏感資料）　◆＝高權限", curses.A_UNDERLINE)
-        offset = 5
+        if not codes:
+            put(screen, 5, 0, "靜態分析沒有找到這個 Skill 需要的權限；可以直接開始掃描。", curses.A_DIM)
+        offset, lines = 5 if codes else 6, []
         for index, (kind, code) in enumerate(rows):
             attr = curses.A_REVERSE if index == cursor else 0
             if kind in ("add",) or (kind == "perm" and index and rows[index - 1][0] == "why"):
@@ -734,7 +754,7 @@ def authorization_screen(screen, state):
                 verdict = ("⚠ 只有統計模型判定為惡意，需人工複核" if model_only(report) else
                            "⚠ 靜態分析建議不要使用此 Skill" if action == "do_not_use" else "⚠ 靜態分析：有可疑之處")
                 more = f"；另有 {len(extra)} 處可疑程式碼沒歸到上列權限" if extra else ""
-                put(screen, row, 0, f"{verdict}{more}（Enter 看為什麼）", attr | danger)
+                lines.append((row, 0, f"{verdict}{more}（Enter 看為什麼）", attr | danger))
                 continue
             if kind == "perm":
                 item = review_module.entry(code)
@@ -745,23 +765,24 @@ def authorization_screen(screen, state):
                 text = (f"{sign} {mark(code in chosen)} {pad(item['label'], 20)} "
                         f"{pad(review_module.TIER_LABELS[item['tier']], 4)} {pad(source, 10)} {pad(asi, 6)}"
                         + ("  " + "；".join(reasons) if level == "suspicious" else ""))
-                put(screen, row, 0, text, attr | {"suspicious": danger, "high": warn}.get(level, 0))
+                lines.append((row, 0, text, attr | {"suspicious": danger, "high": warn}.get(level, 0)))
                 continue
             else:
                 text = {"add": "  ＋ 加入靜態沒列出的權限",
                         "go": f"  ▶ 確定授權並開始掃描（{len(chosen)} 項）" if chosen else
                               "  ▶ 確定並開始掃描（全部不授權）",
-                        "skip": "  不提供任務授權，直接掃描（越權欄位標為未判定）"}[kind]
-            put(screen, row, 0, text, attr)
+                        "skip": "  不提供任務授權，直接掃描（越權欄位標為未判定）",
+                        "back": "  ← 回到掃描設定（先不掃描；輸入、輸出等設定都保留）"}[kind]
+            lines.append((row, 0, text, attr))
+        put_list(screen, lines, lines[cursor][0], 5 if codes else 6, height - 5)
         kind, code = rows[cursor]
         if kind == "perm" and code in chosen:
             # Folded: one line here, the full explanation behind p.
             summary = static_explain.protection_summary(code, grants, decoy, state.fake_network)
-            put(screen, len(rows) + offset + 1, 0, summary, danger if summary.startswith("⚠") else curses.A_BOLD)
+            put(screen, min(len(rows) + offset + 1, height - 3), 0, summary, danger if summary.startswith("⚠") else curses.A_BOLD)
         if message:
             put(screen, height - 2, 0, message, curses.A_BOLD)
-        put(screen, height - 1, 0, "↑↓ 移動  空白 允許/不允許  Enter 看它會做什麼／做過什麼  p 保護說明  t 任務說明  "
-            "o 加入其他權限  Esc 取消掃描",
+        put(screen, height - 1, 0, "Esc 回掃描設定  ↑↓ 移動  空白 允許/不允許  Enter 詳情  p 保護說明  t 任務說明  o 加入權限",
             curses.A_DIM)
         screen.refresh()
         key = screen.get_wch()
@@ -826,7 +847,7 @@ def authorization_screen(screen, state):
         elif kind == "skip" and key in ENTER:
             state.authorize = None
             return False
-        elif key in ("\x1b", "q"):
+        elif key in ("\x1b", "q") or (kind == "back" and key in ENTER):
             return None
 
 
@@ -1532,27 +1553,29 @@ def menu(screen, state):
         screen.erase()
         height, _ = screen.getmaxyx()
         put(screen, 0, 0, "SkillGuard 掃描設定", curses.A_BOLD)
-        line = 2
+        line, lines, current = 2, [], 2
         for index, (key, label, value) in enumerate(rows):
             if key in ("target", "static_only"):
                 line += 1
             if key == next(iter(PERMISSIONS)):
                 line += 1
-                put(screen, line, 0, "沙箱權限（預設全部拒絕，只用於動態分析）", curses.A_BOLD)
+                lines.append((line, 0, "沙箱權限（預設全部拒絕，只用於動態分析）", curses.A_BOLD))
                 line += 1
             if key in ("deps_mode", "review", "settings"):
                 line += 1
             attr = curses.A_REVERSE if index == state.cursor else 0
+            current = line if index == state.cursor else current
             if key in PERMISSIONS:
-                put(screen, line, 2, label, attr | (curses.A_DIM if state.static_only else 0))
+                lines.append((line, 2, label, attr | (curses.A_DIM if state.static_only else 0)))
                 if index == state.cursor:
-                    put(screen, line, 4 + width_of(label), PERMISSIONS[key][2], warn)
+                    lines.append((line, 4 + width_of(label), PERMISSIONS[key][2], warn))
             elif value:
-                put(screen, line, 2, f"{label:<10}", attr)
-                put(screen, line, 24, value)
+                lines.append((line, 2, f"{label:<10}", attr))
+                lines.append((line, 24, value, 0))
             else:
-                put(screen, line, 2, label, attr)
+                lines.append((line, 2, label, attr))
             line += 1
+        put_list(screen, lines, current, 2, height - 4)
         if state.message:
             put(screen, height - 3, 0, state.message, error)
         problem = state.problem()
