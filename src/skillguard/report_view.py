@@ -339,7 +339,8 @@ def external_rows(external):
     """What the Skill would fetch from outside, by kind: the part this scan did not examine."""
     if external is None:  # a report from before this was recorded
         return []
-    rows = [_row("未檢查的外部內容：安裝或執行時才會下載，這次掃描沒看過裡面有什麼", style="section")]
+    rows = [_row("未檢查的外部內容：Skill 的檔案裡提到的來源", style="section"),
+            _row("  除非該行另有註明，SkillGuard 都沒有下載，也沒看過裡面有什麼；你安裝或使用這個 Skill 時才可能下載。")]
     pending = [item for item in external["items"] if item["status"] != "installed"]
     if not pending:
         rows.append(_row("  沒有找到（只看得到寫在檔案裡、或沙箱中出現過的來源）", style="dim"))
@@ -349,10 +350,12 @@ def external_rows(external):
             rows.append(_row(f"  {label}（{len(items)}）", style="header"))
         for item in items:
             status = external_module.STATUS[item["status"]]
-            direct = "⚠ 下載後直接執行；" if item["runs_directly"] else ""
-            detail = [item["name"], "", f"類別：{label}", f"狀態：{direct}{status}", "", "出處："]
+            direct = "⚠ 檔案裡有「下載後直接執行」的指令" if item["runs_directly"] else ""
+            seen = status if item["status"] != "not_fetched" else ""  # the rule, said once above
+            note = "；".join(part for part in (direct, seen) if part)
+            detail = [item["name"], "", f"類別：{label}", f"狀態：{status}", *([direct] if direct else []), "", "出處："]
             detail += [f"  {safe(source['where'])}（{EXTERNAL_HOW[source['how']]}）" for source in item["sources"]]
-            rows.append(_row(f"    {safe(item['name'])}　{direct}{status}　{safe(item['sources'][0]['where'])}",
+            rows.append(_row(f"    {safe(item['name'])}　{note + '　' if note else ''}{safe(item['sources'][0]['where'])}",
                              [safe(line) for line in detail], "danger" if direct else ""))
     installed = [item["name"] for item in external["items"] if item["status"] == "installed"]
     if installed:

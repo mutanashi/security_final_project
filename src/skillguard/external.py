@@ -16,12 +16,12 @@ KINDS = {
     "node": "Node 套件",
     "system": "系統與其他語言套件",
     "repo": "Git repo",
-    "file": "下載的檔案或腳本",
+    "file": "網址上的檔案或腳本",
     "image": "容器映像",
     "skill": "其他 Skill／外掛",
 }
 STATUS = {
-    "not_fetched": "未下載，內容沒檢查",
+    "not_fetched": "SkillGuard 沒有下載，內容沒檢查",
     "attempted": "沙箱中嘗試過但拿不到，內容沒檢查",
     "missing": "執行時缺少這個套件，後面的程式沒跑到",
     "installed": "已裝進沙箱，一起執行過",
@@ -115,6 +115,10 @@ def _pieces(path, text):
         yield prose.count("\n", 0, match.start()) + 1, match[1]
 
 
+# this computer, and names reserved for tests: nothing is fetched from outside
+LOCAL = re.compile(r"https?://(?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\]|[\w.-]+\.(?:test|invalid|example|localhost))(?=[:/?#]|$)", re.I)
+
+
 def _clean(url):
     return re.sub(r"(?<=://)[^/@\s]+@", "", url.rstrip(".,;:"))  # never repeat a credential
 
@@ -180,6 +184,8 @@ def collect(root, dynamic=None, stderr=()):
     root, found = Path(root), {}
 
     def add(kind, name, where, how, status="not_fetched", runs=False):
+        if LOCAL.match(name):
+            return
         item = found.setdefault((kind, package_key(kind, name)),
                                 {"kind": kind, "name": name[:200], "status": status, "runs_directly": False,
                                  "sources": []})
