@@ -1,7 +1,8 @@
 """HTML and PDF copies of the analysis report the TUI ends on.
 
-The content is the same rows the TUI shows (tui.report_content), with every
-row's explanation expanded, so the three never disagree. Everything a Skill
+All three show the same sections (report_sections.py), so they never disagree: the
+menu folds the explanations, the page can search and filter them, and the PDF
+puts the text first and the explanations in its appendix. Everything a Skill
 wrote reaches the page escaped. PDFs come from the isolated PDF environment
 (pdfenv: fpdf2 + Noto Sans TC, built by `skillguard deps pdf`); without it, a
 local headless Chromium, or Edge from WSL, prints the HTML, after the
@@ -40,10 +41,23 @@ summary .row::before{content:"▸ ";color:#1c7c6f}details[open] summary .row::be
 .tag{display:inline-block;font:11px/1.4 ui-monospace,monospace;background:#e3eef2;color:#205063;
      border-radius:3px;padding:0 5px;margin-left:4px;white-space:nowrap}
 footer{border-top:1px solid #c7d6df;color:#5d7385;padding:14px 5%;font-size:12px}
-@media print{body,main{margin:0;background:#fff;box-shadow:none}*{print-color-adjust:exact}
+nav{position:sticky;top:0;z-index:1;background:#fff;border-bottom:1px solid #c7d6df;padding:10px 5%;
+    display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px}
+nav a{color:#1c7c6f;text-decoration:none}nav #find{flex:1 1 200px;padding:5px 8px;border:1px solid #c7d6df;border-radius:4px;font:inherit}
+h2{scroll-margin-top:90px}[hidden]{display:none!important}
+@media print{nav{display:none}body,main{margin:0;background:#fff;box-shadow:none}*{print-color-adjust:exact}
   details,.verdict{break-inside:avoid}h2{break-after:avoid}summary .row::before{content:""}}
 """
 
+# Search and filter only hide lines of this page; nothing is loaded or sent.
+SCRIPT = """
+const find=document.getElementById('find'),risky=document.getElementById('risky'),count=document.getElementById('count');
+const items=[...document.querySelectorAll('article>.row,article>details')];
+function show(){const q=find.value.trim().toLowerCase();let n=0;for(const e of items){
+const hit=(!q||e.textContent.toLowerCase().includes(q))&&(!risky.checked||e.matches('.danger,[data-level]')||!!e.querySelector('summary .danger'));
+e.hidden=!hit;n+=hit}count.textContent=q||risky.checked?n+' 項符合':''}
+find.addEventListener('input',show);risky.addEventListener('change',show);
+"""
 SECTION = re.compile(r"^[①②③④⑤]")
 
 
@@ -54,13 +68,15 @@ def _rows_html(rows, unfold=False):
         if not text.strip():
             continue
         if row["style"] == "section" or SECTION.match(text):
-            out.append(f"<h2>{escape(text.strip())}</h2>")
+            anchor = f' id="{escape(row["id"])}"' if row.get("id") else ""
+            out.append(f"<h2{anchor}>{escape(text.strip())}</h2>")
             continue
         tags = "".join(f'<span class="tag">{escape(t)}</span>' for t in row.get("tags") or ())
+        level = "" if row.get("level") is None else f' data-level="{int(row["level"])}"'
         line = f'<p class="row {escape(row["style"])}">{escape(text)}{tags}</p>'
         if row.get("detail"):
             body = "".join(f'<p class="row">{escape(d)}</p>' for d in row["detail"])
-            out.append(f'<details{'' if row.get('folded') and not unfold else ' open'}><summary>{line}</summary><div class="detail">{body}</div></details>')
+            out.append(f'<details{level}{' open' if unfold else ''}><summary>{line}</summary><div class="detail">{body}</div></details>')
         else:
             out.append(line)
     return "\n".join(out)
@@ -88,26 +104,29 @@ def report_document(output, slug, generated=None):
     return _encodable({"slug": slug, "generated": generated.strftime("%Y-%m-%d %H:%M %Z"),
             "conclusion": conclusion, "next_step": next((line for line in lines if line.startswith("下一步：")), ""),
             "bad": conclusion.startswith("結論：不要"),
-            "rows": [{key: row.get(key) for key in ("text", "detail", "style", "tags", "folded")} for row in rows],
+            "rows": [{key: row.get(key) for key in ("text", "detail", "style", "tags", "folded", "level", "id")} for row in rows],
             "footer": f"SkillGuard 在隔離沙箱中執行 Skill：誘餌檔案與金鑰皆為假資料。報告資料夾：{output}"})
 
 
 def html_report(output, slug, generated=None, document=None, unfold=False):
     """The analysis report as one self-contained, printable HTML page."""
     doc = document or report_document(output, slug, generated)
+    nav = "".join(f'<a href="#{escape(row["id"])}">{escape(row["text"])}</a>' for row in doc["rows"] if row.get("id"))
     return f"""<!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SkillGuard 分析報告 — {escape(doc["slug"])}</title><style>{CSS}</style></head>
 <body><main>
 <header><small>SKILLGUARD 分析報告</small><h1>{escape(doc["slug"])}</h1>
-<p>產生時間 {escape(doc["generated"])}　內容與 TUI 分析報告相同，開發、測試與待確認的來源已收合，點一下展開</p></header>
+<p>產生時間 {escape(doc["generated"])}　內容與選單裡的分析報告相同，點 ▸ 展開說明與證據</p></header>
+<nav>{nav}<input id="find" type="search" placeholder="搜尋檔名、權限、網址…" aria-label="搜尋">
+<label><input id="risky" type="checkbox"> 只看有風險的</label><span id="count"></span></nav>
 <article>
 <div class="verdict{' bad' if doc["bad"] else ''}"><strong>{escape(doc["conclusion"])}</strong><span>{escape(doc["next_step"])}</span></div>
 {_rows_html(doc["rows"], unfold)}
 </article>
 <footer>{escape(doc["footer"])}</footer>
-</main></body></html>
+</main><script>{SCRIPT}</script></body></html>
 """
 
 
@@ -212,6 +231,10 @@ def export(output, slug, fmt, folder=None):
     if fmt not in ("html", "pdf"):
         raise ValueError("只支援 HTML 或 PDF")
     document = report_document(output, slug)
+    if fmt == "pdf":
+        from .report_sections import on_paper
+
+        document["rows"] = on_paper(document["rows"])
     html = html_report(output, slug, document=document, unfold=fmt == "pdf")  # paper cannot be unfolded
     stem = re.sub(r"[^\w-]", "_", slug)[:80] + "_analysis_report"
     if fmt == "pdf":

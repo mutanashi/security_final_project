@@ -92,7 +92,8 @@ class ExternalContentTest(unittest.TestCase):
         text = "\n".join(row["text"] for row in rows)
         for expected in ("未檢查的外部內容", "SKILL.md 的指示", "Git repo（1）", "優先審查：下載後直接執行的腳本（1）", "SkillGuard 都沒有下載"):
             self.assertIn(expected, text)
-        self.assertLess(text.index("未檢查的外部內容"), text.index("③"))
+        self.assertLess(text.index("4. 相依與供應鏈"), text.index("優先審查"))
+        self.assertLess(text.index("優先審查"), text.index("5. 沙箱驗證"))
         self.assertTrue(any("未檢查的外部內容：Python 套件 4、Node 套件 2" in line for line in lines), lines)
 
 

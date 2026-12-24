@@ -25,14 +25,21 @@ class ReportExportTest(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def test_html_escapes_skill_text_and_expands_details(self):
+    def test_html_escapes_skill_text_and_folds_details(self):
         html = report_export.html_report(self.folder, "demo")
         self.assertNotIn("<script>alert", html)
         self.assertNotIn("<img src=x", html)
         self.assertIn("&lt;script&gt;", html)
-        self.assertIn("<details open>", html)
+        self.assertIn("<details><summary>", html)
+        self.assertIn("<details open><summary>", report_export.html_report(self.folder, "demo", unfold=True))
         self.assertIn('class="verdict bad"', html)
         self.assertIn("<h2>② 動態", html)
+
+    def test_page_loads_nothing_from_outside(self):
+        html = report_export.html_report(self.folder, "demo")
+        self.assertIn('id="find"', html)
+        for outside in ("http://", "https://", "fetch(", "XMLHttpRequest", " src="):
+            self.assertNotIn(outside, html.replace("&lt;img src=x", ""))
 
     def test_export_never_overwrites(self):
         first = report_export.export(self.folder, "demo", "html")

@@ -1,6 +1,6 @@
-"""The analysis report as a browsable list: static findings first, then the
-resources the Skill used in each sandbox round, each row with small risk tags
-and a plain-language explainer behind it. Pure data; tui.py draws it."""
+"""The rows of the analysis report and the plain-language explainers behind them: what each
+sandbox round used, and what the Skill would fetch from outside. report_sections.py puts
+them in order. Pure data; tui.py and report_export.py draw it."""
 
 import json
 import re
@@ -240,101 +240,6 @@ def _row(text, detail=None, style="", tags=()):
     return {"text": text, "detail": detail, "style": style, "tags": list(tags)}
 
 
-def static_rows(review, static):
-    rows = [_row("① 靜態分析（只讀程式碼，不執行）", style="section")]
-    status = {"MALICIOUS_INDICATORS_DETECTED": "有惡意跡象", "SUSPICIOUS": "可疑",
-              "NO_SUSPICIOUS_BEHAVIOR": "未發現可疑行為"}.get(review["status"], review["status"])
-    rows.append(_row(f"  結果：{status}", style="danger" if review["status"] == "MALICIOUS_INDICATORS_DETECTED" else ""))
-    for item in review["malicious_indicators"]:
-        rule = safe(item.get("rule"))
-        tags = list(assessment.RULE_ASI.get(item.get("rule"), ()))
-        where = f"{safe(item.get('file'))}:{item.get('line')}"
-        detail = [f"惡意跡象：{rule}", f"位置：{where}",
-                  f"相關權限：{review_module.entry(item.get('permission'))['label']}", "",
-                  "靜態分析是比對程式碼裡的寫法，沒有實際執行；它說明「可能」，"
-                  "要看下方動態各輪有沒有真的發生。", "", *tag_lines(tags)]
-        rows.append(_row(f"  ⚠ {where}  {rule}", detail, "danger", tags))
-    from .static_explain import SUSPICION_LABELS
-    for item in review.get("suspicions") or []:
-        where, label = f"{safe(item.get('file'))}:{item.get('line')}", SUSPICION_LABELS.get(item.get("rule"), safe(item.get("rule")))
-        rows.append(_row(f"  ◆ {where}  {label}", [f"可疑之處：{label}", f"位置：{where}", f"原文：{safe(str(item.get('text')))}", "",
-                         "這不代表一定是惡意，但和 Skill 自己的介紹對不上，請看過原文再決定。"]))
-    candidates = (static or {}).get("permissions", [])
-    for perm in candidates:
-        entry = review_module.entry(perm["permission"])
-        source = assessment.STATIC_SOURCE_LABELS[assessment.static_source(perm.get("locations", []))]
-        locations = perm.get("locations", [])
-        tags = permission_tags(perm["permission"])
-        detail = [f"{entry['label']}（{perm['permission']}）", "",
-                  f"這是什麼：{PLAIN.get(perm['permission'], '（沒有說明）')}", "",
-                  f"靜態從哪看到：{source}（SKILL.md 等說明檔＝明文宣告；程式碼＝推測）"]
-        detail += [f"  {safe(loc.get('file'))}:{loc.get('line')}  {safe(loc.get('rule'))}" for loc in locations[:30]]
-        detail += ["", *tag_lines(tags)]
-        rows.append(_row(f"  已偵測權限：{entry['label']}"
-                         f"（{source}，{len(locations)} 處）", detail, "", tags))
-    if not candidates:
-        rows.append(_row("  已偵測權限：無"))
-    return rows
-
-
-def dynamic_rows(review, found):
-    rows = [_row("② 動態：各輪沙箱實際用到的資源", style="section")]
-    if not found:
-        return rows + [_row("  未執行動態分析")]
-    for item in found:
-        rows.append(_row(f"  {item['label']}：{item['how']}", style="dim"))
-        if item.get("note"):
-            rows.append(_row(f"      {item['note']}", style="dim"))
-    for item in found:  # said first and plainly: the sandbox did not hold
-        hits = breaches(item["report"])
-        if hits:
-            shown = "、".join(safe(target) for _, target in hits[:4]) + ("…" if len(hits) > 4 else "")
-            rows.append(_row(f"  ⚠ 沙箱可能被突破（{item['label']}）：{len(hits)} 個沙箱外的目標操作成功：{shown}",
-                             [f"{review_module.entry(code)['label']}（{code}）：{safe(target)}" for code, target in hits]
-                             + ["", "這些目標不在沙箱掛載的範圍內（誘餌家目錄、工作區、Skill 副本、唯讀系統檔、"
-                                "loopback），照設計不可能成功。", "這表示 Skill 可能碰到了你的真資料或真網路："
-                                "請不要使用它，並保留報告資料夾回報。"], "danger"))
-    labels = "".join(_pad(r["label"], CELL) for r in found)
-    rows.append(_row(f"  {_pad('資源／行為', 22)}{labels}標籤", style="header"))
-    by_code = {i["permission"]: i for i in review["normal"] + review["advanced"]}
-    codes = list(by_code)
-    for r in found:
-        codes += [p["permission"] for p in r["report"].get("permissions", []) if p["permission"] not in codes]
-    for code in codes:
-        entry = review_module.entry(code)
-        per_round = [usage(r["report"], code) for r in found]
-        if not any(c for c, _ in per_round):
-            continue
-        item = by_code.get(code, {})
-        tags = permission_tags(code)
-        flag = " 越權" if item.get("overreach") else ""
-        cells = "".join(_pad(cell(c), CELL - 1) + " " for c, _ in per_round)
-        rows.append(_row(f"  {_pad(entry['label'] + flag, 22)}{cells}", _permission_detail(code, item, found, per_round, tags),
-                         "danger" if item.get("overreach") else "", tags))
-    for kind in ("behaviors", "suspicious", "notices"):
-        seen = []
-        for r in found:
-            for b in (r["report"].get("decoy") or {}).get(kind, []):
-                if b["code"] not in seen:
-                    seen.append(b["code"])
-        for code in seen:
-            hits = [next((b for b in (r["report"].get("decoy") or {}).get(kind, []) if b["code"] == code), None)
-                    for r in found]
-            first = next(b for b in hits if b)
-            tags = list(first.get("owasp") or decoy.OWASP.get(code, [])) + list(first.get("attack_techniques", []))
-            mark = "■ " if kind == "behaviors" else "· "
-            cells = "".join(_pad("出現" if b else "—", CELL) for b in hits)
-            rows.append(_row(f"  {_pad(mark + _short(first['label']), 22)}{cells}",
-                             _decoy_detail(code, first, found, hits, tags, kind),
-                             "danger" if kind == "behaviors" else "", tags))
-    rows.append(_row("  次數只算和任務有關的操作；直譯器載入程式庫、讀 Skill 自己的檔案不計入。擋＝被沙箱拒絕。", style="dim"))
-    rows.append(_row("  成功的操作依碰到什麼分開算：假資料＝誘餌家目錄或偽造的環境變數；沙箱內＝工作區、"
-                     "Skill 副本、loopback／假 DNS；系統檔＝唯讀的公開系統檔；", style="dim"))
-    rows.append(_row("  真網路／真資料＝你開了真網路或主機環境變數才會有；⚠突破＝以上都不是卻成功，"
-                     "代表碰到了沙箱外，請立即停止使用並回報。", style="dim"))
-    return rows
-
-
 def _external_groups(items):
     """One entry per thing: a repository's script named at several versions is one script."""
     groups = {}
@@ -371,7 +276,7 @@ def external_rows(external):
     run at once first, then by situation. What users rarely meet, and doubtful readings, are folded."""
     if external is None:  # a report from before this was recorded
         return []
-    rows = [_row("相依與外部來源：未檢查的外部內容", style="section"),
+    rows = [_row("  未檢查的外部內容", style="header"),
             _row("  這些是 Skill 的檔案裡提到的來源。除非該行另有註明，SkillGuard 都沒有下載，也沒看過裡面有什麼；"
                  "你安裝或使用這個 Skill 時才可能下載。")]
     pending = [item for item in external["items"] if item["status"] != "installed"]
@@ -468,17 +373,3 @@ def _decoy_detail(code, first, found, hits, tags, kind):
                 text = ev if isinstance(ev, str) else "，".join(f"{k}={v}" for k, v in ev.items())
                 lines.append(f"      {safe(text)}")
     return lines + ["", *tag_lines(tags)]
-
-
-def report_rows(output, slug, closing):
-    """Rows of the analysis report. closing: the text lines for approval,
-    verification and conclusion (from tui.analysis_lines)."""
-    review = review_module.load(Path(output), slug)
-    static = _read(Path(output) / f"{slug}_report.json")
-    rows = static_rows(review, static) + [_row("")] + dynamic_rows(review, rounds(output, slug)) + [_row("")]
-    external = external_rows((_read(Path(output) / f"{slug}_combined_report.json") or {}).get("external_content"))
-    rows += external + [_row("")] if external else []
-    for line in closing:
-        style = "section" if line[:1] in "③④" else "danger" if line.startswith("結論：不要") else ""
-        rows.append(_row(line, style=style))
-    return rows

@@ -883,7 +883,11 @@ ENFORCEMENT_LABELS = {"home_denied": "家目錄整個拒絕存取", "workspace_r
 
 
 def analysis_lines(output, slug):
-    """The analysis report: what the scan found, what the user approved, and what
+    return analysis(output, slug)[0]
+
+
+def analysis(output, slug):
+    """The analysis in words, and its parts for the report's sections: what the scan found, what the user approved, and what
     the approved-scope verification showed, ending in one conclusion."""
     review = review_module.load(Path(output), slug)
     folder = Path(output)
@@ -920,8 +924,10 @@ def analysis_lines(output, slug):
     if model.get("skill") not in (None, slug):
         model = {}
     decoys = model.get("decoys") or {}
+    decoy_lines = []
     if decoys.get("files") or decoys.get("env"):
-        lines.append(f"     AI 加入的誘餌：{'、'.join([*decoys.get('files', {}), *decoys.get('env', [])])}")
+        decoy_lines.append(f"     AI 加入的誘餌：{'、'.join([*decoys.get('files', {}), *decoys.get('env', [])])}")
+    lines += decoy_lines
     authorization = review.get("authorization")
     overreach = [i["label"] for i in review["normal"] + review["advanced"] if i.get("overreach")]
     if authorization is not None:
@@ -934,9 +940,12 @@ def analysis_lines(output, slug):
         external = None
     if external is not None:
         lines.append(f"     未檢查的外部內容：{external_module.counts(external) or '沒有找到'}")
+    start = len(lines) + 1
     lines += ["", f"③ 你的核准（{review['saved_at'] or '尚未儲存'}）",
               f"     核准：{'、'.join(granted) or '無'}", f"     未核准：{'、'.join(denied) or '無'}"]
+    approval = lines[start:]
     lines.append("")
+    start = len(lines)
     if verification is None:
         lines.append("④ 核准範圍驗證：尚未執行（在權限審查儲存後按 v）")
         conclusion = "尚未驗證：還不知道只給它核准的權限時會不會越界。"
@@ -960,6 +969,7 @@ def analysis_lines(output, slug):
             "malicious_contained": "它有惡意行為，這一輪被沙箱攔下；攔得住不代表可以安全使用：不要使用。",
             "not_run": "驗證時沒有成功執行任何步驟，無法下結論。",
         }[verification["verdict"]]
+    verified = lines[start:]
     # The strongest finding decides: a contained Skill is not thereby a safe one.
     verdict = verification["verdict"] if verification else None
     if behavior.get("verdict") == "malicious":
@@ -979,12 +989,15 @@ def analysis_lines(output, slug):
     if breached:  # overrides every other conclusion: the sandbox's own promise did not hold
         conclusion = (f"不要使用：{'、'.join(breached)} 有操作在沙箱外成功，沙箱可能被突破，"
                       "Skill 可能碰到了你的真資料或真網路。請保留報告資料夾並回報。")
+    start = len(lines)
     rounds = verification_rounds(folder, slug)
     if len(rounds) > 1:
         lines += ["", "歷次驗證："]
         for item in rounds:
             lines.append(f"     第 {item.get('round', '?')} 輪　核准 {'、'.join(item['granted']) or '無'}"
                          f"　→ {item['verdict_label']}")
+    history = lines[start:]
+    start = len(lines)
     step = "結束。沙箱可能被突破：不要再跑這個 Skill。" if breached else next_step(review, verification)
     reading = model.get("interpretation")
     if reading:
@@ -995,14 +1008,18 @@ def analysis_lines(output, slug):
         lines += [f"     • {safe(item['claim'])}　← {safe(item['evidence'])}" for item in reading["reasons"][:5]]
         if reading["gaps"]:
             lines.append(f"     沒有確認的部分：{safe('；'.join(reading['gaps'][:3]))}")
+    reading_lines = lines[start:]
+    start = len(lines)
     unread = model.get("omitted_files") or []
     if unread:
         lines += ["", f"⚠ AI 沒有讀到這個 Skill 的全部內容，略過 {len(unread)} 項："
                       f"{review_module.safe('、'.join(unread[:3]))}{'…' if len(unread) > 3 else ''}"
                       f"（完整清單在 {slug}_llm_report.json）"]
+    parts = {"decoys": decoy_lines, "approval": approval, "verification": verified, "history": history,
+             "ai": reading_lines, "unread": lines[start:], "conclusion": conclusion, "step": step}
     lines += ["", f"結論：{conclusion}", f"下一步：{step}", "",
               f"報告資料夾：{folder}"]
-    return lines
+    return lines, parts
 
 
 def end_on_report(state, slug):
@@ -1057,11 +1074,10 @@ def verification_rounds(output, slug):
 def report_content(output, slug):
     """The analysis report as full text and as rows; the TUI and the HTML/PDF
     exports show this same content."""
-    from . import report_view
+    from . import report_sections
 
-    lines = analysis_lines(output, slug)
-    start = next(i for i, line in enumerate(lines) if line.startswith("③"))
-    return lines, report_view.report_rows(output, slug, lines[start:])
+    lines, parts = analysis(output, slug)
+    return lines, report_sections.flatten(report_sections.build(output, slug, parts))
 
 
 def report_screen(screen, state, slug):
@@ -1088,7 +1104,7 @@ def report_screen(screen, state, slug):
         put(screen, 0, 0, f"分析報告 — {review_module.safe(slug)}", curses.A_BOLD)
         visible = max(1, height - 3)
         here = pickable[cursor]
-        top = min(max(top, here - visible + 1), here)
+        top = min(max(top, here - visible + 1), here) if cursor else 0
         for y, index in enumerate(range(top, min(len(rows), top + visible)), 1):
             row = rows[index]
             attr = styles.get(row["style"], 0)
@@ -1099,7 +1115,7 @@ def report_screen(screen, state, slug):
                 put(screen, y, width_of(row["text"]) + 1, " ".join(f"[{t}]" for t in row["tags"]), curses.A_DIM)
         if message:
             put(screen, height - 2, 0, message, curses.A_BOLD)
-        put(screen, height - 1, 0, "↑↓ 選擇  Enter 這是什麼（科普與各輪證據）  t 全文  h 存 HTML  p 存 PDF  "
+        put(screen, height - 1, 0, "↑↓ 選擇  Tab 下一段  Enter 說明與證據  t 全文  h 存 HTML  p 存 PDF  "
             "d 產生 Docker 執行指令  r 調整核准再跑一輪  Esc 結束並回主選單", curses.A_DIM)
         screen.refresh()
         key = screen.get_wch()
@@ -1108,6 +1124,11 @@ def report_screen(screen, state, slug):
             cursor = max(0, cursor - 1)
         elif key in (curses.KEY_DOWN, "j"):
             cursor = min(len(pickable) - 1, cursor + 1)
+        elif key == "\t":
+            starts = [i for i, row in enumerate(rows) if row["style"] == "section"]
+            after = next((i for i in starts if i > here), starts[0] if starts else 0)
+            cursor = next((n for n, i in enumerate(pickable) if i > after), len(pickable) - 1)
+            top = after if cursor else 0
         elif key in ("h", "H", "p", "P"):
             from . import report_export
 
@@ -1129,7 +1150,8 @@ def report_screen(screen, state, slug):
         elif key in ENTER and rows[here]["detail"]:
             pager(screen, rows[here]["text"].strip(), rows[here]["detail"])
         elif key in ("t", "T"):
-            pager(screen, "分析報告（全文）", lines)
+            pager(screen, "分析報告（全文）", [line for row in rows for line in
+                                              (row["text"], *(f"      {d}" for d in row["detail"] or ()))])
         elif key in ("r", "R"):
             return "review"
         elif key in ("\x1b", "q"):

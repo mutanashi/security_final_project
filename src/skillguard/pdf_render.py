@@ -112,7 +112,7 @@ def render(document, fonts, output):
     pdf.set_xy(14, 21.5)
     pdf.set_font("tc", "", 8)
     pdf.set_text_color(185, 211, 223)
-    pdf.cell(0, 5, pdf.clean(f"產生時間 {document['generated']}　內容與 TUI 分析報告相同，各項說明已展開"))
+    pdf.cell(0, 5, pdf.clean(f"產生時間 {document['generated']}　摘要在前；〔A1〕這類編號的說明與證據在第 6 段附錄"))
     pdf.set_y(36)
     # Verdict box
     colour = DANGER if document["bad"] else OK
