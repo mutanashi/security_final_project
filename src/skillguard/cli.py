@@ -27,6 +27,7 @@ from .static.scanner import scan_skill
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    llm_connect.find_user_tools()
     if argv in ([], ["menu"]):
         from .tui import main as menu_main
 

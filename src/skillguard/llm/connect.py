@@ -1,8 +1,8 @@
 """Is each model backend ready, and how does the user sign in to it?
 
 Sign-in is always the vendor's own command (`claude auth login`, `codex login`),
-run in the user's terminal: SkillGuard never sees those credentials. An Anthropic
-API key typed into the menu stays in that process's memory. It reaches the scan
+run in the user's terminal: SkillGuard never sees those credentials. An Anthropic or
+OpenAI API key typed into the menu stays in that process's memory. It reaches the scan
 through KEY_VARIABLE, which the scan removes from its environment before anything
 else starts, so neither the Skill's sandbox (even with --allow host_env) nor the
 claude and codex commands inherit it. It is never written to settings.json, which
@@ -18,17 +18,15 @@ import sys
 
 from .backends import LLMError, make_backend
 
-KEY_VARIABLE = "SKILLGUARD_ANTHROPIC_KEY"
+KEY_VARIABLE = "SKILLGUARD_MODEL_KEY"  # the key of the backend the scan was started with
 # Into the user's own folder: npm's default (/usr/local) needs root on most systems.
 INSTALL = {"claude": "npm install -g --prefix ~/.local @anthropic-ai/claude-code",
            "codex": "npm install -g --prefix ~/.local @openai/codex"}
-# backend -> (label, command, needs a key on stdin)
+# backend -> (label, command)
 LOGINS = {
-    "claude": (("用 Claude 訂閱登入", ("claude", "auth", "login", "--claudeai"), False),),
-    "codex": (("用 ChatGPT 訂閱登入（瀏覽器就在這台電腦；SSH 連線時不能用）", ("codex", "login"), False),
-              ("用 ChatGPT 訂閱登入（SSH／沒有瀏覽器：用裝置代碼）", ("codex", "login", "--device-auth"), False),
-              ("改用 OpenAI API 金鑰（由 codex 儲存，會取代目前的 codex 登入）",
-               ("codex", "login", "--with-api-key"), True)),
+    "claude": (("用 Claude 訂閱登入", ("claude", "auth", "login", "--claudeai")),),
+    "codex": (("用 ChatGPT 訂閱登入（瀏覽器就在這台電腦；SSH 連線時不能用）", ("codex", "login")),
+              ("用 ChatGPT 訂閱登入（SSH／沒有瀏覽器：用裝置代碼）", ("codex", "login", "--device-auth"))),
 }
 TEST_SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}},
                "required": ["ok"], "additionalProperties": False}
@@ -39,6 +37,16 @@ class Status:
     ready: bool
     text: str
     need: str = ""  # "install", "login", "sdk", "key" or "bwrap" when not ready
+
+
+def find_user_tools(environment=None):
+    """Also look in ~/.local/bin, where INSTALL puts the tools: a login shell only adds that folder
+    when it already existed at sign-in. Last, so nothing in it can replace a system program."""
+    environment = os.environ if environment is None else environment
+    folder = os.path.join(environment.get("HOME") or os.path.expanduser("~"), ".local", "bin")
+    path = environment.get("PATH", os.defpath)
+    if os.path.isdir(folder) and folder not in path.split(os.pathsep):
+        environment["PATH"] = path + os.pathsep + folder
 
 
 def logins(name, environment=None):
@@ -72,10 +80,17 @@ def status(name, api_key=""):
         if os.environ.get("ANTHROPIC_API_KEY"):
             return Status(True, "使用環境變數 ANTHROPIC_API_KEY")
         return Status(False, "尚未輸入金鑰", "key")
-    if not shutil.which(name):
-        return Status(False, f"尚未安裝：{INSTALL[name]}", "install")
-    if name == "codex" and not shutil.which("bwrap"):
+    tool = "codex" if name == "openai" else name
+    if not shutil.which(tool):
+        return Status(False, f"尚未安裝：{INSTALL[tool]}", "install")
+    if tool == "codex" and not shutil.which("bwrap"):
         return Status(False, "缺少 bubblewrap（bwrap），無法隔離 codex", "bwrap")
+    if name == "openai":
+        if api_key:
+            return Status(True, "已輸入金鑰（只留在這次選單，離開就清掉）")
+        if os.environ.get("OPENAI_API_KEY") or os.environ.get("CODEX_API_KEY"):
+            return Status(True, "使用環境變數裡的 OpenAI 金鑰")
+        return Status(False, "尚未輸入金鑰", "key")
     answer = _ask([name, "auth", "status", "--json"] if name == "claude" else [name, "login", "status"])
     if answer is None:
         return Status(False, "無法取得登入狀態", "login")
@@ -97,11 +112,9 @@ def status(name, api_key=""):
     return Status(True, "已登入，但不是訂閱（可能依 API 用量計費）")
 
 
-def login(command, key=None):
-    """Run the vendor's sign-in on the user's terminal; a key goes in on stdin, never in argv."""
+def login(command):
+    """Run the vendor's sign-in on the user's terminal."""
     try:
-        if key is not None:
-            return subprocess.run(command, input=key.encode() + b"\n").returncode
         return subprocess.run(command).returncode
     except KeyboardInterrupt:
         return 130

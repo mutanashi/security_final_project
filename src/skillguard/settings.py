@@ -19,7 +19,7 @@ FORMATS = ("all", "json", "markdown")
 LANGUAGES = ("zh-TW", "en")
 GRANTS = ("host_env", "network", "skill_write", "workspace_exec")
 USER_MODES = ("normal", "advanced")
-LLM_BACKENDS = ("none", "claude", "codex", "api")
+LLM_BACKENDS = ("none", "claude", "codex", "api", "openai")
 MODEL_NAME = r"[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}"
 
 # key: (default, kind, constraint, zh-TW label)
@@ -44,7 +44,7 @@ SPEC = {
     "defaults.allow": ([], "list", GRANTS, "選單預設：勾選的沙箱權限"),
     "defaults.user_mode": ("normal", "choice", USER_MODES, "權限審查模式（normal 普通／advanced 進階）"),
     "deps.dir": ("", "path", None, "隔離套件庫路徑（空白＝預設）"),
-    "llm.backend": ("none", "choice", LLM_BACKENDS, "AI 模型（none／claude 訂閱／codex 訂閱／api 金鑰）"),
+    "llm.backend": ("none", "choice", LLM_BACKENDS, "AI 模型（none／claude 訂閱／codex 訂閱／api＝Anthropic 金鑰／openai＝OpenAI 金鑰）"),
     "llm.model": ("", "text", MODEL_NAME, "AI 模型名稱（空白＝後端預設）"),
     "llm.static": ("on", "choice", ("on", "off"), "AI 靜態輔助（推測意圖與權限）"),
     "llm.agent": ("on", "choice", ("on", "off"), "AI 動態驅動（模型扮演 Agent 執行 Skill）"),

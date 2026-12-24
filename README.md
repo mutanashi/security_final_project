@@ -166,7 +166,7 @@ skillguard dynamic-selftest --output output/selftest-new
 | `--staged` | 先安裝，再用裝好的狀態分兩份跑：沒有蜜罐、有蜜罐 |
 | `--fake-network` | 進階：再加跑一輪假連網（見第 5 節） |
 | `--fake-network-mode auto\|user\|root` | 假連網模式：`user` 不需要 sudo、只攔 Python 與 Node；`root` 攔所有程式、需要 sudo；`auto`（預設）主機已裝好完整模式就用，否則用免 root 模式 |
-| `--llm claude\|codex\|api\|none` | 讓語言模型協助：Claude Code、Codex 訂閱，或 Anthropic API 金鑰 |
+| `--llm claude\|codex\|api\|openai\|none` | 讓語言模型協助：Claude Code、Codex 訂閱，或 Anthropic（`api`）、OpenAI（`openai`）API 金鑰 |
 | `--llm-use static,agent,decoy,interpret` | 模型做哪些事（預設依設定，四項都開）：推測意圖與權限、扮演代理帶參數多跑幾輪、依用途加誘餌、掃描後判讀證據 |
 
 ### 連接 AI（SOP）
@@ -179,8 +179,9 @@ AI 是選用功能，不連也能完整掃描。
    | 來源 | 需要先裝好 | 登入方式 | 計費 |
    | --- | --- | --- | --- |
    | Claude Code | `claude` 指令 | 執行 `claude auth login` | Claude 訂閱 |
-   | Codex | `codex` 指令、bubblewrap | 執行 `codex login`；SSH 連線時用 `codex login --device-auth`；也可改用 OpenAI API 金鑰 | ChatGPT 訂閱，或 OpenAI API 用量 |
+   | Codex | `codex` 指令、bubblewrap | 執行 `codex login`；SSH 連線時用 `codex login --device-auth` | ChatGPT 訂閱 |
    | Anthropic API | `anthropic` 套件（選單會問要不要安裝） | 在選單貼上金鑰，或先設好 `ANTHROPIC_API_KEY` | API 用量 |
+   | OpenAI API | `codex` 指令、bubblewrap（不必登入 ChatGPT） | 在選單貼上金鑰，或先設好 `OPENAI_API_KEY` | API 用量 |
 
 3. 按 `t` 測試連線：會真的呼叫一次模型，用掉極少額度。
 4. 回主選單按 `r` 掃描。要停用 AI，在同一個畫面選「不使用」。
@@ -189,8 +190,8 @@ AI 是選用功能，不連也能完整掃描。
 
 - 使用 AI 時，Skill 的檔案內容會送到你選的服務。
 - 登入由 `claude`、`codex` 自己處理，SkillGuard 不經手也不保存訂閱憑證。
-- 貼上的 Anthropic 金鑰只留在選單的記憶體，不寫入檔案，也不會傳進 Skill 的沙箱；離開選單後要重新輸入。
-- 自己設的 `ANTHROPIC_API_KEY` 環境變數不同：開了 `--allow host_env` 時，Skill 看得到它。
+- 貼上的 API 金鑰只留在選單的記憶體，不寫入檔案，也不會傳進 Skill 的沙箱；離開選單後要重新輸入。
+- 自己設的 `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 環境變數不同：開了 `--allow host_env` 時，Skill 看得到它。
 - 使用哪個來源存在 `settings.json`；多人共用同一份安裝時，改了會影響所有人，但每個人用的是自己的登入。
 
 ### 語言模型的角色

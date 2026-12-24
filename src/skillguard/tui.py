@@ -138,7 +138,7 @@ class State:
         self.static_only = False
         self.cursor = 1  # the Skill folder: picking it is the first step
         self.message = ""
-        self.api_key = ""  # Anthropic key typed in the AI screen: memory only, never saved
+        self.keys = {}  # backend -> API key typed in the AI screen: memory only, never saved
         self.apply_defaults(settings_module.SPEC)
 
     def set_target(self, path):
@@ -470,7 +470,8 @@ def pick(screen, title, options):
             return None
 
 
-AI_BACKENDS = ("claude", "codex", "api", "none")
+AI_BACKENDS = ("claude", "codex", "api", "openai", "none")
+KEY_PAGES = {"api": "https://console.anthropic.com/", "openai": "https://platform.openai.com/api-keys"}
 AI_HELP = "Esc 返回  ↑↓ 移動  Enter 選用並返回（沒登入會先帶你登入）  l 重新登入／換金鑰  m 模型名稱  t 測試連線"
 
 
@@ -492,10 +493,10 @@ def on_terminal(screen, action):
 def ai_sign_in(screen, state, name, need):
     """Walk the user through what this backend still needs; returns a message."""
     if need == "install":
-        return f"請先離開選單安裝，再重新登入終端機：{connect.INSTALL[name]}"
+        return f"請先離開選單，執行這行安裝，再重新開啟 skillguard：{connect.INSTALL['codex' if name == 'openai' else name]}"
     if need == "bwrap":
         return "請先安裝 bubblewrap（例如 sudo apt install bubblewrap）"
-    if name == "api":
+    if name in KEY_PAGES:
         if need == "sdk":
             if not confirm(screen, ["Anthropic API 需要 anthropic 套件", f"  會從 PyPI 安裝到 {sys.prefix}"],
                            "現在安裝？ (y/N)"):
@@ -505,7 +506,7 @@ def ai_sign_in(screen, state, name, need):
             importlib.invalidate_caches()
 
         def ask():
-            print("到 https://console.anthropic.com/ 建立 API 金鑰，依用量計費。")
+            print(f"到 {KEY_PAGES[name]} 建立 API 金鑰，依用量計費（和訂閱分開）。")
             print("金鑰只留在這次選單的記憶體，不寫入檔案；離開選單後要重新輸入。")
             return getpass.getpass("貼上金鑰（不會顯示，直接 Enter 取消）：")
 
@@ -513,7 +514,7 @@ def ai_sign_in(screen, state, name, need):
         if not typed:
             return "沒有輸入金鑰。"
         try:
-            state.api_key = connect.clean_key(typed)
+            state.keys[name] = connect.clean_key(typed)
         except ValueError as exc:
             return str(exc)
         return "金鑰已放進記憶體；按 t 可以測試。"
@@ -521,18 +522,11 @@ def ai_sign_in(screen, state, name, need):
     index = 0 if len(choices) == 1 else pick(screen, f"{LLM_LABELS[name]}：登入方式", [c[0] for c in choices])
     if index is None:
         return ""
-    _, command, needs_key = choices[index]
+    _, command = choices[index]
 
     def run():
-        key = None
-        if needs_key:
-            try:
-                key = connect.clean_key(getpass.getpass("貼上 OpenAI API 金鑰（不會顯示）："))
-            except ValueError as exc:
-                print(exc)
-                return 1
         print("$ " + " ".join(command), flush=True)
-        return connect.login(command, key)
+        return connect.login(command)
 
     return "登入完成。" if on_terminal(screen, run) == 0 else "登入沒有完成。"
 
@@ -553,8 +547,8 @@ def ai_screen(screen, state):
             put(screen, index + 3, 2, pad(LLM_LABELS[name], 32), curses.A_REVERSE if index == cursor else 0)
             put(screen, index + 3, 36, pad(used, 10), curses.A_BOLD)
             put(screen, index + 3, 47, known[name].text if name in known else "檢查中…")
-        put(screen, 8, 2, f"模型名稱：{settings['llm.model'] or '（後端預設）'}")
-        put(screen, 9, 2, "AI 做哪些事、回合數與逾時：主選單按 s 設定", curses.A_DIM)
+        put(screen, 9, 2, f"模型名稱：{settings['llm.model'] or '（後端預設）'}")
+        put(screen, 10, 2, "AI 做哪些事、回合數與逾時：主選單按 s 設定", curses.A_DIM)
         if message:
             put(screen, height - 2, 0, message, curses.A_BOLD)
         put(screen, height - 1, 0, AI_HELP, curses.A_DIM)
@@ -564,7 +558,7 @@ def ai_screen(screen, state):
         for name in AI_BACKENDS:
             if name not in known:
                 draw()
-                known[name] = connect.status(name, state.api_key)
+                known[name] = connect.status(name, state.keys.get(name, ""))
         draw()
         key = screen.get_wch()
         message = ""
@@ -578,7 +572,7 @@ def ai_screen(screen, state):
         elif key in ENTER or (key == "l" and name != "none"):
             if key == "l" or not known[name].ready:
                 message = ai_sign_in(screen, state, name, known[name].need)
-                known[name] = connect.status(name, state.api_key)
+                known[name] = connect.status(name, state.keys.get(name, ""))
             if key in ENTER and known[name].ready:
                 if settings["llm.backend"] != name:
                     if settings["llm.model"]:  # a model name belongs to one vendor
@@ -603,7 +597,7 @@ def ai_screen(screen, state):
             draw()
             model = settings["llm.model"] if settings["llm.backend"] == name else ""
             try:
-                reply = connect.test(name, model, state.api_key)
+                reply = connect.test(name, model, state.keys.get(name, ""))
                 message = f"連線成功（{reply.model or '後端預設模型'}，{reply.seconds:.1f} 秒）"
             except LLMError as exc:
                 message = "連線失敗：" + " ".join(str(exc).split())
@@ -1750,6 +1744,14 @@ def run_with_fake_network(command, environment):
 
 
 def main(argv=None):
+    try:
+        return run_menu()
+    except KeyboardInterrupt:  # Ctrl+C on any screen simply leaves
+        print("\n已離開 SkillGuard。")
+        return 130
+
+
+def run_menu():
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         sys.exit("The interactive menu needs a terminal. Use `skillguard scan ...` in scripts.")
     locale.setlocale(locale.LC_ALL, "")
@@ -1803,7 +1805,7 @@ def main(argv=None):
         print("$ skillguard " + subprocess.list2cmdline(command[3:]), flush=True)
         try:
             environment = connect.scan_environment(
-                state.api_key if settings["llm.backend"] == "api" else "")
+                state.keys.get(settings["llm.backend"], ""))
             if fake_network:
                 code = run_with_fake_network(command, environment)
             else:

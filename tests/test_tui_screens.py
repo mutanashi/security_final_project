@@ -56,6 +56,14 @@ class SmallTerminalTest(unittest.TestCase):
         self.tmux("send-keys", "Up", "Down", "Down", "Down", "Enter")
         self.assertIn(str(self.skill), self.screen("SkillGuard 掃描設定"))
 
+    def test_ctrl_c_leaves_without_a_traceback(self):
+        self.tmux("set-option", "remain-on-exit", "on")
+        self.screen("掃描設定")
+        self.tmux("send-keys", "c")
+        self.screen("只用規則與沙箱")
+        self.tmux("send-keys", "C-c")
+        self.assertNotIn("Traceback", self.screen("已離開 SkillGuard"))
+
     def test_choosing_an_ai_setting_returns_to_the_menu(self):
         self.screen("掃描設定")
         self.tmux("send-keys", "c")

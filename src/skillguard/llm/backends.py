@@ -12,6 +12,10 @@ the JSON that comes back, which is validated before use.
            "no tools" switch, so every tool feature is turned off by name and
            an answer is refused if any tool was called anyway, or if it holds
            text from the login file. Uses the user's Codex login.
+* openai:  the same jailed `codex exec`, billed to an OpenAI API key instead of a
+           login: an empty CODEX_HOME for each call, so the user's own login is
+           neither used nor visible. The key comes from the menu or from
+           OPENAI_API_KEY / CODEX_API_KEY and is never stored.
 * api:     the Anthropic Messages API through the optional `anthropic` SDK
            (`pip install 'skillguard[api]'`); credentials come from the host
            environment (ANTHROPIC_API_KEY or an `ant auth login` profile) or
@@ -32,9 +36,10 @@ import subprocess
 import tempfile
 import time
 
-BACKENDS = ("claude", "codex", "api")
+BACKENDS = ("claude", "codex", "api", "openai")
 LABELS = {"none": "不使用", "claude": "Claude Code（訂閱，claude -p）",
-          "codex": "Codex（訂閱，codex exec）", "api": "Anthropic API（金鑰）"}
+          "codex": "Codex（訂閱，codex exec）", "api": "Anthropic API（金鑰）",
+          "openai": "OpenAI API（金鑰，用 codex）"}
 DEFAULT_API_MODEL = "claude-opus-5-5"
 MAX_OUTPUT_BYTES = 4 << 20
 # What gives codex a tool: shell, files, web, the ChatGPT account's apps, subagents, plugins.
@@ -69,6 +74,23 @@ def _digest(*parts):
     return hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()
 
 
+def _codex_failure(events):
+    """Why codex gave up, from its --json events: stderr holds only connection noise."""
+    for line in reversed(events.splitlines()):
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "turn.failed":
+            message = str((event.get("error") or {}).get("message"))
+            if "401" in message:
+                return "OpenAI 拒絕了登入或 API 金鑰（401）：請重新登入，或按 l 換一把金鑰"
+            if "insufficient_quota" in message or "429" in message:
+                return "OpenAI 額度用完或流量受限（429）"
+            return message[:600]
+    return None
+
+
 def _run(argv, prompt, timeout, cwd, env=None):
     try:
         done = subprocess.run(argv, input=prompt.encode("utf-8"), capture_output=True, cwd=cwd,
@@ -78,6 +100,8 @@ def _run(argv, prompt, timeout, cwd, env=None):
     except OSError as exc:
         raise LLMError(f"cannot start {argv[0]}: {exc.strerror}") from None
     if done.returncode != 0:
+        if reason := _codex_failure(done.stdout.decode("utf-8", "replace")):
+            raise LLMError(reason)
         tail = done.stderr.decode("utf-8", "replace").strip()[-600:] or \
             done.stdout.decode("utf-8", "replace").strip()[-600:]
         raise LLMError(f"{Path(argv[0]).name} exited with {done.returncode}: {tail}")
@@ -170,7 +194,13 @@ class CodexCLI:
     def available(self):
         return shutil.which(self.executable) is not None
 
-    def _jail(self, codex, workdir):
+    def _codex_home(self, workdir):
+        return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+
+    def _environment(self):
+        return {name: value for name, value in os.environ.items() if name in CODEX_ENVIRONMENT}
+
+    def _jail(self, codex, workdir, codex_home):
         """bubblewrap around codex: system files read-only, its own login and install
         directory, an empty work directory, network for the model call, nothing else
         from the home directory."""
@@ -178,7 +208,6 @@ class CodexCLI:
         if not bwrap:
             raise LLMError("codex 後端需要 bubblewrap（bwrap）來隔離 codex 本身")
         home = Path.home()
-        codex_home = Path(os.environ.get("CODEX_HOME") or home / ".codex")
         install = Path(codex).resolve()
         argv = [bwrap, "--unshare-all", "--share-net", "--die-with-parent", "--new-session",
                 "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", str(home)]
@@ -208,12 +237,16 @@ class CodexCLI:
                  "--setenv", "HOME", str(home), "--setenv", "CODEX_HOME", str(codex_home), "--"]
         return argv
 
+    def _check(self, text):
+        _refuse_credentials(text, self._codex_home(None) / "auth.json")
+
     def complete(self, system, prompt, schema):
         codex = shutil.which(self.executable)
         if not codex:
             raise LLMError("找不到 codex 指令；請先安裝並登入 Codex")
         started = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="skillguard-llm-") as workdir:
+            codex_home = self._codex_home(workdir)
             schema_path = Path(workdir, "schema.json")
             answer_path = Path(workdir, "answer.json")
             schema_path.write_text(json.dumps(schema), encoding="utf-8")
@@ -227,16 +260,50 @@ class CodexCLI:
                 argv += ["-m", self.model]
             argv.append("-")
             _refuse_tool_use(_run(
-                self._jail(codex, workdir) + argv, f"{system}\n\n{prompt}", self.timeout, workdir,
-                {name: value for name, value in os.environ.items() if name in CODEX_ENVIRONMENT}))
+                self._jail(codex, workdir, codex_home) + argv, f"{system}\n\n{prompt}", self.timeout, workdir,
+                self._environment()))
             try:
                 text = answer_path.read_text(encoding="utf-8")
             except OSError:
                 raise LLMError("codex wrote no answer") from None
-        home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-        _refuse_credentials(text, home / "auth.json")
+        self._check(text)
         return Reply(_parse_object(text), self.name, self.model, time.monotonic() - started,
                      _digest(system, prompt))
+
+
+class OpenAIAPI(CodexCLI):
+    name = "openai"
+
+    def __init__(self, model=None, timeout=300, executable="codex", api_key=""):
+        super().__init__(model, timeout, executable)
+        self._api_key = api_key
+
+    def _key(self):
+        return self._api_key or os.environ.get("OPENAI_API_KEY") or os.environ.get("CODEX_API_KEY") or ""
+
+    def _codex_home(self, workdir):
+        home = Path(workdir, "codex-home")
+        home.mkdir(mode=0o700)
+        return home
+
+    def _environment(self):
+        environment = {name: value for name, value in super()._environment().items()
+                       if name not in ("OPENAI_API_KEY", "CODEX_API_KEY")}
+        return {**environment, "CODEX_API_KEY": self._key()}
+
+    def _check(self, text):
+        key = self._key()
+        if any(key[start:start + 24] in text for start in range(0, max(1, len(key) - 23), 8)):
+            raise LLMError("模型的回答含有 API 金鑰，已丟棄")
+
+    def complete(self, system, prompt, schema):
+        key = self._key()
+        if not key:
+            raise LLMError("沒有 OpenAI API 金鑰：請在選單的「AI 連線」輸入，或設定 OPENAI_API_KEY")
+        try:
+            return super().complete(system, prompt, schema)
+        except LLMError as exc:  # codex may quote the request in its error
+            raise LLMError(str(exc).replace(key, "[金鑰]")) from None
 
 
 class AnthropicAPI:
@@ -287,12 +354,12 @@ class AnthropicAPI:
 
 
 def make_backend(name, model=None, timeout=None, api_key=""):
-    classes = {"claude": ClaudeCLI, "codex": CodexCLI, "api": AnthropicAPI}
+    classes = {"claude": ClaudeCLI, "codex": CodexCLI, "api": AnthropicAPI, "openai": OpenAIAPI}
     if name not in classes:
         raise ValueError(f"unknown LLM backend: {name}")
     kwargs = {"model": model}
     if timeout:
         kwargs["timeout"] = timeout
-    if name == "api":
+    if name in ("api", "openai"):
         kwargs["api_key"] = api_key
     return classes[name](**kwargs)
