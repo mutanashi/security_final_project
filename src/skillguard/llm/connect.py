@@ -19,11 +19,13 @@ import sys
 from .backends import LLMError, make_backend
 
 KEY_VARIABLE = "SKILLGUARD_ANTHROPIC_KEY"
-INSTALL = {"claude": "npm install -g @anthropic-ai/claude-code", "codex": "npm install -g @openai/codex"}
+# Into the user's own folder: npm's default (/usr/local) needs root on most systems.
+INSTALL = {"claude": "npm install -g --prefix ~/.local @anthropic-ai/claude-code",
+           "codex": "npm install -g --prefix ~/.local @openai/codex"}
 # backend -> (label, command, needs a key on stdin)
 LOGINS = {
     "claude": (("用 Claude 訂閱登入", ("claude", "auth", "login", "--claudeai"), False),),
-    "codex": (("用 ChatGPT 訂閱登入（這台電腦有瀏覽器）", ("codex", "login"), False),
+    "codex": (("用 ChatGPT 訂閱登入（瀏覽器就在這台電腦；SSH 連線時不能用）", ("codex", "login"), False),
               ("用 ChatGPT 訂閱登入（SSH／沒有瀏覽器：用裝置代碼）", ("codex", "login", "--device-auth"), False),
               ("改用 OpenAI API 金鑰（由 codex 儲存，會取代目前的 codex 登入）",
                ("codex", "login", "--with-api-key"), True)),
@@ -37,6 +39,16 @@ class Status:
     ready: bool
     text: str
     need: str = ""  # "install", "login", "sdk", "key" or "bwrap" when not ready
+
+
+def logins(name, environment=None):
+    """Sign-in choices, the one that can work here first. Over SSH the browser runs on another
+    computer, so a sign-in that comes back to this host's localhost never finishes."""
+    environment = os.environ if environment is None else environment
+    choices = LOGINS[name]
+    if environment.get("SSH_CONNECTION") or environment.get("SSH_TTY"):
+        choices = tuple(sorted(choices, key=lambda choice: "--device-auth" not in choice[1]))
+    return choices
 
 
 def _ask(argv):

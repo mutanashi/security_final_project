@@ -70,6 +70,12 @@ class KeyTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 connect.clean_key(bad)
 
+    def test_over_ssh_the_device_code_comes_first(self):
+        self.assertEqual(connect.logins("codex", {})[0][1], ("codex", "login"))
+        remote = connect.logins("codex", {"SSH_CONNECTION": "192.0.2.1 5 192.0.2.2 22"})
+        self.assertEqual(remote[0][1], ("codex", "login", "--device-auth"))
+        self.assertEqual(set(remote), set(connect.LOGINS["codex"]))
+
     def test_login_key_goes_in_on_stdin(self):
         with mock.patch.object(connect.subprocess, "run") as run:
             run.return_value.returncode = 0

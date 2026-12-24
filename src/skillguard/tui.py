@@ -471,7 +471,7 @@ def pick(screen, title, options):
 
 
 AI_BACKENDS = ("claude", "codex", "api", "none")
-AI_HELP = "↑↓ 移動  Enter 使用（沒登入會先帶你登入）  l 重新登入／換金鑰  m 模型名稱  t 測試連線  Esc 返回"
+AI_HELP = "Esc 返回  ↑↓ 移動  Enter 選用並返回（沒登入會先帶你登入）  l 重新登入／換金鑰  m 模型名稱  t 測試連線"
 
 
 def on_terminal(screen, action):
@@ -492,7 +492,7 @@ def on_terminal(screen, action):
 def ai_sign_in(screen, state, name, need):
     """Walk the user through what this backend still needs; returns a message."""
     if need == "install":
-        return f"請先在另一個終端機安裝：{connect.INSTALL[name]}"
+        return f"請先離開選單安裝，再重新登入終端機：{connect.INSTALL[name]}"
     if need == "bwrap":
         return "請先安裝 bubblewrap（例如 sudo apt install bubblewrap）"
     if name == "api":
@@ -517,7 +517,7 @@ def ai_sign_in(screen, state, name, need):
         except ValueError as exc:
             return str(exc)
         return "金鑰已放進記憶體；按 t 可以測試。"
-    choices = connect.LOGINS[name]
+    choices = connect.logins(name)
     index = 0 if len(choices) == 1 else pick(screen, f"{LLM_LABELS[name]}：登入方式", [c[0] for c in choices])
     if index is None:
         return ""
@@ -579,11 +579,12 @@ def ai_screen(screen, state):
             if key == "l" or not known[name].ready:
                 message = ai_sign_in(screen, state, name, known[name].need)
                 known[name] = connect.status(name, state.api_key)
-            if key in ENTER and known[name].ready and settings["llm.backend"] != name:
-                if settings["llm.model"]:  # a model name belongs to one vendor
-                    settings.reset("llm.model")
-                settings.set("llm.backend", name)
-                message = f"之後的掃描使用：{LLM_LABELS[name]}"
+            if key in ENTER and known[name].ready:
+                if settings["llm.backend"] != name:
+                    if settings["llm.model"]:  # a model name belongs to one vendor
+                        settings.reset("llm.model")
+                    settings.set("llm.backend", name)
+                return  # chosen: the main menu shows it on its AI line
         elif key == "m":
             typed = edit_line(screen, "模型名稱（空白＝後端預設）: ", settings["llm.model"])
             if typed is not None:
@@ -591,7 +592,10 @@ def ai_screen(screen, state):
                     settings.set("llm.model", typed)
                 except ValueError as exc:
                     message = f"無效：{exc}"
-        elif key == "t" and name != "none":
+        elif key in ("t", "l"):
+            if name == "none":
+                message = "「不使用」不需要登入或測試。"
+                continue
             if not known[name].ready:
                 message = "還沒準備好，請先按 Enter 登入。"
                 continue

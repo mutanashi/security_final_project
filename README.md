@@ -179,7 +179,7 @@ AI 是選用功能，不連也能完整掃描。
    | 來源 | 需要先裝好 | 登入方式 | 計費 |
    | --- | --- | --- | --- |
    | Claude Code | `claude` 指令 | 執行 `claude auth login` | Claude 訂閱 |
-   | Codex | `codex` 指令、bubblewrap | 執行 `codex login`；SSH 可選裝置代碼；也可改用 OpenAI API 金鑰 | ChatGPT 訂閱，或 OpenAI API 用量 |
+   | Codex | `codex` 指令、bubblewrap | 執行 `codex login`；SSH 連線時用 `codex login --device-auth`；也可改用 OpenAI API 金鑰 | ChatGPT 訂閱，或 OpenAI API 用量 |
    | Anthropic API | `anthropic` 套件（選單會問要不要安裝） | 在選單貼上金鑰，或先設好 `ANTHROPIC_API_KEY` | API 用量 |
 
 3. 按 `t` 測試連線：會真的呼叫一次模型，用掉極少額度。

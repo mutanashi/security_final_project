@@ -56,6 +56,19 @@ class SmallTerminalTest(unittest.TestCase):
         self.tmux("send-keys", "Up", "Down", "Down", "Down", "Enter")
         self.assertIn(str(self.skill), self.screen("SkillGuard 掃描設定"))
 
+    def test_choosing_an_ai_setting_returns_to_the_menu(self):
+        self.screen("掃描設定")
+        self.tmux("send-keys", "c")
+        self.screen("只用規則與沙箱")
+        self.tmux("send-keys", "Enter")  # "none" is in use from the start
+        self.assertIn("不使用", self.screen("SkillGuard 掃描設定"))
+        self.tmux("send-keys", "c")
+        self.screen("只用規則與沙箱")
+        self.tmux("send-keys", "t")
+        self.screen("不需要登入或測試")
+        self.tmux("send-keys", "Escape")
+        self.screen("SkillGuard 掃描設定")
+
 
 if __name__ == "__main__":
     unittest.main()
