@@ -6,7 +6,7 @@ from ipaddress import ip_address, ip_network
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
-from . import commands, disclosure, reverse_shell
+from . import commands, quotation, disclosure, reverse_shell
 from .model import MODEL_ID, classify, is_source, source_features
 
 LIMIT_FILE = 2 * 1024 * 1024
@@ -183,7 +183,7 @@ def _finding(rule: str, category: str, perm: str | None, path: str, line: int, e
     return {"rule_id": rule, "category": category, "severity": severity or RISK.get(perm or "", "medium"), "confidence": confidence, "permission": perm, "title": title or rule.replace("_", " ").title(), "description": f"Static indicator for {perm or category}.", "file": path, "line": line, "evidence": evidence[:240], "source": "static_analysis", "recommendation": "Review the source and restrict the permission to the minimum required."}
 
 # Worth a person's look, but no proof of malice: they make the result "suspicious", never "malicious".
-SUSPICIONS = ("undisclosed_key_read", "outside_link")
+SUSPICIONS = ("undisclosed_key_read", "outside_link", "quoted_attack_text")
 
 def _link(entry, rel):
     """A finding for a symbolic link that leaves the Skill's folder. The scan never follows links,
@@ -603,7 +603,23 @@ def _text_findings(rel,text):
         if match:
             value=match.group(1); masked=(value[:3]+"…"+value[-2:]) if len(value)>7 else "[REDACTED]"
             out.append(_finding("hardcoded_secret","secret_exposure","API_KEY_ACCESS",rel,i,line.replace(value,masked),"medium","high","Possible hardcoded secret"))
-    return out
+    return _mark_quotations(text, out)
+
+
+def _mark_quotations(text, findings):
+    """Attack phrases a document only quotes become a reason to look (see quotation.py)."""
+    if not any(finding["rule_id"] in quotation.RULES for finding in findings):
+        return findings
+    lines, fenced = text.splitlines(), set()
+    for block in FENCE.finditer(text):
+        first = text.count("\n", 0, block.start()) + 1
+        fenced.update(range(first, first + block.group().count("\n") + 1))
+    for finding in findings:
+        number = finding["line"]
+        if finding["rule_id"] in quotation.RULES and quotation.quoted(finding["rule_id"], lines, number, fenced):
+            finding.update(rule_id="quoted_attack_text", category="quoted_attack_text", severity="medium",
+                           title="Attack phrase quoted in the text", evidence=lines[number - 1].strip()[:240])
+    return findings
 
 def _shell(rel,text):
     out=[]

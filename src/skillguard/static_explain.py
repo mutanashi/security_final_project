@@ -145,7 +145,8 @@ def permission_lines(permission, locations, root, cache, dynamic=None, grants=()
 
 
 SUSPICION_LABELS = {"undisclosed_key_read": "叫 AI 讀取金鑰檔，但開頭的說明（description）沒有提到",
-                    "outside_link": "這個檔案其實是捷徑，指向 Skill 資料夾外"}
+                    "outside_link": "這個檔案其實是捷徑，指向 Skill 資料夾外",
+                    "quoted_attack_text": "引用了攻擊語句，看起來是在說明或舉例；請確認不是真的要 AI 照做"}
 
 
 def verdict_lines(report, root, cache, grants=(), decoy=True):
