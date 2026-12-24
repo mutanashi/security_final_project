@@ -1,7 +1,7 @@
 """HTML and PDF copies of the analysis report the TUI ends on.
 
 All three show the same sections (report_sections.py), so they never disagree: the
-menu folds the explanations, the page can search and filter them, and the PDF
+menu folds the explanations, the page can search, filter and sort them by risk, and the PDF
 puts the text first and the explanations in its appendix. Everything a Skill
 wrote reaches the page escaped. PDFs come from the isolated PDF environment
 (pdfenv: fpdf2 + Noto Sans TC, built by `skillguard deps pdf`); without it, a
@@ -44,36 +44,58 @@ footer{border-top:1px solid #c7d6df;color:#5d7385;padding:14px 5%;font-size:12px
 nav{position:sticky;top:0;z-index:1;background:#fff;border-bottom:1px solid #c7d6df;padding:10px 5%;
     display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px}
 nav a{color:#1c7c6f;text-decoration:none}nav #find{flex:1 1 200px;padding:5px 8px;border:1px solid #c7d6df;border-radius:4px;font:inherit}
+nav button{font:inherit;padding:4px 10px;border:1px solid #1c7c6f;border-radius:4px;background:#fff;color:#1c7c6f;cursor:pointer}
+nav button[aria-pressed=true]{background:#1c7c6f;color:#fff}
+article.sorted summary .row[data-from]::after{content:"　" attr(data-from);color:#5d7385;font-weight:normal;font-size:12px}
 h2{scroll-margin-top:90px}[hidden]{display:none!important}
 @media print{nav{display:none}body,main{margin:0;background:#fff;box-shadow:none}*{print-color-adjust:exact}
   details,.verdict{break-inside:avoid}h2{break-after:avoid}summary .row::before{content:""}}
 """
 
-# Search and filter only hide lines of this page; nothing is loaded or sent.
+# Search, filter and sort only hide or move lines of this page; nothing is loaded or sent.
+# Sorting lists the items that can be opened, from every section; pressing again restores the page.
 SCRIPT = """
 const find=document.getElementById('find'),risky=document.getElementById('risky'),count=document.getElementById('count');
+const sort=document.getElementById('sort'),article=document.querySelector('article'),page=[...article.children];
 const items=[...document.querySelectorAll('article>.row,article>details')];
+const names=['嚴重','高','中','需留意（沒有分級）','其他（沒有風險標記）'];
+const danger=e=>e.matches('.danger,[data-level]')||!!e.querySelector('summary .danger');
+const rank=e=>e.dataset.level!==undefined?+e.dataset.level:danger(e)?3:4;
+// the conclusion is already in the box on top, which stays
+const listed=items.filter(e=>e.matches('details')&&!e.querySelector('[data-from^="1."]'));
+const groups=names.map((name,n)=>{const head=document.createElement('h2');head.textContent=name;
+return{head,members:listed.filter(e=>rank(e)===n)}});
+let sorted=false;
 function show(){const q=find.value.trim().toLowerCase();let n=0;for(const e of items){
-const hit=(!q||e.textContent.toLowerCase().includes(q))&&(!risky.checked||e.matches('.danger,[data-level]')||!!e.querySelector('summary .danger'));
-e.hidden=!hit;n+=hit}count.textContent=q||risky.checked?n+' 項符合':''}
+const hit=(!q||e.textContent.toLowerCase().includes(q))&&(!risky.checked||danger(e));
+e.hidden=!hit;n+=hit&&(!sorted||listed.includes(e))}
+for(const g of groups)g.head.hidden=g.members.every(e=>e.hidden);
+count.textContent=q||risky.checked?n+' 項符合':''}
+function order(on){sorted=on;sort.setAttribute('aria-pressed',on);sort.textContent=on?'恢復原本順序':'依風險排序';
+article.classList.toggle('sorted',on);
+article.replaceChildren(...(on?[page[0],...groups.flatMap(g=>[g.head,...g.members])]:page));show()}
 find.addEventListener('input',show);risky.addEventListener('change',show);
+sort.addEventListener('click',()=>order(!sorted));
+for(const a of document.querySelectorAll('nav a'))a.addEventListener('click',()=>{if(sorted)order(false)});
 """
 SECTION = re.compile(r"^[①②③④⑤]")
 
 
 def _rows_html(rows, unfold=False):
-    out = []
+    out, section = [], ""
     for row in rows:
         text = row["text"]
         if not text.strip():
             continue
         if row["style"] == "section" or SECTION.match(text):
+            section = text.strip()
             anchor = f' id="{escape(row["id"])}"' if row.get("id") else ""
             out.append(f"<h2{anchor}>{escape(text.strip())}</h2>")
             continue
         tags = "".join(f'<span class="tag">{escape(t)}</span>' for t in row.get("tags") or ())
         level = "" if row.get("level") is None else f' data-level="{int(row["level"])}"'
-        line = f'<p class="row {escape(row["style"])}">{escape(text)}{tags}</p>'
+        source = f' data-from="{escape(section)}"' if row.get("detail") and section else ""
+        line = f'<p class="row {escape(row["style"])}"{source}>{escape(text)}{tags}</p>'
         if row.get("detail"):
             body = "".join(f'<p class="row">{escape(d)}</p>' for d in row["detail"])
             out.append(f'<details{level}{' open' if unfold else ''}><summary>{line}</summary><div class="detail">{body}</div></details>')
@@ -120,7 +142,8 @@ def html_report(output, slug, generated=None, document=None, unfold=False):
 <header><small>SKILLGUARD 分析報告</small><h1>{escape(doc["slug"])}</h1>
 <p>產生時間 {escape(doc["generated"])}　內容與選單裡的分析報告相同，點 ▸ 展開說明與證據</p></header>
 <nav>{nav}<input id="find" type="search" placeholder="搜尋檔名、權限、網址…" aria-label="搜尋">
-<label><input id="risky" type="checkbox"> 只看有風險的</label><span id="count"></span></nav>
+<label><input id="risky" type="checkbox"> 只看有風險的</label>
+<button id="sort" type="button" aria-pressed="false">依風險排序</button><span id="count"></span></nav>
 <article>
 <div class="verdict{' bad' if doc["bad"] else ''}"><strong>{escape(doc["conclusion"])}</strong><span>{escape(doc["next_step"])}</span></div>
 {_rows_html(doc["rows"], unfold)}

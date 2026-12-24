@@ -138,7 +138,7 @@ skillguard scan input/example \
 skillguard verify input/example --output output/example
 ```
 
-把分析報告存成 HTML 或 PDF（內容和選單裡的分析報告相同；HTML 可以搜尋、只看有風險的項目，PDF 把說明與證據集中在附錄。預設存在報告資料夾，同名時加 `-2`、`-3`，不覆蓋舊檔）：
+把分析報告存成 HTML 或 PDF（內容和選單裡的分析報告相同；HTML 可以搜尋、只看有風險的項目、依風險排序，PDF 把說明與證據集中在附錄。預設存在報告資料夾，同名時加 `-2`、`-3`，不覆蓋舊檔）：
 
 ```sh
 skillguard deps pdf                              # 第一次：建立 PDF 環境（唯一需要連網的一步）

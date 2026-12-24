@@ -41,6 +41,11 @@ class ReportExportTest(unittest.TestCase):
         for outside in ("http://", "https://", "fetch(", "XMLHttpRequest", " src="):
             self.assertNotIn(outside, html.replace("&lt;img src=x", ""))
 
+    def test_items_can_be_sorted_by_risk(self):
+        html = report_export.html_report(self.folder, "demo")
+        self.assertIn('<button id="sort" type="button" aria-pressed="false">依風險排序</button>', html)
+        self.assertIn('data-from="② 動態：各輪沙箱實際用到的資源"', html)  # a moved item still names its section
+
     def test_export_never_overwrites(self):
         first = report_export.export(self.folder, "demo", "html")
         second = report_export.export(self.folder, "demo", "html")
